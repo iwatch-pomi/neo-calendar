@@ -74,10 +74,7 @@ void main() {
     });
 
     test('進行中のflex予定は終了を延ばし、後続はその後に並ぶ', () {
-      final blocks = [
-        b('writing', t(10), t(11)),
-        b('mail', t(11), t(11, 30)),
-      ];
+      final blocks = [b('writing', t(10), t(11)), b('mail', t(11), t(11, 30))];
       final r = ShiftEngine.shift(
         blocks,
         from: t(10, 50),

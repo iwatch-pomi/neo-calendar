@@ -1,0 +1,112 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:neo_calendar/app.dart';
+import 'package:neo_calendar/data/demo_seed.dart';
+import 'package:neo_calendar/data/memory_repository.dart';
+import 'package:neo_calendar/data/models.dart';
+import 'package:neo_calendar/data/providers.dart';
+
+void main() {
+  final now = DateTime(2026, 12, 1, 10, 40);
+  late MemoryRepository repo;
+  var seq = 0;
+
+  setUpAll(() => initializeDateFormatting('ja'));
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1179, 2556);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    repo = MemoryRepository();
+    seq = 0;
+    await seedDemoData(repo, now: now, newId: () => 'seed${seq++}');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          demoModeProvider.overrideWithValue(true),
+          clockProvider.overrideWithValue(() => now),
+          memoryRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: const NeoCalendarApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<List<Block>> today() =>
+      repo.getBlocks(DateTime(2026, 12, 1), DateTime(2026, 12, 2));
+
+  testWidgets('今日のタイムラインに固定・ずらせる予定とずらしバーが出る', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('12月1日(火)'), findsOneWidget);
+    expect(find.text('研究室ミーティング'), findsOneWidget);
+    expect(find.text('+15分'), findsOneWidget);
+    expect(find.textContaining('未配置のToDo 5件'), findsOneWidget);
+  });
+
+  testWidgets('+15分 を押すとずらせる予定だけが後ろへずれ、元に戻せる', (tester) async {
+    await pumpApp(tester);
+    final before = {for (final b in await today()) b.id: b};
+
+    await tester.tap(find.text('+15分'));
+    await tester.pumpAndSettle();
+
+    final after = {for (final b in await today()) b.id: b};
+    for (final b in before.values) {
+      final a = after[b.id]!;
+      if (b.isFixed) {
+        expect(a.start, b.start, reason: '${b.title} は固定のはず');
+      }
+    }
+    final report = after.values.firstWhere((b) => b.title == 'レポート作成（第3章）続き');
+    // 11:15 → 11:30 に行きたいが、培養のOD測定(12:00)・昼休み(12:15)・
+    // 誘導(13:00) という ずらせない予定 を避けて 13:15 へ回り込む
+    expect(report.start, DateTime(2026, 12, 1, 13, 15));
+    // 進行中の「レポート作成（第3章）」は終了が15分延びる
+    final current = after.values.firstWhere((b) => b.title == 'レポート作成（第3章）');
+    expect(current.end, DateTime(2026, 12, 1, 11, 10));
+    expect(find.textContaining('後ろへずらしました'), findsOneWidget);
+
+    await tester.tap(find.text('元に戻す'));
+    await tester.pumpAndSettle();
+    final undone = {for (final b in await today()) b.id: b};
+    for (final b in before.values) {
+      expect(undone[b.id]!.start, b.start);
+    }
+  });
+
+  testWidgets('受信箱タブにバッジと未配置ToDoが出て、今日に入れられる', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('受信箱'));
+    await tester.pumpAndSettle();
+    expect(find.text('試薬の発注'), findsOneWidget);
+
+    final button = find.descendant(
+      of: find.ancestor(
+        of: find.text('試薬の発注'),
+        matching: find.byType(ListTile),
+      ),
+      matching: find.text('今日に入れる'),
+    );
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    final placed = (await today()).where((b) => b.title == '試薬の発注');
+    expect(placed, hasLength(1));
+    expect(find.textContaining('「試薬の発注」を'), findsOneWidget);
+  });
+
+  testWidgets('アドオン一覧から予定パックを開ける', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('アドオン'));
+    await tester.pumpAndSettle();
+    expect(find.text('予定パック'), findsOneWidget);
+    expect(find.text('微生物培養管理'), findsOneWidget);
+
+    await tester.tap(find.text('予定パック'));
+    await tester.pumpAndSettle();
+    expect(find.text('実験の日（PCR → 電気泳動）'), findsOneWidget);
+  });
+}

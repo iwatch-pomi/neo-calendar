@@ -27,8 +27,8 @@ abstract class CalendarRepository {
   Future<void> saveCulture(Culture culture);
 }
 
-List<Block> sortBlocks(Iterable<Block> blocks) =>
-    blocks.toList()..sort((a, b) {
-      final c = a.start.compareTo(b.start);
-      return c != 0 ? c : a.end.compareTo(b.end);
-    });
+List<Block> sortBlocks(Iterable<Block> blocks) => blocks.toList()
+  ..sort((a, b) {
+    final c = a.start.compareTo(b.start);
+    return c != 0 ? c : a.end.compareTo(b.end);
+  });

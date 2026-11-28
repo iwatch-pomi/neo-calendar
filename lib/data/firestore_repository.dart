@@ -37,13 +37,9 @@ class FirestoreRepository implements CalendarRepository {
       e.key: e.value is Timestamp ? (e.value as Timestamp).toDate() : e.value,
   };
 
-  Query<Map<String, dynamic>> _rangeQuery(DateTime from, DateTime to) =>
-      _blocks
-          .where(
-            'start',
-            isGreaterThanOrEqualTo: from.subtract(_maxBlockLength),
-          )
-          .where('start', isLessThan: to);
+  Query<Map<String, dynamic>> _rangeQuery(DateTime from, DateTime to) => _blocks
+      .where('start', isGreaterThanOrEqualTo: from.subtract(_maxBlockLength))
+      .where('start', isLessThan: to);
 
   List<Block> _toBlocks(
     QuerySnapshot<Map<String, dynamic>> snap, {
@@ -69,10 +65,8 @@ class FirestoreRepository implements CalendarRepository {
       _toBlocks(await _rangeQuery(from, to).get(), from: from, to: to);
 
   @override
-  Stream<List<Block>> watchGroup(String groupId) => _blocks
-      .where('groupId', isEqualTo: groupId)
-      .snapshots()
-      .map(_toBlocks);
+  Stream<List<Block>> watchGroup(String groupId) =>
+      _blocks.where('groupId', isEqualTo: groupId).snapshots().map(_toBlocks);
 
   @override
   Future<List<Block>> getGroup(String groupId) async =>
@@ -103,7 +97,9 @@ class FirestoreRepository implements CalendarRepository {
     await Future.wait([
       for (final id in blockIds)
         _blocks.doc(id).get().then((d) {
-          if (d.exists) blocksBefore[id] = Block.fromMap(id, _decode(d.data()!));
+          if (d.exists) {
+            blocksBefore[id] = Block.fromMap(id, _decode(d.data()!));
+          }
         }),
       for (final id in todoIds)
         _todos.doc(id).get().then((d) {
@@ -145,7 +141,8 @@ class FirestoreRepository implements CalendarRepository {
 
   @override
   Stream<List<PlanPack>> watchPlanPacks() => _packs.snapshots().map(
-    (s) => s.docs.map((d) => PlanPack.fromMap(d.id, _decode(d.data()))).toList(),
+    (s) =>
+        s.docs.map((d) => PlanPack.fromMap(d.id, _decode(d.data()))).toList(),
   );
 
   @override

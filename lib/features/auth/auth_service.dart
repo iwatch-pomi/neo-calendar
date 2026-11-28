@@ -1,0 +1,151 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+class AppUser {
+  const AppUser({required this.uid, this.displayName, this.email});
+  final String uid;
+  final String? displayName;
+  final String? email;
+}
+
+/// 認証の抽象。Firebase実装とデモ用実装がある。
+abstract class AuthService {
+  Stream<AppUser?> authStateChanges();
+  Future<void> signInWithApple();
+  Future<void> signInWithGoogle();
+  Future<void> signInWithEmail(String email, String password);
+  Future<void> signUpWithEmail(String email, String password);
+  Future<void> sendPasswordReset(String email);
+  Future<void> signOut();
+}
+
+/// Firebase Authentication を使った実装（Apple / Google / メール）。
+class FirebaseAuthService implements AuthService {
+  FirebaseAuthService({FirebaseAuth? auth})
+    : _auth = auth ?? FirebaseAuth.instance;
+
+  final FirebaseAuth _auth;
+  Future<void>? _googleInit;
+
+  @override
+  Stream<AppUser?> authStateChanges() => _auth.authStateChanges().map(
+    (u) => u == null
+        ? null
+        : AppUser(uid: u.uid, displayName: u.displayName, email: u.email),
+  );
+
+  @override
+  Future<void> signInWithApple() async {
+    final provider = AppleAuthProvider()
+      ..addScope('email')
+      ..addScope('name');
+    if (kIsWeb) {
+      await _auth.signInWithPopup(provider);
+    } else {
+      // iOSではネイティブの「Appleでサインイン」シートが表示される。
+      await _auth.signInWithProvider(provider);
+    }
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {
+    if (kIsWeb) {
+      await _auth.signInWithPopup(GoogleAuthProvider());
+      return;
+    }
+    final google = GoogleSignIn.instance;
+    await (_googleInit ??= google.initialize());
+    final account = await google.authenticate();
+    final idToken = account.authentication.idToken;
+    if (idToken == null) {
+      throw FirebaseAuthException(
+        code: 'missing-id-token',
+        message: 'GoogleのIDトークンを取得できませんでした',
+      );
+    }
+    await _auth.signInWithCredential(
+      GoogleAuthProvider.credential(idToken: idToken),
+    );
+  }
+
+  @override
+  Future<void> signInWithEmail(String email, String password) =>
+      _auth.signInWithEmailAndPassword(email: email, password: password);
+
+  @override
+  Future<void> signUpWithEmail(String email, String password) =>
+      _auth.createUserWithEmailAndPassword(email: email, password: password);
+
+  @override
+  Future<void> sendPasswordReset(String email) =>
+      _auth.sendPasswordResetEmail(email: email);
+
+  @override
+  Future<void> signOut() async {
+    if (!kIsWeb) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {
+        // Googleでサインインしていない場合は無視
+      }
+    }
+    await _auth.signOut();
+  }
+}
+
+/// Firebase未設定時のデモ用。常に「デモユーザー」でサインイン済み。
+class DemoAuthService implements AuthService {
+  static const demoUser = AppUser(uid: 'demo', displayName: 'デモユーザー');
+
+  @override
+  Stream<AppUser?> authStateChanges() => Stream.value(demoUser);
+  @override
+  Future<void> signInWithApple() async {}
+  @override
+  Future<void> signInWithGoogle() async {}
+  @override
+  Future<void> signInWithEmail(String email, String password) async {}
+  @override
+  Future<void> signUpWithEmail(String email, String password) async {}
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+  @override
+  Future<void> signOut() async {}
+}
+
+/// Firebase Auth のエラーを日本語メッセージにする。
+String authErrorMessage(Object e) {
+  if (e is GoogleSignInException) {
+    return e.code == GoogleSignInExceptionCode.canceled
+        ? 'サインインがキャンセルされました'
+        : 'Googleサインインに失敗しました（${e.code.name}）';
+  }
+  if (e is FirebaseAuthException) {
+    switch (e.code) {
+      case 'invalid-email':
+        return 'メールアドレスの形式が正しくありません';
+      case 'user-disabled':
+        return 'このアカウントは無効化されています';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'メールアドレスまたはパスワードが違います';
+      case 'email-already-in-use':
+        return 'このメールアドレスは既に登録されています';
+      case 'weak-password':
+        return 'パスワードは6文字以上にしてください';
+      case 'network-request-failed':
+        return 'ネットワークに接続できません';
+      case 'canceled':
+      case 'web-context-canceled':
+      case 'popup-closed-by-user':
+        return 'サインインがキャンセルされました';
+      default:
+        return e.message ?? 'サインインに失敗しました（${e.code}）';
+    }
+  }
+  return 'サインインに失敗しました: $e';
+}

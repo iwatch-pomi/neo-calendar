@@ -40,10 +40,7 @@ class ChangeSet {
   }) {
     final upB = <Block>[];
     final delB = <String>[];
-    for (final id in {
-      ...upsertBlocks.map((b) => b.id),
-      ...deleteBlockIds,
-    }) {
+    for (final id in {...upsertBlocks.map((b) => b.id), ...deleteBlockIds}) {
       final before = blocksBefore[id];
       if (before != null) {
         upB.add(before);

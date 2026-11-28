@@ -37,8 +37,7 @@ class ShiftEngine {
       return const ShiftResult(moved: [], overflow: []);
     }
 
-    bool isMovable(Block b) =>
-        b.isFlex && !b.isDone && !b.start.isBefore(from);
+    bool isMovable(Block b) => b.isFlex && !b.isDone && !b.start.isBefore(from);
 
     final movable = blocks.where(isMovable).toList()
       ..sort((a, b) => a.start.compareTo(b.start));
@@ -52,7 +51,10 @@ class ShiftEngine {
       if (isMovable(b) || b.isDone) continue;
       if (!b.end.isAfter(from)) continue;
       final isCurrentFlex =
-          extendCurrent && b.isFlex && b.start.isBefore(from) && b.end.isAfter(from);
+          extendCurrent &&
+          b.isFlex &&
+          b.start.isBefore(from) &&
+          b.end.isAfter(from);
       if (isCurrentFlex) {
         final extended = b.copyWith(end: b.end.add(delta));
         moved.add(extended);
