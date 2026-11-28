@@ -21,7 +21,6 @@ Future<void> seedDemoData(
     DateTime s,
     int minutes, {
     BlockKind kind = BlockKind.flex,
-    int? color,
     BlockStatus status = BlockStatus.planned,
   }) => Block(
     id: newId(),
@@ -29,35 +28,29 @@ Future<void> seedDemoData(
     start: s,
     end: s.add(Duration(minutes: minutes)),
     kind: kind,
-    colorValue: color,
     status: status,
   );
 
-  const indigo = 0xFF6E6AE8;
-  const amber = 0xFFF5A524;
-  const sky = 0xFF0090FF;
-  const violet = 0xFF8E4EC6;
-
   final blocks = [
     // 9:00 / 11:00 / 12:00 / 13:00 / 17:00 には培養アドオンの作業（ずらせない）が入る
-    block('メール返信', at(8, 30), 25, color: sky, status: BlockStatus.done),
+    block('メール返信', at(8, 30), 25, status: BlockStatus.done),
     block('研究室ミーティング', at(9, 30), 60, kind: BlockKind.fixed),
-    block('レポート作成（第3章）', at(10, 35), 20, color: indigo),
-    block('レポート作成（第3章）続き', at(11, 15), 45, color: indigo),
+    block('レポート作成（第3章）', at(10, 35), 20),
+    block('レポート作成（第3章）続き', at(11, 15), 45),
     block('昼休み', at(12, 15), 45, kind: BlockKind.fixed),
-    block('PCR 実験', at(13, 20), 90, color: amber),
+    block('PCR 実験', at(13, 20), 90),
     block('講義：分子生物学', at(15), 90, kind: BlockKind.fixed),
-    block('データ整理', at(16, 35), 25, color: violet),
-    block('論文の図を修正', at(17, 45), 40, color: indigo),
+    block('データ整理', at(16, 35), 25),
+    block('論文の図を修正', at(17, 45), 40),
     // 明日
     block('ゼミ発表', at(10, 0, 1), 60, kind: BlockKind.fixed),
-    block('発表スライド最終確認', at(9, 0, 1), 45, color: indigo),
+    block('発表スライド最終確認', at(9, 0, 1), 45),
     block('共同研究先とのオンライン会議', at(14, 0, 1), 60, kind: BlockKind.fixed),
     // 昨日・週内の予定
     block('研究室ミーティング', at(9, 30, -1), 60, kind: BlockKind.fixed),
-    block('文献調査', at(13, 0, -1), 120, color: violet),
+    block('文献調査', at(13, 0, -1), 120),
     block('講義：分子生物学', at(15, 0, 2), 90, kind: BlockKind.fixed),
-    block('実験ノート整理', at(11, 0, 2), 60, color: sky),
+    block('実験ノート整理', at(11, 0, 2), 60),
   ];
 
   final todos = [

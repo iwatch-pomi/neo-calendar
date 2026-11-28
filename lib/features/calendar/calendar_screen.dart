@@ -273,7 +273,7 @@ class _AgendaRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final neo = context.neo;
     final b = block;
-    final accent = b.isFixed ? neo.fixed : neo.flexColor(b.colorValue);
+    final accent = neo.blockColor(b.isFixed);
     final icon = blockIcon(b, addonIcon: addonById(b.addonId)?.icon);
     return InkWell(
       onTap: () => showBlockEditor(context, block: b),

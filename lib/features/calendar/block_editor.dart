@@ -38,7 +38,6 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
   late DateTime _start;
   late DateTime _end;
   late BlockKind _kind;
-  int? _color;
 
   bool get _isNew => widget.block == null;
 
@@ -51,7 +50,6 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
     _start = b?.start ?? widget.initialStart ?? ceilTo(DateTime.now());
     _end = b?.end ?? _start.add(const Duration(minutes: 30));
     _kind = b?.kind ?? BlockKind.flex;
-    _color = b?.colorValue;
   }
 
   @override
@@ -124,7 +122,6 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
               start: _start,
               end: _end,
               kind: _kind,
-              colorValue: _color,
               note: _note.text,
             );
     final done = applyWithUndo(
@@ -217,31 +214,6 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
                 ),
               ],
             ),
-            if (_kind == BlockKind.flex) ...[
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                children: [
-                  for (final c in neo.flexPalette)
-                    GestureDetector(
-                      onTap: () => setState(() => _color = c.toARGB32()),
-                      child: CircleAvatar(
-                        radius: 14,
-                        backgroundColor: c,
-                        child:
-                            (_color ?? neo.flexPalette.first.toARGB32()) ==
-                                c.toARGB32()
-                            ? const Icon(
-                                Icons.check,
-                                size: 16,
-                                color: Colors.white,
-                              )
-                            : null,
-                      ),
-                    ),
-                ],
-              ),
-            ],
             const SizedBox(height: 16),
             TextField(
               controller: _note,

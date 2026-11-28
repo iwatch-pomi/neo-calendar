@@ -1,24 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'core/settings.dart';
 import 'core/theme.dart';
 import 'data/providers.dart';
 import 'features/auth/sign_in_screen.dart';
 import 'features/home_shell.dart';
 
-class NeoCalendarApp extends ConsumerWidget {
+class NeoCalendarApp extends StatelessWidget {
   const NeoCalendarApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final themeMode = ref.watch(settingsProvider.select((s) => s.themeMode));
+  Widget build(BuildContext context) {
     return MaterialApp(
       title: 'NeoCalendar',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
-      themeMode: themeMode,
+      theme: buildTheme(),
       locale: const Locale('ja'),
       supportedLocales: const [Locale('ja'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

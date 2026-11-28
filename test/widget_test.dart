@@ -137,16 +137,11 @@ void main() {
     await tester.tap(find.text('設定'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('日曜日'));
-    await tester.tap(find.text('ダーク'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ホーム'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('week-strip-11-29')), findsOneWidget);
     expect(find.byKey(const ValueKey('week-strip-11-30')), findsOneWidget);
-    expect(
-      Theme.of(tester.element(find.text('12月1日(火)'))).brightness,
-      Brightness.dark,
-    );
   });
 
   testWidgets('アドオン一覧から予定パックを開ける', (tester) async {

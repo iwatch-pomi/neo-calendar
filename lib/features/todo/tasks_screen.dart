@@ -35,17 +35,16 @@ final taskFilterProvider = NotifierProvider<_TaskFilterNotifier, TaskFilter>(
 
 /// クイック追加のひな形。
 class _QuickTemplate {
-  const _QuickTemplate(this.title, this.minutes, this.icon, this.colorIndex);
+  const _QuickTemplate(this.title, this.minutes, this.icon);
   final String title;
   final int minutes;
   final IconData icon;
-  final int colorIndex;
 }
 
 const _quickTemplates = [
-  _QuickTemplate('実験タスク', 60, Icons.science_rounded, 1),
-  _QuickTemplate('レポート作成', 90, Icons.description_rounded, 0),
-  _QuickTemplate('メール対応', 15, Icons.mail_rounded, 4),
+  _QuickTemplate('実験タスク', 60, Icons.science_rounded),
+  _QuickTemplate('レポート作成', 90, Icons.description_rounded),
+  _QuickTemplate('メール対応', 15, Icons.mail_rounded),
 ];
 
 /// タスク：ToDoの一覧。予定に入っていないToDo（未配置）を時間に置くための画面。
@@ -177,11 +176,7 @@ class TasksScreen extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  IconBadge(
-                    icon: q.icon,
-                    color: neo.flexPalette[q.colorIndex],
-                    size: 34,
-                  ),
+                  IconBadge(icon: q.icon, color: neo.primary, size: 34),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(

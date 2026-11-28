@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 /// NeoCalendar独自の色トークン。
 ///
 /// 白〜淡い水色を基調に、青をアクセントにした明るいデザイン。
-/// - ずらせない予定（fixed）＝ 淡い赤の塗り＋細い赤枠
-/// - ずらせる予定（flex）＝ 淡い色の塗り
+/// 予定の色は2色だけ：
+/// - ずらせない予定（fixed）＝ 赤（淡い赤の塗り＋細い赤枠）
+/// - ずらせる予定（flex）　＝ 水色
 @immutable
 class NeoColors extends ThemeExtension<NeoColors> {
   const NeoColors({
@@ -12,13 +13,12 @@ class NeoColors extends ThemeExtension<NeoColors> {
     required this.primarySoft,
     required this.fixed,
     required this.fixedFill,
+    required this.flex,
     required this.nowLine,
     required this.grid,
     required this.timelineBg,
     required this.card,
     required this.shadow,
-    required this.success,
-    required this.flexPalette,
     required this.ink,
     required this.subtle,
   });
@@ -28,8 +28,13 @@ class NeoColors extends ThemeExtension<NeoColors> {
 
   /// 淡い青（ピル・選択中の背景など）。
   final Color primarySoft;
+
+  /// ずらせない予定の赤。
   final Color fixed;
   final Color fixedFill;
+
+  /// ずらせる予定の水色。
+  final Color flex;
   final Color nowLine;
 
   /// 罫線・境界線。
@@ -41,10 +46,6 @@ class NeoColors extends ThemeExtension<NeoColors> {
   /// カードの背景。
   final Color card;
   final Color shadow;
-
-  /// スイッチなどのグリーン。
-  final Color success;
-  final List<Color> flexPalette;
   final Color ink;
   final Color subtle;
 
@@ -53,55 +54,22 @@ class NeoColors extends ThemeExtension<NeoColors> {
     primarySoft: Color(0xFFE6F1FF),
     fixed: Color(0xFFEF5350),
     fixedFill: Color(0xFFFFEFEF),
+    flex: Color(0xFF2F8CF0),
     nowLine: Color(0xFF2F8CF0),
     grid: Color(0xFFE3ECF7),
     timelineBg: Color(0xFFF4F8FE),
     card: Color(0xFFFFFFFF),
     shadow: Color(0x142F80ED),
-    success: Color(0xFF34C759),
-    flexPalette: [
-      Color(0xFF2F8CF0), // blue
-      Color(0xFF22B8A7), // teal
-      Color(0xFF4CC38A), // green
-      Color(0xFFF5A83B), // amber
-      Color(0xFF8B7CF6), // violet
-      Color(0xFFF06EA9), // pink
-    ],
     ink: Color(0xFF1E2A3B),
     subtle: Color(0xFF7A879A),
   );
 
-  static const dark = NeoColors(
-    primary: Color(0xFF5AA7FF),
-    primarySoft: Color(0xFF1B2D47),
-    fixed: Color(0xFFFF6B6B),
-    fixedFill: Color(0xFF3A1F25),
-    nowLine: Color(0xFF5AA7FF),
-    grid: Color(0xFF24324A),
-    timelineBg: Color(0xFF0F1726),
-    card: Color(0xFF172235),
-    shadow: Color(0x33000000),
-    success: Color(0xFF30D158),
-    flexPalette: [
-      Color(0xFF5AA7FF),
-      Color(0xFF3CD0BE),
-      Color(0xFF5FD49C),
-      Color(0xFFFFBD5C),
-      Color(0xFFA699FF),
-      Color(0xFFFF85BA),
-    ],
-    ink: Color(0xFFEAF1FB),
-    subtle: Color(0xFF93A1B6),
-  );
-
-  bool get isDark => timelineBg.computeLuminance() < 0.2;
-
-  Color flexColor(int? value) =>
-      value != null ? Color(value) : flexPalette.first;
+  /// 予定の色（ずらせない＝赤、ずらせる＝水色）。
+  Color blockColor(bool fixed) => fixed ? this.fixed : flex;
 
   /// 予定の塗り色（アクセント色を背景に薄く混ぜる）。
   Color tint(Color accent) =>
-      Color.alphaBlend(accent.withValues(alpha: isDark ? 0.22 : 0.12), card);
+      Color.alphaBlend(accent.withValues(alpha: 0.12), card);
 
   /// カードの柔らかい影。
   List<BoxShadow> get softShadow => [
@@ -120,35 +88,40 @@ extension NeoThemeX on BuildContext {
   NeoColors get neo => Theme.of(this).extension<NeoColors>()!;
 }
 
-ThemeData buildTheme(Brightness brightness) {
-  final neo = brightness == Brightness.light ? NeoColors.light : NeoColors.dark;
-  final scheme =
-      ColorScheme.fromSeed(
-        seedColor: neo.primary,
-        brightness: brightness,
-      ).copyWith(
-        primary: neo.primary,
-        onPrimary: Colors.white,
-        primaryContainer: neo.primarySoft,
-        onPrimaryContainer: neo.primary,
-        secondaryContainer: neo.primarySoft,
-        onSecondaryContainer: neo.primary,
-        surface: neo.timelineBg,
-        onSurface: neo.ink,
-        onSurfaceVariant: neo.subtle,
-        surfaceContainerLowest: neo.card,
-        surfaceContainerLow: neo.card,
-        surfaceContainer: neo.card,
-        surfaceContainerHigh: neo.card,
-        outlineVariant: neo.grid,
-        error: neo.fixed,
-      );
+ThemeData buildTheme() {
+  const neo = NeoColors.light;
+  final scheme = ColorScheme.fromSeed(seedColor: neo.primary).copyWith(
+    primary: neo.primary,
+    onPrimary: Colors.white,
+    primaryContainer: neo.primarySoft,
+    onPrimaryContainer: neo.primary,
+    // 紫系の色が出ないよう、副次色もすべて青に揃える
+    secondary: neo.primary,
+    onSecondary: Colors.white,
+    secondaryContainer: neo.primarySoft,
+    onSecondaryContainer: neo.primary,
+    tertiary: neo.primary,
+    onTertiary: Colors.white,
+    tertiaryContainer: neo.primarySoft,
+    onTertiaryContainer: neo.primary,
+    inversePrimary: neo.primarySoft,
+    surfaceTint: Colors.transparent,
+    surface: neo.timelineBg,
+    onSurface: neo.ink,
+    onSurfaceVariant: neo.subtle,
+    surfaceContainerLowest: neo.card,
+    surfaceContainerLow: neo.card,
+    surfaceContainer: neo.card,
+    surfaceContainerHigh: neo.card,
+    outlineVariant: neo.grid,
+    error: neo.fixed,
+  );
   final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
 
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: neo.timelineBg,
-    extensions: [neo],
+    extensions: const [neo],
     dividerColor: neo.grid,
     appBarTheme: AppBarTheme(
       backgroundColor: neo.timelineBg,
@@ -250,7 +223,7 @@ ThemeData buildTheme(Brightness brightness) {
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.all(Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? neo.success : neo.grid,
+        (s) => s.contains(WidgetState.selected) ? neo.primary : neo.grid,
       ),
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
     ),

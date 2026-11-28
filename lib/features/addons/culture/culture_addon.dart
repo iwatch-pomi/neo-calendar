@@ -33,10 +33,8 @@ class CultureAddon extends CalendarAddon {
       '自動でカレンダーに登録。進行中の培養と次の作業をひと目で確認できます。';
   @override
   IconData get icon => Icons.biotech_rounded;
-  static const colorValue = 0xFF12A594;
-
   @override
-  Color get color => const Color(colorValue);
+  Color get color => NeoColors.light.primary;
 
   @override
   Widget buildHome(BuildContext context) => const CultureHomeScreen();
@@ -97,7 +95,6 @@ List<Block> buildCultureBlocks(
   groupId: culture.groupId,
   newId: newId,
   addonId: CultureAddon.addonId,
-  colorValue: CultureAddon.colorValue,
   titlePrefix: '${culture.organism}：',
 );
 
@@ -321,7 +318,7 @@ class _CultureCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.biotech_rounded, color: neo.flexPalette[1]),
+                Icon(Icons.biotech_rounded, color: neo.primary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -354,7 +351,7 @@ class _CultureCard extends ConsumerWidget {
                 child: LinearProgressIndicator(
                   value: blocks.isEmpty ? 0 : done / blocks.length,
                   minHeight: 6,
-                  color: neo.flexPalette[1],
+                  color: neo.primary,
                   backgroundColor: neo.grid,
                 ),
               ),

@@ -6,7 +6,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
 
-/// 設定：アカウント・テーマ・週の開始曜日。
+/// 設定：アカウント・週の開始曜日。
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -68,24 +68,6 @@ class SettingsScreen extends ConsumerWidget {
             padding: EdgeInsets.zero,
             child: Column(
               children: [
-                _SettingTile(
-                  icon: Icons.palette_rounded,
-                  title: 'テーマ',
-                  child: SegmentedButton<ThemeMode>(
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    segments: const [
-                      ButtonSegment(value: ThemeMode.light, label: Text('ライト')),
-                      ButtonSegment(value: ThemeMode.dark, label: Text('ダーク')),
-                      ButtonSegment(value: ThemeMode.system, label: Text('端末')),
-                    ],
-                    selected: {settings.themeMode},
-                    onSelectionChanged: (s) => notifier.setThemeMode(s.first),
-                  ),
-                ),
-                Divider(height: 1, indent: 64, color: neo.grid),
                 _SettingTile(
                   icon: Icons.date_range_rounded,
                   title: '週の開始曜日',

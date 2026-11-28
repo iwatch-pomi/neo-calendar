@@ -12,7 +12,6 @@ List<Block> expandTemplate(
   required String groupId,
   required IdGenerator newId,
   String? addonId,
-  int? colorValue,
   String titlePrefix = '',
 }) {
   final sorted = [...items]..sort((a, b) => a.offsetMin.compareTo(b.offsetMin));
@@ -26,7 +25,6 @@ List<Block> expandTemplate(
         kind: item.kind,
         addonId: addonId,
         groupId: groupId,
-        colorValue: colorValue,
       ),
   ];
 }

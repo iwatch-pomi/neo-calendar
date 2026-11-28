@@ -40,7 +40,7 @@ class BlockTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final neo = context.neo;
     final fixed = block.isFixed;
-    final accent = fixed ? neo.fixed : neo.flexColor(block.colorValue);
+    final accent = neo.blockColor(fixed);
     final done = block.isDone;
     final compact = height < 46;
     final tiny = height < 24;

@@ -255,7 +255,6 @@ class CalendarActions {
     required DateTime anchor,
     required String groupId,
     String? addonId,
-    int? colorValue,
     String titlePrefix = '',
   }) {
     return ChangeSet(
@@ -265,7 +264,6 @@ class CalendarActions {
         groupId: groupId,
         newId: _id,
         addonId: addonId,
-        colorValue: colorValue,
         titlePrefix: titlePrefix,
       ),
     );

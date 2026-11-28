@@ -30,7 +30,7 @@ class PlanPackAddon extends CalendarAddon {
   @override
   IconData get icon => Icons.dashboard_customize_rounded;
   @override
-  Color get color => const Color(0xFF6E6AE8);
+  Color get color => NeoColors.light.primary;
 
   @override
   Widget buildHome(BuildContext context) => const PlanPackHomeScreen();
@@ -231,7 +231,7 @@ class PackPreview extends StatelessWidget {
                 ),
               ),
             ),
-            for (final (i, item) in items.indexed)
+            for (final item in items)
               Positioned(
                 left: (item.offsetMin - first) / span * c.maxWidth,
                 width: (item.durationMin / span * c.maxWidth).clamp(
@@ -243,14 +243,15 @@ class PackPreview extends StatelessWidget {
                 child: Tooltip(
                   message: item.title,
                   child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 0.5),
+                    margin: const EdgeInsets.symmetric(horizontal: 1),
                     decoration: BoxDecoration(
                       color: item.kind == BlockKind.fixed
                           ? neo.fixedFill
-                          : neo.flexPalette[i % neo.flexPalette.length],
-                      border: item.kind == BlockKind.fixed
-                          ? Border.all(color: neo.fixed, width: 1.5)
-                          : null,
+                          : neo.tint(neo.flex),
+                      border: Border.all(
+                        color: neo.blockColor(item.kind == BlockKind.fixed),
+                        width: 1.5,
+                      ),
                       borderRadius: BorderRadius.circular(5),
                     ),
                   ),
