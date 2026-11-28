@@ -33,15 +33,20 @@ class BlockTile extends StatelessWidget {
     final accent = fixed ? neo.fixed : neo.flexColor(block.colorValue);
     final done = block.isDone;
     final compact = height < 46;
+    final tiny = height < 24;
 
     final titleStyle = TextStyle(
-      fontSize: compact ? 12 : 13.5,
+      fontSize: tiny ? 10.5 : (compact ? 12 : 13.5),
       fontWeight: FontWeight.w600,
       height: 1.2,
       color: neo.ink,
       decoration: done ? TextDecoration.lineThrough : null,
     );
-    final timeStyle = TextStyle(fontSize: 11, color: neo.subtle, height: 1.2);
+    final timeStyle = TextStyle(
+      fontSize: tiny ? 10 : 11,
+      color: neo.subtle,
+      height: 1.2,
+    );
 
     final icons = <Widget>[
       ?badge,
@@ -123,10 +128,15 @@ class BlockTile extends StatelessWidget {
               BoxShadow(color: accent.withValues(alpha: 0.35), blurRadius: 10),
           ],
         ),
-        padding: EdgeInsets.fromLTRB(8, compact ? 2 : 6, 6, compact ? 2 : 4),
+        padding: EdgeInsets.fromLTRB(
+          8,
+          tiny ? 0 : (compact ? 2 : 6),
+          6,
+          tiny ? 0 : (compact ? 2 : 4),
+        ),
         child: ClipRect(
           child: OverflowBox(
-            alignment: Alignment.topLeft,
+            alignment: compact ? Alignment.centerLeft : Alignment.topLeft,
             maxHeight: double.infinity,
             child: content,
           ),

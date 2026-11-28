@@ -119,9 +119,10 @@ class DayTimelineScreen extends ConsumerWidget {
                     ),
                   ),
           ),
-          if (isToday) ShiftBar(blocks: blocks),
         ],
       ),
+      // ずらしバーは画面下に固定し、＋ボタンはその上に浮かせる
+      bottomNavigationBar: isToday ? ShiftBar(blocks: blocks) : null,
       floatingActionButton: FloatingActionButton(
         heroTag: null,
         tooltip: '追加',
@@ -230,7 +231,7 @@ class _InboxNudge extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '未配置のToDo ${inbox.length}件（${formatDuration(total)}）\n'
+                  '未配置のToDo ${inbox.length}件・${formatDuration(total)}\n'
                   'この日の空き ${formatDuration(free)}',
                   style: TextStyle(
                     fontSize: 12.5,
@@ -263,7 +264,7 @@ class _InboxNudge extends ConsumerWidget {
                   backgroundColor: neo.ink,
                   foregroundColor: neo.timelineBg,
                 ),
-                child: const Text('空き時間に入れる'),
+                child: const Text('空きに入れる'),
               ),
             ],
           ),

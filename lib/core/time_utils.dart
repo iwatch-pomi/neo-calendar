@@ -66,6 +66,8 @@ String formatDuration(Duration d) {
 }
 
 String formatDay(DateTime d) => DateFormat('M月d日(E)', 'ja').format(d);
-String formatDayShort(DateTime d) => DateFormat('d', 'ja').format(d);
+String formatDayShort(DateTime d) => '${d.day}';
+String formatDayShortWithWeekday(DateTime d) =>
+    DateFormat('M/d(E)', 'ja').format(d);
 String formatWeekday(DateTime d) => DateFormat('E', 'ja').format(d);
 String formatDateTime(DateTime d) => DateFormat('M/d(E) H:mm', 'ja').format(d);

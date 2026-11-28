@@ -151,6 +151,7 @@ class PlanPackHomeScreen extends ConsumerWidget {
                             padding: const EdgeInsets.only(right: 8),
                             child: PackPreview(items: p.items),
                           ),
+                          const SizedBox(height: 6),
                           Row(
                             children: [
                               TextButton(

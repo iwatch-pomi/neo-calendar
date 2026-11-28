@@ -88,7 +88,7 @@ void main() {
         of: find.text('試薬の発注'),
         matching: find.byType(ListTile),
       ),
-      matching: find.text('今日に入れる'),
+      matching: find.text('今日へ'),
     );
     await tester.tap(button);
     await tester.pumpAndSettle();

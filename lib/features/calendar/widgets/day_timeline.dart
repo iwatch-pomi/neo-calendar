@@ -194,7 +194,7 @@ class _DayTimelineState extends State<DayTimeline> {
     final dragging = _draggingId == b.id;
     final resizing = _resizingId == b.id;
     final top = _yOf(b.start) + (dragging ? _dragDy : 0);
-    final baseHeight = math.max(_yOf(b.end) - _yOf(b.start), 18.0);
+    final baseHeight = math.max(_yOf(b.end) - _yOf(b.start), 20.0);
     final height = math.max(
       baseHeight + (resizing ? _resizeDy : 0),
       TimeSettings.snapMinutes * _perMinute * 3,

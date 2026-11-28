@@ -23,6 +23,8 @@ Future<void> applyWithUndo(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 5),
+        // アクション付きでも自動で消す（既定では消えない）
+        persist: false,
         action: SnackBarAction(
           label: '元に戻す',
           onPressed: () => actions.apply(inverse),

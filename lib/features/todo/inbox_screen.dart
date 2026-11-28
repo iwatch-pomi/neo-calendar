@@ -166,8 +166,8 @@ class _TodoTile extends ConsumerWidget {
     final overdue = todo.due != null && todo.due!.isBefore(now) && !todo.done;
     final subtitle = [
       formatDuration(todo.estimate),
-      if (todo.due != null) '期限 ${formatDateTime(todo.due!)}',
-      if (todo.priority == 2) '優先度 高',
+      if (todo.due != null) '期限 ${formatDayShortWithWeekday(todo.due!)}',
+      if (todo.priority == 2) '優先',
     ].join(' · ');
 
     return Card(
@@ -199,13 +199,15 @@ class _TodoTile extends ConsumerWidget {
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  FilledButton.tonal(
+                  FilledButton.tonalIcon(
                     onPressed: () =>
                         scheduleTodo(context, ref, todo, dateOnly(now)),
                     style: FilledButton.styleFrom(
                       visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
-                    child: const Text('今日に入れる'),
+                    icon: const Icon(Icons.bolt_rounded, size: 18),
+                    label: const Text('今日へ'),
                   ),
                   PopupMenuButton<String>(
                     onSelected: (v) async {

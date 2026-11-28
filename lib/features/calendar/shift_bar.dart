@@ -8,6 +8,11 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import 'calendar_actions.dart';
 
+final _compactButton = ButtonStyle(
+  padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 4)),
+  visualDensity: VisualDensity.compact,
+);
+
 /// 画面下の「ずらしバー」。押すと、今以降のずらせる予定をまとめて後ろへずらす。
 class ShiftBar extends ConsumerWidget {
   const ShiftBar({super.key, required this.blocks});
@@ -49,7 +54,7 @@ class ShiftBar extends ConsumerWidget {
                     child: Text(
                       pending == 0
                           ? 'ずらせる予定はありません'
-                          : '押してる？ ずらせる予定$pending件をまとめて後ろへ',
+                          : '押してる？ ずらせる予定$pending件を後ろへ',
                       style: TextStyle(fontSize: 12.5, color: neo.subtle),
                     ),
                   ),
@@ -69,6 +74,7 @@ class ShiftBar extends ConsumerWidget {
                       child: Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: FilledButton.tonal(
+                          style: _compactButton,
                           key: ValueKey('shift-$m'),
                           onPressed: pending == 0
                               ? null
@@ -83,6 +89,7 @@ class ShiftBar extends ConsumerWidget {
                     ),
                   Expanded(
                     child: OutlinedButton(
+                      style: _compactButton,
                       onPressed: pending == 0
                           ? null
                           : () => _custom(context, ref),
