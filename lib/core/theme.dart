@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// NeoCalendar独自の色トークン。
 ///
-/// Chromeのようなシンプルなデザイン：
-/// - 背景は完全な白、部品は薄いグレーの細い線で区切る（影は使わない）
+/// 余白と文字で見せるシンプルなデザイン：
+/// - ごく薄いグレーの背景に白いカード。部品は薄い線で区切る（影は使わない）
+/// - 選択中は黒いピル、補足は小さなグレーの文字
 /// - 色が付くのは予定だけ：
 ///   - ずらせない予定（fixed）＝ 薄めの赤
 ///   - ずらせる予定（flex）　＝ 薄めの水色
@@ -50,7 +51,7 @@ class NeoColors extends ThemeExtension<NeoColors> {
   /// 時刻の罫線・区切り線（さらに薄い線）。
   final Color grid;
 
-  /// 画面の背景（白）。
+  /// 画面の背景（ごく薄いグレー）。
   final Color timelineBg;
 
   /// カードの背景（白）。
@@ -59,19 +60,19 @@ class NeoColors extends ThemeExtension<NeoColors> {
   final Color subtle;
 
   static const light = NeoColors(
-    primary: Color(0xFF202124),
-    primarySoft: Color(0xFFF1F3F4),
-    fixed: Color(0xFF202124),
-    fixedFill: Color(0xFFFDE2E1),
-    flex: Color(0xFF202124),
-    flexFill: Color(0xFFDDEFFC),
-    nowLine: Color(0xFF202124),
-    line: Color(0xFFDADCE0),
-    grid: Color(0xFFECEEF1),
-    timelineBg: Color(0xFFFFFFFF),
+    primary: Color(0xFF1D1D1F),
+    primarySoft: Color(0xFFEDEDEA),
+    fixed: Color(0xFF1D1D1F),
+    fixedFill: Color(0xFFFBE3E1),
+    flex: Color(0xFF1D1D1F),
+    flexFill: Color(0xFFDFEEFB),
+    nowLine: Color(0xFF1D1D1F),
+    line: Color(0xFFE6E5E0),
+    grid: Color(0xFFEAE9E4),
+    timelineBg: Color(0xFFF6F6F3),
     card: Color(0xFFFFFFFF),
-    ink: Color(0xFF202124),
-    subtle: Color(0xFF5F6368),
+    ink: Color(0xFF1D1D1F),
+    subtle: Color(0xFF8A8A8E),
   );
 
   /// 予定のアイコン・文字の色。
@@ -130,11 +131,11 @@ ThemeData buildTheme() {
     error: neo.ink,
   );
   final shape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: BorderRadius.circular(14),
     side: BorderSide(color: neo.line),
   );
   final buttonShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: BorderRadius.circular(20),
   );
 
   return ThemeData(
@@ -153,20 +154,20 @@ ThemeData buildTheme() {
       centerTitle: true,
       titleTextStyle: TextStyle(
         color: neo.ink,
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: neo.card,
+      backgroundColor: neo.timelineBg,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: neo.primarySoft,
+      indicatorColor: Colors.transparent,
       elevation: 0,
-      height: 64,
+      height: 60,
       iconTheme: WidgetStateProperty.resolveWith(
         (s) => IconThemeData(
           color: s.contains(WidgetState.selected) ? neo.ink : neo.subtle,
-          size: 24,
+          size: 22,
         ),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
@@ -226,7 +227,7 @@ ThemeData buildTheme() {
         color: Colors.white,
         fontWeight: FontWeight.w600,
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       showCheckmark: false,
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
@@ -273,7 +274,7 @@ ThemeData buildTheme() {
       contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
       actionTextColor: Colors.white,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: neo.card,
@@ -282,7 +283,7 @@ ThemeData buildTheme() {
       dragHandleColor: neo.grid,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         side: BorderSide(color: neo.line),
       ),
     ),
@@ -313,16 +314,16 @@ ThemeData buildTheme() {
       filled: true,
       fillColor: neo.card,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: neo.line),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: neo.line),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: neo.subtle, width: 1.5),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: neo.ink, width: 1.5),
       ),
     ),
   );

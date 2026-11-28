@@ -16,7 +16,7 @@ ButtonStyle _pillButton(NeoColors neo, {bool strong = false}) =>
       padding: const EdgeInsets.symmetric(horizontal: 4),
       visualDensity: VisualDensity.compact,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(20),
         side: BorderSide(color: neo.line),
       ),
       textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
@@ -102,7 +102,7 @@ class ShiftBar extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         visualDensity: VisualDensity.compact,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(20),
                         ),
                       ),
                       onPressed: pending == 0

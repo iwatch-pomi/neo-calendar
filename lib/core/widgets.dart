@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
-/// 白地に薄いグレーの枠のカード（影なし）。
+/// 白いカード。薄い線の枠で、影は付けない。
 class NeoCard extends StatelessWidget {
   const NeoCard({
     super.key,
@@ -11,7 +11,7 @@ class NeoCard extends StatelessWidget {
     this.margin = const EdgeInsets.symmetric(vertical: 6),
     this.onTap,
     this.color,
-    this.radius = 8,
+    this.radius = 14,
   });
 
   final Widget child;
@@ -118,6 +118,194 @@ class Pill extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 画面上部の見出し。小さな補足（日付など）＋大きなタイトル＋右側の操作。
+class PageHeader extends StatelessWidget {
+  const PageHeader({
+    super.key,
+    required this.title,
+    this.overline,
+    this.subtitle,
+    this.actions = const [],
+    this.titleTrailing,
+    this.padding = const EdgeInsets.fromLTRB(20, 12, 8, 8),
+  });
+
+  final String title;
+  final EdgeInsetsGeometry padding;
+
+  /// タイトルの上の小さな文字（日付など）。
+  final String? overline;
+
+  /// タイトルの下の小さな文字（件数など）。
+  final String? subtitle;
+  final List<Widget> actions;
+
+  /// タイトルのすぐ右に置く小さな部品（「今日」など）。
+  final Widget? titleTrailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return Padding(
+      padding: padding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (overline != null)
+                  Text(
+                    overline!,
+                    style: TextStyle(fontSize: 12, color: neo.subtle),
+                  ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 26,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                          color: neo.ink,
+                        ),
+                      ),
+                    ),
+                    if (titleTrailing != null) ...[
+                      const SizedBox(width: 8),
+                      titleTrailing!,
+                    ],
+                  ],
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle!,
+                    style: TextStyle(fontSize: 13, color: neo.subtle),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          ...actions,
+        ],
+      ),
+    );
+  }
+}
+
+/// 小さなグレーの見出し＋件数（「未配置 5」など）。
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(this.text, {super.key, this.count, this.trailing});
+  final String text;
+  final int? count;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 18, 6, 6),
+      child: Row(
+        children: [
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: neo.subtle,
+            ),
+          ),
+          if (count != null) ...[
+            const SizedBox(width: 6),
+            Text('$count', style: TextStyle(fontSize: 12.5, color: neo.subtle)),
+          ],
+          const Spacer(),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// 選択肢を横に並べ、選んだものだけ黒いピルにする切り替え。
+class PillSelector<T> extends StatelessWidget {
+  const PillSelector({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+    this.compact = false,
+  });
+
+  final List<(T, String)> options;
+  final T selected;
+  final ValueChanged<T> onSelected;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return Wrap(
+      spacing: 2,
+      runSpacing: 4,
+      children: [
+        for (final (value, label) in options)
+          Material(
+            color: value == selected ? neo.primary : Colors.transparent,
+            shape: const StadiumBorder(),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: () => onSelected(value),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 12 : 16,
+                  vertical: compact ? 6 : 8,
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: compact ? 13 : 14,
+                    fontWeight: value == selected
+                        ? FontWeight.w600
+                        : FontWeight.w500,
+                    color: value == selected ? Colors.white : neo.subtle,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 丸いチェック（タスクの完了）。
+class RoundCheck extends StatelessWidget {
+  const RoundCheck({super.key, required this.value, required this.onChanged});
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return IconButton(
+      tooltip: value ? '未完了に戻す' : '完了',
+      onPressed: () => onChanged(!value),
+      icon: Icon(
+        value ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+        color: value ? neo.ink : neo.subtle.withValues(alpha: 0.7),
+        size: 24,
       ),
     );
   }

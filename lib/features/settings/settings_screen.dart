@@ -19,147 +19,148 @@ class SettingsScreen extends ConsumerWidget {
     final user = ref.watch(currentUserProvider).value;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('設定')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-        children: [
-          const SectionTitle('アカウント'),
-          NeoCard(
-            child: Row(
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
+          children: [
+            const PageHeader(
+              padding: EdgeInsets.fromLTRB(6, 12, 0, 4),
+              title: '設定',
+            ),
+            const SectionLabel('アカウント'),
+            _Group(
               children: [
-                IconBadge(
-                  icon: Icons.person_rounded,
-                  color: neo.primary,
-                  size: 40,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        demo
-                            ? 'デモモード'
-                            : (user?.displayName ?? user?.email ?? 'サインイン中'),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: neo.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        demo ? '端末内のみに保存（同期なし）' : (user?.email ?? 'クラウドに同期中'),
-                        style: TextStyle(fontSize: 12, color: neo.subtle),
-                      ),
-                    ],
-                  ),
+                _Row(
+                  icon: Icons.person_outline_rounded,
+                  title: demo
+                      ? 'デモモード'
+                      : (user?.displayName ?? user?.email ?? 'サインイン中'),
+                  subtitle: demo
+                      ? '端末内のみに保存（同期なし）'
+                      : (user?.email ?? 'クラウドに同期中'),
                 ),
                 if (!demo)
-                  TextButton(
-                    onPressed: () => ref.read(authServiceProvider).signOut(),
-                    style: TextButton.styleFrom(foregroundColor: neo.fixed),
-                    child: const Text('サインアウト'),
+                  _Row(
+                    icon: Icons.logout_rounded,
+                    title: 'サインアウト',
+                    onTap: () => ref.read(authServiceProvider).signOut(),
                   ),
               ],
             ),
-          ),
-          const SectionTitle('表示'),
-          NeoCard(
-            padding: EdgeInsets.zero,
-            child: Column(
+            const SectionLabel('表示'),
+            _Group(
               children: [
-                _SettingTile(
-                  icon: Icons.date_range_rounded,
+                _Row(
+                  icon: Icons.date_range_outlined,
                   title: '週の開始曜日',
-                  child: SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    segments: const [
-                      ButtonSegment(value: true, label: Text('月曜日')),
-                      ButtonSegment(value: false, label: Text('日曜日')),
-                    ],
-                    selected: {settings.weekStartsOnMonday},
-                    onSelectionChanged: (s) =>
-                        notifier.setWeekStartsOnMonday(s.first),
+                  trailing: PillSelector<bool>(
+                    compact: true,
+                    options: const [(true, '月曜日'), (false, '日曜日')],
+                    selected: settings.weekStartsOnMonday,
+                    onSelected: notifier.setWeekStartsOnMonday,
                   ),
                 ),
               ],
             ),
-          ),
-          const SectionTitle('アプリについて'),
-          NeoCard(
-            child: Row(
+            const SectionLabel('アプリについて'),
+            _Group(
               children: [
-                IconBadge(
-                  icon: Icons.check_circle_rounded,
-                  color: neo.primary,
-                  size: 40,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'NeoCalendar',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: neo.ink,
-                        ),
-                      ),
-                      Text(
-                        '予定が崩れても、計画を立て直せる。',
-                        style: TextStyle(fontSize: 12, color: neo.subtle),
-                      ),
-                    ],
-                  ),
+                _Row(
+                  icon: Icons.check_circle_outline_rounded,
+                  title: 'NeoCalendar',
+                  subtitle: '予定が崩れても、計画を立て直せる。',
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 16),
+            Text(
+              'ずらせない予定は薄い赤、ずらせる予定は薄い水色で表示します。',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: neo.subtle),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 白いカードに行をまとめ、間を薄い線で区切る。
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return NeoCard(
+      margin: EdgeInsets.zero,
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (final (i, c) in children.indexed) ...[
+            if (i > 0) Divider(height: 1, indent: 50, color: neo.grid),
+            c,
+          ],
         ],
       ),
     );
   }
 }
 
-class _SettingTile extends StatelessWidget {
-  const _SettingTile({
+class _Row extends StatelessWidget {
+  const _Row({
     required this.icon,
     required this.title,
-    required this.child,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
   });
 
   final IconData icon;
   final String title;
-  final Widget child;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              IconBadge(icon: icon, color: neo.primary, size: 36),
-              const SizedBox(width: 14),
-              Text(
-                title,
-                style: TextStyle(fontWeight: FontWeight.w700, color: neo.ink),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: neo.subtle),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: neo.ink,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: TextStyle(fontSize: 12, color: neo.subtle),
+                    ),
+                  ],
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.only(left: 50),
-            child: SizedBox(width: double.infinity, child: child),
-          ),
-        ],
+            ),
+            ?trailing,
+            if (onTap != null && trailing == null)
+              Icon(Icons.chevron_right_rounded, color: neo.subtle),
+          ],
+        ),
       ),
     );
   }

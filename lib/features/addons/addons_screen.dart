@@ -18,39 +18,40 @@ class AddonsScreen extends ConsumerWidget {
     final enabled = ref.watch(addonEnabledProvider).value ?? const {};
 
     return Scaffold(
-      appBar: AppBar(title: const Text('アドオン一覧')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-            child: Text(
-              '研究・学習・日常に合わせて、カレンダーをカスタマイズできます。',
-              style: TextStyle(color: neo.subtle, fontSize: 13),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
+          children: [
+            const PageHeader(
+              padding: EdgeInsets.fromLTRB(6, 12, 0, 4),
+              title: 'アドオン',
+              subtitle: '研究・学習・日常に合わせて、カレンダーをカスタマイズできます',
             ),
-          ),
-          for (final addon in addonRegistry)
-            _AddonRow(addon: addon, enabled: enabled[addon.id] ?? false),
-          const SizedBox(height: 4),
-          NeoCard(
-            onTap: () => showMessage(context, '新しいアドオンは準備中です'),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.add_rounded, color: neo.primary, size: 20),
-                const SizedBox(width: 6),
-                Text(
-                  '他のアドオンを探す',
-                  style: TextStyle(
-                    color: neo.primary,
-                    fontWeight: FontWeight.w700,
+            SectionLabel('アドオン一覧', count: addonRegistry.length),
+            for (final addon in addonRegistry)
+              _AddonRow(addon: addon, enabled: enabled[addon.id] ?? false),
+            const SizedBox(height: 4),
+            NeoCard(
+              onTap: () => showMessage(context, '新しいアドオンは準備中です'),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add_rounded, color: neo.subtle, size: 20),
+                  const SizedBox(width: 6),
+                  Text(
+                    '他のアドオンを探す',
+                    style: TextStyle(
+                      color: neo.subtle,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -73,7 +74,7 @@ class _AddonRow extends ConsumerWidget {
           : () => showMessage(context, 'スイッチをオンにすると使えます'),
       child: Row(
         children: [
-          IconBadge(icon: addon.icon, color: addon.color, size: 42),
+          IconBadge(icon: addon.icon, color: addon.color, size: 28),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

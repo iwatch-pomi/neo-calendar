@@ -38,51 +38,53 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final selected = ref.watch(selectedDayProvider);
+    final neo = context.neo;
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: '前へ',
-          icon: const Icon(Icons.chevron_left_rounded),
-          onPressed: () => _move(-1),
-        ),
-        title: Text(formatMonth(selected)),
-        actions: [
-          IconButton(
-            tooltip: '次へ',
-            icon: const Icon(Icons.chevron_right_rounded),
-            onPressed: () => _move(1),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<CalendarMode>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: CalendarMode.month, label: Text('月')),
-                  ButtonSegment(value: CalendarMode.week, label: Text('週')),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            PageHeader(
+              overline: 'カレンダー',
+              title: formatMonth(selected),
+              actions: [
+                IconButton(
+                  tooltip: '前へ',
+                  icon: Icon(Icons.chevron_left_rounded, color: neo.subtle),
+                  onPressed: () => _move(-1),
+                ),
+                IconButton(
+                  tooltip: '次へ',
+                  icon: Icon(Icons.chevron_right_rounded, color: neo.subtle),
+                  onPressed: () => _move(1),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: PillSelector<CalendarMode>(
+                options: const [
+                  (CalendarMode.month, '月'),
+                  (CalendarMode.week, '週'),
                 ],
-                selected: {_mode},
-                onSelectionChanged: (s) => setState(() => _mode = s.first),
+                selected: _mode,
+                onSelected: (m) => setState(() => _mode = m),
               ),
             ),
-          ),
-          Expanded(
-            child: _mode == CalendarMode.month
-                ? GestureDetector(
-                    onHorizontalDragEnd: (d) {
-                      final v = d.primaryVelocity ?? 0;
-                      if (v.abs() > 200) _move(v < 0 ? 1 : -1);
-                    },
-                    child: const _MonthView(),
-                  )
-                : const WeekView(),
-          ),
-        ],
+            Expanded(
+              child: _mode == CalendarMode.month
+                  ? GestureDetector(
+                      onHorizontalDragEnd: (d) {
+                        final v = d.primaryVelocity ?? 0;
+                        if (v.abs() > 200) _move(v < 0 ? 1 : -1);
+                      },
+                      child: const _MonthView(),
+                    )
+                  : const WeekView(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -155,13 +157,17 @@ class _MonthView extends ConsumerWidget {
             ],
           ),
         ),
-        SectionTitle(
+        SectionLabel(
           formatDay(selected),
-          trailing: TextButton.icon(
+          count: dayBlocks.length,
+          trailing: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: neo.subtle,
+              visualDensity: VisualDensity.compact,
+            ),
             onPressed: () =>
                 ref.read(homeTabProvider.notifier).set(HomeTab.home),
-            icon: const Icon(Icons.view_day_rounded, size: 18),
-            label: const Text('この日を開く'),
+            child: const Text('この日を開く ›'),
           ),
         ),
         if (dayBlocks.isEmpty)

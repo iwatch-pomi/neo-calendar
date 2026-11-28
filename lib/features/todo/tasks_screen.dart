@@ -79,236 +79,198 @@ class TasksScreen extends ConsumerWidget {
     };
     final total = inbox.fold(Duration.zero, (s, t) => s + t.estimate);
 
+    final fillable =
+        inbox.isNotEmpty &&
+        (filter == TaskFilter.all || filter == TaskFilter.unscheduled);
+
+    Future<void> fill() async {
+      final changes = await ref
+          .read(calendarActionsProvider)
+          .fillFreeTime(dateOnly(now), inbox);
+      if (!context.mounted) return;
+      if (changes.isEmpty) {
+        showMessage(context, '今日の空き時間に入るタスクがありません');
+        return;
+      }
+      await applyWithUndo(
+        context,
+        ref,
+        changes,
+        '${changes.upsertBlocks.length}件を今日の空き時間に入れました',
+      );
+    }
+
+    List<Widget> section(String label, List<Todo> items) => [
+      SectionLabel(label, count: items.length),
+      for (final t in items) _TaskRow(todo: t, block: placed[t.id], now: now),
+    ];
+
+    final sections = switch (filter) {
+      TaskFilter.all => [
+        if (inbox.isNotEmpty) ...section('未配置', inbox),
+        if (scheduled.isNotEmpty) ...section('予定に入れた', scheduled),
+      ],
+      _ => visible.isEmpty ? <Widget>[] : section(filter.label, visible),
+    };
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('タスク'),
-        actions: [
-          IconButton(
-            tooltip: 'タスクを追加',
-            icon: Icon(Icons.add_rounded, color: neo.primary, size: 28),
-            onPressed: () => showTodoEditor(context),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 32),
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final f in TaskFilter.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _FilterPill(
-                      label: f == TaskFilter.unscheduled && inbox.isNotEmpty
-                          ? '${f.label} ${inbox.length}'
-                          : f.label,
-                      selected: filter == f,
-                      onTap: () => ref.read(taskFilterProvider.notifier).set(f),
-                    ),
-                  ),
-              ],
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            PageHeader(
+              overline: formatLongDate(now),
+              title: 'タスク',
+              subtitle: inbox.isEmpty
+                  ? 'すべて予定に入っています'
+                  : '未配置 ${inbox.length}件 · ${formatDuration(total)}',
             ),
-          ),
-          if (inbox.isNotEmpty && filter != TaskFilter.done)
-            _UnscheduledSummary(
-              count: inbox.length,
-              total: total,
-              onFill: () async {
-                final changes = await ref
-                    .read(calendarActionsProvider)
-                    .fillFreeTime(dateOnly(now), inbox);
-                if (!context.mounted) return;
-                if (changes.isEmpty) {
-                  showMessage(context, '今日の空き時間に入るタスクがありません');
-                  return;
-                }
-                await applyWithUndo(
-                  context,
-                  ref,
-                  changes,
-                  '${changes.upsertBlocks.length}件を今日の空き時間に入れました',
-                );
-              },
-            ),
-          if (visible.isEmpty)
-            NeoCard(
-              padding: const EdgeInsets.symmetric(vertical: 28),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.celebration_rounded,
-                    size: 36,
-                    color: neo.primary.withValues(alpha: 0.6),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(switch (filter) {
-                    TaskFilter.unscheduled => 'すべてのタスクが予定に入っています',
-                    TaskFilter.done => '完了したタスクはまだありません',
-                    TaskFilter.today => '今日に入っているタスクはありません',
-                    TaskFilter.all => 'タスクはありません',
-                  }, style: TextStyle(color: neo.subtle)),
-                ],
-              ),
-            )
-          else
-            NeoCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                children: [
-                  for (final (i, t) in visible.indexed) ...[
-                    if (i > 0) Divider(height: 1, indent: 52, color: neo.grid),
-                    _TaskRow(todo: t, block: placed[t.id], now: now),
-                  ],
-                ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+              child: PillSelector<TaskFilter>(
+                options: [for (final f in TaskFilter.values) (f, f.label)],
+                selected: filter,
+                onSelected: ref.read(taskFilterProvider.notifier).set,
               ),
             ),
-          const SectionTitle('クイック追加'),
-          for (final q in _quickTemplates)
-            NeoCard(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              onTap: () => showTodoEditor(
-                context,
-                initialTitle: q.title,
-                initialEstimate: q.minutes,
-              ),
-              child: Row(
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 100),
                 children: [
-                  IconBadge(icon: q.icon, color: neo.primary, size: 34),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      q.title,
-                      style: TextStyle(
-                        color: neo.primary,
-                        fontWeight: FontWeight.w700,
+                  if (fillable)
+                    NeoCard(
+                      margin: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                      onTap: fill,
+                      child: Row(
+                        children: [
+                          Icon(Icons.auto_awesome_outlined, color: neo.ink),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '今日の空き時間にまとめて入れる',
+                                  style: TextStyle(
+                                    color: neo.ink,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'ToDoを予定に変えて、もうタスクを溜めない',
+                                  style: TextStyle(
+                                    color: neo.subtle,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.chevron_right_rounded, color: neo.subtle),
+                        ],
                       ),
                     ),
-                  ),
-                  Text(
-                    formatDuration(Duration(minutes: q.minutes)),
-                    style: TextStyle(color: neo.subtle, fontSize: 12),
+                  if (sections.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 48),
+                      child: Text(
+                        switch (filter) {
+                          TaskFilter.unscheduled => 'すべてのタスクが予定に入っています',
+                          TaskFilter.done => '完了したタスクはまだありません',
+                          TaskFilter.today => '今日に入っているタスクはありません',
+                          TaskFilter.all => 'タスクはありません',
+                        },
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: neo.subtle),
+                      ),
+                    )
+                  else
+                    ...sections,
+                  const SectionLabel('クイック追加'),
+                  NeoCard(
+                    margin: EdgeInsets.zero,
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (final q in _quickTemplates) ...[
+                          _QuickRow(
+                            icon: q.icon,
+                            title: q.title,
+                            trailing: formatDuration(
+                              Duration(minutes: q.minutes),
+                            ),
+                            onTap: () => showTodoEditor(
+                              context,
+                              initialTitle: q.title,
+                              initialEstimate: q.minutes,
+                            ),
+                          ),
+                          Divider(height: 1, indent: 50, color: neo.grid),
+                        ],
+                        _QuickRow(
+                          icon: Icons.add_rounded,
+                          title: 'その他のタスク',
+                          onTap: () => showTodoEditor(context),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-          NeoCard(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            onTap: () => showTodoEditor(context),
-            child: Row(
-              children: [
-                IconBadge(icon: Icons.add_rounded, color: neo.subtle, size: 34),
-                const SizedBox(width: 12),
-                Text(
-                  'その他のタスク',
-                  style: TextStyle(color: neo.ink, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
+      ),
+      floatingActionButton: FloatingActionButton(
+        heroTag: null,
+        tooltip: 'タスクを追加',
+        onPressed: () => showTodoEditor(context),
+        child: const Icon(Icons.add_rounded),
       ),
     );
   }
 }
 
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({
-    required this.label,
-    required this.selected,
+class _QuickRow extends StatelessWidget {
+  const _QuickRow({
+    required this.icon,
+    required this.title,
     required this.onTap,
+    this.trailing,
   });
 
-  final String label;
-  final bool selected;
+  final IconData icon;
+  final String title;
+  final String? trailing;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
-    return Material(
-      color: selected ? neo.primary : neo.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: neo.line),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : neo.ink,
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: neo.subtle),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(color: neo.ink, fontWeight: FontWeight.w500),
+              ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _UnscheduledSummary extends StatelessWidget {
-  const _UnscheduledSummary({
-    required this.count,
-    required this.total,
-    required this.onFill,
-  });
-
-  final int count;
-  final Duration total;
-  final VoidCallback onFill;
-
-  @override
-  Widget build(BuildContext context) {
-    final neo = context.neo;
-    return NeoCard(
-      margin: const EdgeInsets.only(top: 10, bottom: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
+            if (trailing != null)
               Text(
-                '$count',
-                style: TextStyle(
-                  fontSize: 34,
-                  height: 1,
-                  fontWeight: FontWeight.w800,
-                  color: neo.primary,
-                ),
+                trailing!,
+                style: TextStyle(color: neo.subtle, fontSize: 12),
               ),
-              const SizedBox(width: 6),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 3),
-                child: Text(
-                  '件が未配置（合計 ${formatDuration(total)}）',
-                  style: TextStyle(color: neo.ink, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'ToDoを予定に変えて、もうタスクを溜めない。',
-            style: TextStyle(fontSize: 12.5, color: neo.subtle),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: onFill,
-            icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-            label: const Text('今日の空き時間にまとめて入れる'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(44),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -333,60 +295,60 @@ class _TaskRow extends ConsumerWidget {
     ].join(' · ');
     final b = block;
 
-    return InkWell(
+    // 1件ずつ白いカードにする
+    return NeoCard(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.fromLTRB(4, 8, 0, 8),
       onTap: () => showTodoEditor(context, todo: todo),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
-        child: Row(
-          children: [
-            Checkbox(
-              value: todo.done,
-              onChanged: (v) => _setDone(context, ref, v ?? false),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    todo.title,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                      color: todo.done ? neo.subtle : neo.ink,
-                      decoration: todo.done ? TextDecoration.lineThrough : null,
-                    ),
+      child: Row(
+        children: [
+          RoundCheck(
+            value: todo.done,
+            onChanged: (v) => _setDone(context, ref, v),
+          ),
+          const SizedBox(width: 2),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  todo.title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 15,
+                    color: todo.done ? neo.subtle : neo.ink,
+                    decoration: todo.done ? TextDecoration.lineThrough : null,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: overdue ? neo.fixed : neo.subtle,
-                    ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: overdue ? neo.fixed : neo.subtle,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            if (todo.done)
-              const SizedBox.shrink()
-            else if (b != null)
-              Pill(
-                label: _whenLabel(b.start),
-                onTap: () {
-                  ref.read(selectedDayProvider.notifier).set(b.start);
-                  ref.read(homeTabProvider.notifier).set(HomeTab.home);
-                },
-              )
-            else
-              Pill(
-                label: '今日へ',
-                icon: Icons.bolt_rounded,
-                onTap: () => scheduleTodo(context, ref, todo, dateOnly(now)),
-              ),
-            _menu(context, ref),
-          ],
-        ),
+          ),
+          if (todo.done)
+            const SizedBox.shrink()
+          else if (b != null)
+            Pill(
+              label: _whenLabel(b.start),
+              onTap: () {
+                ref.read(selectedDayProvider.notifier).set(b.start);
+                ref.read(homeTabProvider.notifier).set(HomeTab.home);
+              },
+            )
+          else
+            Pill(
+              label: '今日へ',
+              icon: Icons.bolt_rounded,
+              onTap: () => scheduleTodo(context, ref, todo, dateOnly(now)),
+            ),
+          _menu(context, ref),
+        ],
       ),
     );
   }

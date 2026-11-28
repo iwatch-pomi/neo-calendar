@@ -30,120 +30,82 @@ class DayTimelineScreen extends ConsumerWidget {
     final isToday = isSameDay(day, now);
     final neo = context.neo;
 
+    final dayNotifier = ref.read(selectedDayProvider.notifier);
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: '今日へ',
-          icon: Icon(Icons.today_rounded, color: neo.ink),
-          onPressed: () => ref.read(selectedDayProvider.notifier).today(),
-        ),
-        title: GestureDetector(
-          onTap: () async {
-            final picked = await showDatePicker(
-              context: context,
-              initialDate: day,
-              firstDate: DateTime(2020),
-              lastDate: DateTime(2100),
-            );
-            if (picked != null) {
-              ref.read(selectedDayProvider.notifier).set(picked);
-            }
-          },
-          child: Text(formatMonth(day)),
-        ),
-        actions: [
-          IconButton(
-            tooltip: '追加',
-            icon: Icon(Icons.add_rounded, color: neo.ink, size: 28),
-            onPressed: () => _showAddMenu(
-              context,
-              ref,
-              day,
-              isToday ? ceilTo(now) : morningOf(day),
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          const WeekStrip(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 4, 2),
-            child: Row(
-              children: [
-                Text(
-                  formatDay(day),
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: neo.ink,
-                  ),
-                ),
-                if (isToday) ...[
-                  const SizedBox(width: 8),
-                  Container(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            PageHeader(
+              overline: formatMonth(day),
+              title: formatDay(day),
+              titleTrailing: Material(
+                color: isToday ? neo.primarySoft : Colors.transparent,
+                shape: StadiumBorder(side: BorderSide(color: neo.line)),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: isToday ? null : dayNotifier.today,
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      border: neo.outline,
-                      borderRadius: BorderRadius.circular(10),
+                      horizontal: 10,
+                      vertical: 3,
                     ),
                     child: Text(
-                      '今日',
+                      isToday ? '今日' : '今日へ',
                       style: TextStyle(
-                        color: neo.ink,
                         fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
+                        color: isToday ? neo.ink : neo.subtle,
                       ),
                     ),
                   ),
-                ],
-                const Spacer(),
-                IconButton(
-                  tooltip: '前の日',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.chevron_left_rounded),
-                  onPressed: () =>
-                      ref.read(selectedDayProvider.notifier).shift(-1),
                 ),
+              ),
+              actions: [
                 IconButton(
-                  tooltip: '次の日',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.chevron_right_rounded),
-                  onPressed: () =>
-                      ref.read(selectedDayProvider.notifier).shift(1),
+                  tooltip: '日付を選ぶ',
+                  icon: Icon(Icons.calendar_today_outlined, color: neo.subtle),
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: day,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2100),
+                    );
+                    if (picked != null) dayNotifier.set(picked);
+                  },
                 ),
               ],
             ),
-          ),
-          _InboxNudge(day: day, blocks: blocks, now: now),
-          Expanded(
-            child: blocksAsync.hasError
-                ? Center(child: Text('読み込みに失敗しました\n${blocksAsync.error}'))
-                : DayTimeline(
-                    day: day,
-                    blocks: blocks,
-                    now: now,
-                    iconFor: (b) => addonById(b.addonId)?.icon,
-                    onTapBlock: (b) => showBlockEditor(context, block: b),
-                    onTapEmpty: (t) => _showAddMenu(context, ref, day, t),
-                    onMove: (b, start) => applyWithUndo(
-                      context,
-                      ref,
-                      ChangeSet(upsertBlocks: [b.movedTo(start)]),
-                      '「${b.title}」を${hm(start)}に移動しました',
+            const WeekStrip(),
+            const SizedBox(height: 4),
+            _InboxNudge(day: day, blocks: blocks, now: now),
+            Expanded(
+              child: blocksAsync.hasError
+                  ? Center(child: Text('読み込みに失敗しました\n${blocksAsync.error}'))
+                  : DayTimeline(
+                      day: day,
+                      blocks: blocks,
+                      now: now,
+                      iconFor: (b) => addonById(b.addonId)?.icon,
+                      onTapBlock: (b) => showBlockEditor(context, block: b),
+                      onTapEmpty: (t) => _showAddMenu(context, ref, day, t),
+                      onMove: (b, start) => applyWithUndo(
+                        context,
+                        ref,
+                        ChangeSet(upsertBlocks: [b.movedTo(start)]),
+                        '「${b.title}」を${hm(start)}に移動しました',
+                      ),
+                      onResize: (b, end) => applyWithUndo(
+                        context,
+                        ref,
+                        ChangeSet(upsertBlocks: [b.copyWith(end: end)]),
+                        '「${b.title}」を${formatRange(b.start, end)}にしました',
+                      ),
                     ),
-                    onResize: (b, end) => applyWithUndo(
-                      context,
-                      ref,
-                      ChangeSet(upsertBlocks: [b.copyWith(end: end)]),
-                      '「${b.title}」を${formatRange(b.start, end)}にしました',
-                    ),
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
       // ずらしバーは画面下に固定し、＋ボタンはその上に浮かせる
       bottomNavigationBar: isToday ? ShiftBar(blocks: blocks) : null,
@@ -244,7 +206,7 @@ class _InboxNudge extends ConsumerWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: neo.card,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(14),
           border: neo.outline,
         ),
         child: Padding(

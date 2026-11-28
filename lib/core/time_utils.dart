@@ -71,6 +71,7 @@ String formatDay(DateTime d) => DateFormat('M月d日(E)', 'ja').format(d);
 String formatDayShort(DateTime d) => '${d.day}';
 String formatDayShortWithWeekday(DateTime d) =>
     DateFormat('M/d(E)', 'ja').format(d);
+String formatLongDate(DateTime d) => DateFormat('y年M月d日 EEEE', 'ja').format(d);
 String formatMonth(DateTime d) => '${d.year}年${d.month}月';
 String formatWeekday(DateTime d) => DateFormat('E', 'ja').format(d);
 String formatDateTime(DateTime d) => DateFormat('M/d(E) H:mm', 'ja').format(d);
