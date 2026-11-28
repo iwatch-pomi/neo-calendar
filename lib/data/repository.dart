@@ -1,0 +1,34 @@
+import 'change_set.dart';
+import 'models.dart';
+
+/// 永続化層の抽象。Firestore実装とメモリ実装（デモモード・テスト用）がある。
+abstract class CalendarRepository {
+  /// [from] 以上 [to] 未満に重なるブロックを購読する。
+  Stream<List<Block>> watchBlocks(DateTime from, DateTime to);
+  Future<List<Block>> getBlocks(DateTime from, DateTime to);
+
+  Stream<List<Block>> watchGroup(String groupId);
+  Future<List<Block>> getGroup(String groupId);
+
+  Stream<List<Todo>> watchTodos();
+  Future<List<Todo>> getTodos();
+
+  /// 差分をまとめて反映し、それを打ち消す差分（取り消し用）を返す。
+  Future<ChangeSet> apply(ChangeSet changes);
+
+  Stream<Map<String, bool>> watchAddonEnabled();
+  Future<void> setAddonEnabled(String addonId, bool enabled);
+
+  Stream<List<PlanPack>> watchPlanPacks();
+  Future<void> savePlanPack(PlanPack pack);
+  Future<void> deletePlanPack(String id);
+
+  Stream<List<Culture>> watchCultures();
+  Future<void> saveCulture(Culture culture);
+}
+
+List<Block> sortBlocks(Iterable<Block> blocks) =>
+    blocks.toList()..sort((a, b) {
+      final c = a.start.compareTo(b.start);
+      return c != 0 ? c : a.end.compareTo(b.end);
+    });
