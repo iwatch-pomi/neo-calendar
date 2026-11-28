@@ -130,11 +130,11 @@ class BlockTile extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         height: height,
         decoration: BoxDecoration(
-          // 色は塗りだけ。進行中・ドラッグ中のときだけ細い黒線で囲む
+          // 色は塗りだけ。進行中・ドラッグ中のときだけ細いグレーの線で囲む
           color: neo.blockFill(fixed),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: lifted || isCurrent ? neo.line : Colors.transparent,
+            color: lifted || isCurrent ? neo.subtle : Colors.transparent,
             width: lifted ? 1.5 : 1,
           ),
         ),

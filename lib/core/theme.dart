@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// NeoCalendar独自の色トークン。
 ///
 /// Chromeのようなシンプルなデザイン：
-/// - 背景は完全な白、部品は細い黒線で区切る（影は使わない）
+/// - 背景は完全な白、部品は薄いグレーの細い線で区切る（影は使わない）
 /// - 色が付くのは予定だけ：
 ///   - ずらせない予定（fixed）＝ 薄めの赤
 ///   - ずらせる予定（flex）　＝ 薄めの水色
@@ -44,10 +44,10 @@ class NeoColors extends ThemeExtension<NeoColors> {
   final Color flexFill;
   final Color nowLine;
 
-  /// 部品の輪郭線（細い黒線）。
+  /// 部品の輪郭線（薄いグレーの細い線）。
   final Color line;
 
-  /// 時刻の罫線・区切り線（薄い黒線）。
+  /// 時刻の罫線・区切り線（さらに薄い線）。
   final Color grid;
 
   /// 画面の背景（白）。
@@ -66,8 +66,8 @@ class NeoColors extends ThemeExtension<NeoColors> {
     flex: Color(0xFF202124),
     flexFill: Color(0xFFDDEFFC),
     nowLine: Color(0xFF202124),
-    line: Color(0xFF202124),
-    grid: Color(0x1F000000),
+    line: Color(0xFFDADCE0),
+    grid: Color(0xFFECEEF1),
     timelineBg: Color(0xFFFFFFFF),
     card: Color(0xFFFFFFFF),
     ink: Color(0xFF202124),
@@ -84,7 +84,7 @@ class NeoColors extends ThemeExtension<NeoColors> {
   Color blockMark(bool fixed) =>
       fixed ? const Color(0xFFF28B82) : const Color(0xFF8AB4F8);
 
-  /// 細い黒線の枠。
+  /// 薄いグレーの細い枠。
   Border get outline => Border.all(color: line);
 
   @override
@@ -255,7 +255,7 @@ ThemeData buildTheme() {
     ),
     checkboxTheme: CheckboxThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
-      side: BorderSide(color: neo.line, width: 1.5),
+      side: BorderSide(color: neo.subtle, width: 1.5),
       fillColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected) ? neo.primary : null,
       ),
@@ -322,7 +322,7 @@ ThemeData buildTheme() {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: neo.line, width: 2),
+        borderSide: BorderSide(color: neo.subtle, width: 1.5),
       ),
     ),
   );

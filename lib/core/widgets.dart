@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
-/// 白地に細い黒線の枠のカード（影なし）。
+/// 白地に薄いグレーの枠のカード（影なし）。
 class NeoCard extends StatelessWidget {
   const NeoCard({
     super.key,
@@ -69,7 +69,7 @@ class IconBadge extends StatelessWidget {
   }
 }
 
-/// 細い黒線で囲んだ小さなボタン（「今日 14:00」「今日へ」など）。
+/// 薄いグレーの線で囲んだ小さなボタン（「今日 14:00」「今日へ」など）。
 class Pill extends StatelessWidget {
   const Pill({
     super.key,

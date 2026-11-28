@@ -98,7 +98,7 @@ class _DayCell extends StatelessWidget {
               height: 34,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                // 選択日＝黒い丸、今日＝黒線の丸
+                // 選択日＝黒い丸、今日＝薄い線の丸
                 color: selected ? neo.primary : Colors.transparent,
                 shape: BoxShape.circle,
                 border: today && !selected ? neo.outline : null,
