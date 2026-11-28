@@ -9,19 +9,30 @@ import '../../data/providers.dart';
 
 /// ToDoの作成・編集シート。見積もり時間の入力を必須にしているのは、
 /// 「どれだけ時間がかかるか」が分からないと予定に置けないため。
-Future<void> showTodoEditor(BuildContext context, {Todo? todo}) {
+Future<void> showTodoEditor(
+  BuildContext context, {
+  Todo? todo,
+  String? initialTitle,
+  int? initialEstimate,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
-    builder: (_) => _TodoEditor(todo: todo),
+    builder: (_) => _TodoEditor(
+      todo: todo,
+      initialTitle: initialTitle,
+      initialEstimate: initialEstimate,
+    ),
   );
 }
 
 class _TodoEditor extends ConsumerStatefulWidget {
-  const _TodoEditor({this.todo});
+  const _TodoEditor({this.todo, this.initialTitle, this.initialEstimate});
   final Todo? todo;
+  final String? initialTitle;
+  final int? initialEstimate;
 
   @override
   ConsumerState<_TodoEditor> createState() => _TodoEditorState();
@@ -38,8 +49,10 @@ class _TodoEditorState extends ConsumerState<_TodoEditor> {
   @override
   void initState() {
     super.initState();
-    _title = TextEditingController(text: widget.todo?.title ?? '');
-    _estimate = widget.todo?.estimateMin ?? 30;
+    _title = TextEditingController(
+      text: widget.todo?.title ?? widget.initialTitle ?? '',
+    );
+    _estimate = widget.todo?.estimateMin ?? widget.initialEstimate ?? 30;
     _priority = widget.todo?.priority ?? 1;
     _due = widget.todo?.due;
   }
@@ -74,7 +87,7 @@ class _TodoEditorState extends ConsumerState<_TodoEditor> {
       context,
       ref,
       ChangeSet(upsertTodos: [todo]),
-      existing == null ? '受信箱に「$title」を追加しました' : '「$title」を更新しました',
+      existing == null ? 'タスク「$title」を追加しました' : '「$title」を更新しました',
     );
     Navigator.pop(context);
     await done;
@@ -158,7 +171,7 @@ class _TodoEditorState extends ConsumerState<_TodoEditor> {
           const SizedBox(height: 20),
           FilledButton(
             onPressed: _save,
-            child: Text(widget.todo == null ? '受信箱に追加' : '保存'),
+            child: Text(widget.todo == null ? 'タスクを追加' : '保存'),
           ),
         ],
       ),

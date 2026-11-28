@@ -24,7 +24,9 @@ class CultureAddon extends CalendarAddon {
   @override
   String get id => addonId;
   @override
-  String get name => '微生物培養管理';
+  String get name => '微生物実験の培養管理';
+  @override
+  String get tagline => '培養スケジュールを一括登録';
   @override
   String get description =>
       '菌種とプロトコルを選んで培養を開始すると、植え継ぎ・観察・回収の時刻を'
@@ -252,7 +254,7 @@ class CultureHomeScreen extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('微生物培養管理')),
+      appBar: AppBar(title: const Text('微生物実験の培養管理')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 100),
         children: [

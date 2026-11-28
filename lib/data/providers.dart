@@ -56,6 +56,16 @@ class SelectedDay extends Notifier<DateTime> {
   void set(DateTime day) => state = dateOnly(day);
   void shift(int days) => state = addDays(state, days);
   void today() => state = dateOnly(ref.read(clockProvider)());
+
+  /// 月を移動する（日は移動先の月末を超えないよう丸める）。
+  void shiftMonth(int months) {
+    final lastDay = DateTime(state.year, state.month + months + 1, 0).day;
+    state = DateTime(
+      state.year,
+      state.month + months,
+      state.day > lastDay ? lastDay : state.day,
+    );
+  }
 }
 
 final selectedDayProvider = NotifierProvider<SelectedDay, DateTime>(
@@ -101,6 +111,20 @@ final inboxProvider = Provider<List<Todo>>((ref) {
       return (a.createdAt ?? DateTime(0)).compareTo(b.createdAt ?? DateTime(0));
     });
   return inbox;
+});
+
+/// ToDoから配置された予定を todoId で引けるようにしたもの（前後の期間のみ）。
+final todoBlocksProvider = Provider<Map<String, Block>>((ref) {
+  final today = dateOnly(ref.watch(clockProvider)());
+  final blocks =
+      ref
+          .watch(rangeBlocksProvider((addDays(today, -7), addDays(today, 60))))
+          .value ??
+      const <Block>[];
+  return {
+    for (final b in blocks)
+      if (b.todoId != null) b.todoId!: b,
+  };
 });
 
 final addonEnabledProvider = StreamProvider<Map<String, bool>>(

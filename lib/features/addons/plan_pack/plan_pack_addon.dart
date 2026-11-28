@@ -20,7 +20,9 @@ class PlanPackAddon extends CalendarAddon {
   @override
   String get id => addonId;
   @override
-  String get name => '予定パック';
+  String get name => '複数予定の一括登録';
+  @override
+  String get tagline => '実験準備などの複数の予定をまとめて登録';
   @override
   String get description =>
       '「実験の日」「出張準備」など、いくつもの予定をセットで保存。'
@@ -110,7 +112,7 @@ class PlanPackHomeScreen extends ConsumerWidget {
     final packs = ref.watch(planPacksProvider).value ?? const <PlanPack>[];
     final now = ref.watch(clockProvider)();
     return Scaffold(
-      appBar: AppBar(title: const Text('予定パック')),
+      appBar: AppBar(title: const Text('複数予定の一括登録')),
       body: packs.isEmpty
           ? Center(
               child: Text('まだ予定パックがありません', style: TextStyle(color: neo.subtle)),

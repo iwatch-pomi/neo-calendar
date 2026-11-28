@@ -40,10 +40,11 @@ void main() {
 
   testWidgets('今日のタイムラインに固定・ずらせる予定とずらしバーが出る', (tester) async {
     await pumpApp(tester);
+    expect(find.text('2026年12月'), findsOneWidget);
     expect(find.text('12月1日(火)'), findsOneWidget);
     expect(find.text('研究室ミーティング'), findsOneWidget);
     expect(find.text('+15分'), findsOneWidget);
-    expect(find.textContaining('未配置のToDo 5件'), findsOneWidget);
+    expect(find.textContaining('未配置 5件'), findsOneWidget);
   });
 
   testWidgets('+15分 を押すとずらせる予定だけが後ろへずれ、元に戻せる', (tester) async {
@@ -67,7 +68,7 @@ void main() {
     // 進行中の「レポート作成（第3章）」は終了が15分延びる
     final current = after.values.firstWhere((b) => b.title == 'レポート作成（第3章）');
     expect(current.end, DateTime(2026, 12, 1, 11, 10));
-    expect(find.textContaining('後ろへずらしました'), findsOneWidget);
+    expect(find.textContaining('自動で調整しました'), findsOneWidget);
 
     await tester.tap(find.text('元に戻す'));
     await tester.pumpAndSettle();
@@ -77,17 +78,16 @@ void main() {
     }
   });
 
-  testWidgets('受信箱タブにバッジと未配置ToDoが出て、今日に入れられる', (tester) async {
+  testWidgets('タスクタブに未配置ToDoが出て、今日に入れられる', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('受信箱'));
+    await tester.tap(find.text('タスク'));
     await tester.pumpAndSettle();
     expect(find.text('試薬の発注'), findsOneWidget);
 
     final button = find.descendant(
-      of: find.ancestor(
-        of: find.text('試薬の発注'),
-        matching: find.byType(ListTile),
-      ),
+      of: find
+          .ancestor(of: find.text('試薬の発注'), matching: find.byType(Row))
+          .first,
       matching: find.text('今日へ'),
     );
     await tester.tap(button);
@@ -96,16 +96,67 @@ void main() {
     final placed = (await today()).where((b) => b.title == '試薬の発注');
     expect(placed, hasLength(1));
     expect(find.textContaining('「試薬の発注」を'), findsOneWidget);
+    // 配置済みのタスクには時刻のピルが出る
+    await tester.pumpAndSettle(const Duration(seconds: 6));
+    expect(find.textContaining('今日 '), findsWidgets);
+  });
+
+  testWidgets('タスクの絞り込み「完了」では完了したものだけ出る', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('タスク'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('完了'));
+    await tester.pumpAndSettle();
+    expect(find.text('試薬の発注'), findsNothing);
+    expect(find.text('完了したタスクはまだありません'), findsOneWidget);
+  });
+
+  testWidgets('週の帯で日付を切り替えると、その日のタイムラインになる', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('week-strip-12-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('12月2日(水)'), findsOneWidget);
+    expect(find.text('ゼミ発表'), findsOneWidget);
+    // 今日以外ではずらしバーは出ない
+    expect(find.text('+15分'), findsNothing);
+  });
+
+  testWidgets('カレンダータブの月表示で日付を選ぶと予定一覧が変わる', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('カレンダー'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3').first);
+    await tester.pumpAndSettle();
+    expect(find.text('12月3日(木)'), findsOneWidget);
+    expect(find.textContaining('講義：分子生物学'), findsOneWidget);
+  });
+
+  testWidgets('設定で週の開始曜日を日曜にすると週の帯が日曜始まりになる', (tester) async {
+    await pumpApp(tester);
+    expect(find.byKey(const ValueKey('week-strip-11-29')), findsNothing);
+    await tester.tap(find.text('設定'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('日曜日'));
+    await tester.tap(find.text('ダーク'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ホーム'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('week-strip-11-29')), findsOneWidget);
+    expect(find.byKey(const ValueKey('week-strip-11-30')), findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.text('12月1日(火)'))).brightness,
+      Brightness.dark,
+    );
   });
 
   testWidgets('アドオン一覧から予定パックを開ける', (tester) async {
     await pumpApp(tester);
     await tester.tap(find.text('アドオン'));
     await tester.pumpAndSettle();
-    expect(find.text('予定パック'), findsOneWidget);
-    expect(find.text('微生物培養管理'), findsOneWidget);
+    expect(find.text('複数予定の一括登録'), findsOneWidget);
+    expect(find.text('微生物実験の培養管理'), findsOneWidget);
 
-    await tester.tap(find.text('予定パック'));
+    await tester.tap(find.text('複数予定の一括登録'));
     await tester.pumpAndSettle();
     expect(find.text('実験の日（PCR → 電気泳動）'), findsOneWidget);
   });

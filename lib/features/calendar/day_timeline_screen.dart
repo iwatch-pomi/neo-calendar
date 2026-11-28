@@ -4,17 +4,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 import '../../core/time_utils.dart';
 import '../../core/undo.dart';
+import '../../core/widgets.dart';
 import '../../data/change_set.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../addons/addon.dart';
 import '../addons/addon_registry.dart';
-import '../auth/account_menu.dart';
 import '../todo/schedule_todo_sheet.dart';
 import 'block_editor.dart';
 import 'calendar_actions.dart';
 import 'shift_bar.dart';
 import 'widgets/day_timeline.dart';
+import 'widgets/week_strip.dart';
 
 /// ホーム画面：1日のタイムライン＋ずらしバー。
 class DayTimelineScreen extends ConsumerWidget {
@@ -31,7 +32,11 @@ class DayTimelineScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 8,
+        leading: IconButton(
+          tooltip: '今日へ',
+          icon: Icon(Icons.today_rounded, color: neo.primary),
+          onPressed: () => ref.read(selectedDayProvider.notifier).today(),
+        ),
         title: GestureDetector(
           onTap: () async {
             final picked = await showDatePicker(
@@ -44,55 +49,75 @@ class DayTimelineScreen extends ConsumerWidget {
               ref.read(selectedDayProvider.notifier).set(picked);
             }
           },
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(formatDay(day)),
-              if (isToday) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: neo.fixed,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text(
-                    '今日',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+          child: Text(formatMonth(day)),
         ),
         actions: [
           IconButton(
-            tooltip: '前の日',
-            icon: const Icon(Icons.chevron_left_rounded),
-            onPressed: () => ref.read(selectedDayProvider.notifier).shift(-1),
-          ),
-          if (!isToday)
-            TextButton(
-              onPressed: () => ref.read(selectedDayProvider.notifier).today(),
-              child: const Text('今日'),
+            tooltip: '追加',
+            icon: Icon(Icons.add_rounded, color: neo.primary, size: 28),
+            onPressed: () => _showAddMenu(
+              context,
+              ref,
+              day,
+              isToday ? ceilTo(now) : morningOf(day),
             ),
-          IconButton(
-            tooltip: '次の日',
-            icon: const Icon(Icons.chevron_right_rounded),
-            onPressed: () => ref.read(selectedDayProvider.notifier).shift(1),
           ),
-          const AccountMenuButton(),
         ],
       ),
       body: Column(
         children: [
+          const WeekStrip(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 4, 2),
+            child: Row(
+              children: [
+                Text(
+                  formatDay(day),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: neo.ink,
+                  ),
+                ),
+                if (isToday) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: neo.primarySoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '今日',
+                      style: TextStyle(
+                        color: neo.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                IconButton(
+                  tooltip: '前の日',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.chevron_left_rounded),
+                  onPressed: () =>
+                      ref.read(selectedDayProvider.notifier).shift(-1),
+                ),
+                IconButton(
+                  tooltip: '次の日',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.chevron_right_rounded),
+                  onPressed: () =>
+                      ref.read(selectedDayProvider.notifier).shift(1),
+                ),
+              ],
+            ),
+          ),
           _InboxNudge(day: day, blocks: blocks, now: now),
           Expanded(
             child: blocksAsync.hasError
@@ -101,8 +126,7 @@ class DayTimelineScreen extends ConsumerWidget {
                     day: day,
                     blocks: blocks,
                     now: now,
-                    badgeFor: (b) =>
-                        addonById(b.addonId)?.blockBadge(context, b),
+                    iconFor: (b) => addonById(b.addonId)?.icon,
                     onTapBlock: (b) => showBlockEditor(context, block: b),
                     onTapEmpty: (t) => _showAddMenu(context, ref, day, t),
                     onMove: (b, start) => applyWithUndo(
@@ -166,7 +190,7 @@ class DayTimelineScreen extends ConsumerWidget {
             ),
             ListTile(
               leading: const Icon(Icons.inbox_rounded),
-              title: const Text('受信箱のToDoを入れる'),
+              title: const Text('未配置のタスクを入れる'),
               subtitle: const Text('この時刻以降の空き時間に配置'),
               onTap: () => Navigator.pop(context, 'todo'),
             ),
@@ -217,26 +241,30 @@ class _InboxNudge extends ConsumerWidget {
     final free = CalendarActions.freeTime(blocks, day, now);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-      child: Material(
-        color: Theme.of(context).colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(14),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: neo.card,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: neo.softShadow,
+        ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+          padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
           child: Row(
             children: [
-              Icon(
-                Icons.inbox_rounded,
-                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              IconBadge(
+                icon: Icons.checklist_rounded,
+                color: neo.primary,
+                size: 34,
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '未配置のToDo ${inbox.length}件・${formatDuration(total)}\n'
-                  'この日の空き ${formatDuration(free)}',
+                  '未配置 ${inbox.length}件（${formatDuration(total)}）\n'
+                  '空き ${formatDuration(free)}',
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.35,
-                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    color: neo.ink,
                   ),
                 ),
               ),
@@ -261,8 +289,6 @@ class _InboxNudge extends ConsumerWidget {
                       },
                 style: FilledButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  backgroundColor: neo.ink,
-                  foregroundColor: neo.timelineBg,
                 ),
                 child: const Text('空きに入れる'),
               ),

@@ -61,19 +61,28 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 children: [
                   const _Logo(),
                   const SizedBox(height: 12),
-                  Text(
-                    'ToDoを、予定にする。',
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        const TextSpan(text: '予定が崩れても、\n'),
+                        TextSpan(
+                          text: '計画を立て直せる。',
+                          style: TextStyle(color: neo.primary),
+                        ),
+                      ],
+                    ),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 22,
+                      fontSize: 26,
+                      height: 1.35,
                       fontWeight: FontWeight.w800,
                       color: neo.ink,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '予定に入っていないToDoは溜まるだけ。\n'
-                    'NeoCalendarは、ToDoを時間に置いて確実に消化します。',
+                    'ToDoを予定に変えて、もうタスクを溜めない。\n'
+                    '会議はそのままに、ずらせるタスクを自動で調整します。',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: neo.subtle, height: 1.5),
                   ),
@@ -99,6 +108,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         : () => _run((a) => a.signInWithGoogle()),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(50),
+                      backgroundColor: neo.card,
+                      foregroundColor: neo.ink,
                     ),
                     icon: const Text(
                       'G',
@@ -224,40 +235,16 @@ class _Logo extends StatelessWidget {
   Widget build(BuildContext context) {
     final neo = context.neo;
     return Center(
-      child: SizedBox(
-        width: 72,
-        height: 72,
-        child: Stack(
-          children: [
-            Positioned(
-              left: 0,
-              top: 0,
-              child: Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: neo.fixedFill,
-                  border: Border.all(color: neo.fixed, width: 3),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(Icons.lock_rounded, color: neo.fixed, size: 20),
-              ),
-            ),
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: neo.flexPalette.first,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.waves_rounded, color: Colors.white),
-              ),
-            ),
-          ],
+      child: Container(
+        width: 76,
+        height: 76,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: neo.card,
+          border: Border.all(color: neo.primary, width: 5),
+          boxShadow: neo.softShadow,
         ),
+        child: Icon(Icons.check_rounded, color: neo.primary, size: 46),
       ),
     );
   }

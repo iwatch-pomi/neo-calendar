@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
+import '../../core/undo.dart';
+import '../../core/widgets.dart';
 import '../../data/providers.dart';
 import 'addon.dart';
 import 'addon_registry.dart';
@@ -16,36 +18,36 @@ class AddonsScreen extends ConsumerWidget {
     final enabled = ref.watch(addonEnabledProvider).value ?? const {};
 
     return Scaffold(
-      appBar: AppBar(title: const Text('アドオン')),
+      appBar: AppBar(title: const Text('アドオン一覧')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
             child: Text(
-              '必要な機能だけをオンにして、自分の生活・研究に合うカレンダーに。',
+              '研究・学習・日常に合わせて、カレンダーをカスタマイズできます。',
               style: TextStyle(color: neo.subtle, fontSize: 13),
             ),
           ),
           for (final addon in addonRegistry)
-            _AddonCard(addon: addon, enabled: enabled[addon.id] ?? false),
-          const SizedBox(height: 12),
-          Card(
-            color: Colors.transparent,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Icon(Icons.hourglass_top_rounded, color: neo.subtle),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      '新しいアドオンを準備中です。',
-                      style: TextStyle(color: neo.subtle),
-                    ),
+            _AddonRow(addon: addon, enabled: enabled[addon.id] ?? false),
+          const SizedBox(height: 4),
+          NeoCard(
+            onTap: () => showMessage(context, '新しいアドオンは準備中です'),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.add_rounded, color: neo.primary, size: 20),
+                const SizedBox(width: 6),
+                Text(
+                  '他のアドオンを探す',
+                  style: TextStyle(
+                    color: neo.primary,
+                    fontWeight: FontWeight.w700,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
@@ -54,79 +56,51 @@ class AddonsScreen extends ConsumerWidget {
   }
 }
 
-class _AddonCard extends ConsumerWidget {
-  const _AddonCard({required this.addon, required this.enabled});
+class _AddonRow extends ConsumerWidget {
+  const _AddonRow({required this.addon, required this.enabled});
   final CalendarAddon addon;
   final bool enabled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final neo = context.neo;
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: enabled
-            ? () =>
-                  Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: addon.buildHome))
-            : null,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: addon.color.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(14),
+    return NeoCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      onTap: enabled
+          ? () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: addon.buildHome))
+          : () => showMessage(context, 'スイッチをオンにすると使えます'),
+      child: Row(
+        children: [
+          IconBadge(icon: addon.icon, color: addon.color, size: 42),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  addon.name,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: neo.ink,
+                  ),
                 ),
-                child: Icon(addon.icon, color: addon.color),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      addon.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      addon.description,
-                      style: TextStyle(
-                        color: neo.subtle,
-                        fontSize: 12.5,
-                        height: 1.4,
-                      ),
-                    ),
-                    if (enabled) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        '開く →',
-                        style: TextStyle(
-                          color: addon.color,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ],
+                const SizedBox(height: 2),
+                Text(
+                  addon.tagline,
+                  style: TextStyle(color: neo.subtle, fontSize: 12),
                 ),
-              ),
-              Switch(
-                value: enabled,
-                onChanged: (v) =>
-                    ref.read(repositoryProvider).setAddonEnabled(addon.id, v),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+          Switch(
+            value: enabled,
+            onChanged: (v) =>
+                ref.read(repositoryProvider).setAddonEnabled(addon.id, v),
+          ),
+        ],
       ),
     );
   }

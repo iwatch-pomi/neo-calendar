@@ -271,10 +271,10 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
                     TextButton.icon(
                       onPressed: () => _run(
                         () => actions.returnToInbox(b),
-                        '「${b.title}」を受信箱へ戻しました',
+                        '「${b.title}」をタスクに戻しました',
                       ),
                       icon: const Icon(Icons.inbox_rounded),
-                      label: const Text('受信箱へ戻す'),
+                      label: const Text('タスクに戻す'),
                     ),
                   TextButton.icon(
                     onPressed: () => _run(

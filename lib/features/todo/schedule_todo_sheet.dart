@@ -70,7 +70,7 @@ Future<Todo?> _pickTodo(BuildContext context, {DateTime? from}) {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Text(
-                  from == null ? '受信箱から予定に入れる' : '${hm(from)} 以降の空き時間に入れる',
+                  from == null ? '未配置のタスクを予定に入れる' : '${hm(from)} 以降の空き時間に入れる',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
@@ -78,7 +78,7 @@ Future<Todo?> _pickTodo(BuildContext context, {DateTime? from}) {
                 Padding(
                   padding: const EdgeInsets.all(32),
                   child: Text(
-                    '受信箱は空です',
+                    '未配置のタスクはありません',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: neo.subtle),
                   ),

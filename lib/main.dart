@@ -2,9 +2,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import 'app.dart';
+import 'core/settings.dart';
 import 'data/demo_seed.dart';
 import 'data/memory_repository.dart';
 import 'data/providers.dart';
@@ -43,12 +45,15 @@ Future<void> main() async {
     await seedDemoData(memory, now: clock(), newId: const Uuid().v4);
   }
 
+  final prefs = await SharedPreferences.getInstance();
+
   runApp(
     ProviderScope(
       overrides: [
         demoModeProvider.overrideWithValue(demo),
         clockProvider.overrideWithValue(clock),
         memoryRepositoryProvider.overrideWithValue(memory),
+        sharedPreferencesProvider.overrideWithValue(prefs),
       ],
       child: const NeoCalendarApp(),
     ),

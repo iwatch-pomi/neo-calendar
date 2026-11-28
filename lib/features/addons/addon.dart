@@ -1,8 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/models.dart';
-
 /// タイムラインの「＋」メニューにアドオンが追加する操作。
 class QuickAction {
   const QuickAction({
@@ -29,7 +27,10 @@ abstract class CalendarAddon {
   String get id;
   String get name;
 
-  /// アドオン一覧に表示する説明。
+  /// アドオン一覧に表示する一行の説明。
+  String get tagline;
+
+  /// 詳しい説明。
   String get description;
   IconData get icon;
   Color get color;
@@ -39,8 +40,4 @@ abstract class CalendarAddon {
 
   /// タイムラインの「＋」メニューに追加する操作。
   List<QuickAction> quickActions() => const [];
-
-  /// このアドオンが作った予定に付ける小さなバッジ。
-  Widget? blockBadge(BuildContext context, Block block) =>
-      block.addonId == id ? Icon(icon, size: 14, color: color) : null;
 }

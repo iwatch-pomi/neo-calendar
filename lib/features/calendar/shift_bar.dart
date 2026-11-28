@@ -8,10 +8,17 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import 'calendar_actions.dart';
 
-final _compactButton = ButtonStyle(
-  padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 4)),
-  visualDensity: VisualDensity.compact,
-);
+ButtonStyle _pillButton(NeoColors neo, {bool strong = false}) =>
+    FilledButton.styleFrom(
+      backgroundColor: strong ? neo.primary : neo.primarySoft,
+      foregroundColor: strong ? Colors.white : neo.primary,
+      disabledBackgroundColor: neo.grid.withValues(alpha: 0.5),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      visualDensity: VisualDensity.compact,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+      elevation: 0,
+    );
 
 /// 画面下の「ずらしバー」。押すと、今以降のずらせる予定をまとめて後ろへずらす。
 class ShiftBar extends ConsumerWidget {
@@ -28,16 +35,22 @@ class ShiftBar extends ConsumerWidget {
         .where((b) => b.isFlex && !b.isDone && b.end.isAfter(now))
         .length;
 
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      elevation: 6,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: neo.card,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: [
+          BoxShadow(
+            color: neo.shadow,
+            blurRadius: 20,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -45,17 +58,21 @@ class ShiftBar extends ConsumerWidget {
               Row(
                 children: [
                   Icon(
-                    Icons.hourglass_bottom_rounded,
+                    Icons.auto_fix_high_rounded,
                     size: 16,
-                    color: neo.subtle,
+                    color: neo.primary,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       pending == 0
                           ? 'ずらせる予定はありません'
-                          : '押してる？ ずらせる予定$pending件を後ろへ',
-                      style: TextStyle(fontSize: 12.5, color: neo.subtle),
+                          : '遅れた？ ずらせる予定$pending件を自動で調整',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: neo.ink,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   Icon(Icons.lock_rounded, size: 13, color: neo.fixed),
@@ -73,8 +90,8 @@ class ShiftBar extends ConsumerWidget {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.only(right: 8),
-                        child: FilledButton.tonal(
-                          style: _compactButton,
+                        child: FilledButton(
+                          style: _pillButton(neo, strong: m == 15),
                           key: ValueKey('shift-$m'),
                           onPressed: pending == 0
                               ? null
@@ -89,7 +106,13 @@ class ShiftBar extends ConsumerWidget {
                     ),
                   Expanded(
                     child: OutlinedButton(
-                      style: _compactButton,
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        visualDensity: VisualDensity.compact,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
                       onPressed: pending == 0
                           ? null
                           : () => _custom(context, ref),
@@ -153,7 +176,7 @@ Future<void> runShift(
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, OverflowChoice.inbox),
-            child: const Text('受信箱へ戻す'),
+            child: const Text('タスクに戻す'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, OverflowChoice.tomorrow),
@@ -171,13 +194,13 @@ Future<void> runShift(
   final suffix = switch (choice) {
     _ when result.overflow.isEmpty => '',
     OverflowChoice.tomorrow => '、${result.overflow.length}件を明日へ',
-    OverflowChoice.inbox => '、${result.overflow.length}件を受信箱へ',
+    OverflowChoice.inbox => '、${result.overflow.length}件をタスクへ',
     OverflowChoice.keep => '',
   };
   await applyWithUndo(
     context,
     ref,
     changes,
-    '$movedCount件を${formatDuration(delta)}後ろへずらしました$suffix',
+    '+${formatDuration(delta)} 自動で調整しました（$movedCount件$suffix）',
   );
 }

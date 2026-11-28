@@ -24,7 +24,7 @@ class DayTimeline extends StatefulWidget {
     this.onTapEmpty,
     this.onMove,
     this.onResize,
-    this.badgeFor,
+    this.iconFor,
     this.bottomPadding = 120,
   });
 
@@ -36,7 +36,7 @@ class DayTimeline extends StatefulWidget {
   final ValueChanged<DateTime>? onTapEmpty;
   final void Function(Block block, DateTime newStart)? onMove;
   final void Function(Block block, DateTime newEnd)? onResize;
-  final Widget? Function(Block block)? badgeFor;
+  final IconData? Function(Block block)? iconFor;
   final double bottomPadding;
 
   @override
@@ -148,7 +148,9 @@ class _DayTimelineState extends State<DayTimeline> {
       top: h * widget.hourHeight,
       left: _gutter,
       right: 0,
-      child: IgnorePointer(child: Container(height: 1, color: neo.grid)),
+      child: IgnorePointer(
+        child: Container(height: 1, color: neo.grid.withValues(alpha: 0.7)),
+      ),
     ),
     if (h < 24)
       Positioned(
@@ -159,7 +161,11 @@ class _DayTimelineState extends State<DayTimeline> {
           child: Text(
             '$h:00',
             textAlign: TextAlign.right,
-            style: TextStyle(fontSize: 11, color: neo.subtle),
+            style: TextStyle(
+              fontSize: 11,
+              color: neo.subtle,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ),
@@ -242,7 +248,7 @@ class _DayTimelineState extends State<DayTimeline> {
               height: height - 2,
               isCurrent: isCurrent,
               lifted: dragging,
-              badge: widget.badgeFor?.call(b),
+              addonIcon: widget.iconFor?.call(b),
             ),
             if (widget.onResize != null && height > 30)
               Positioned(

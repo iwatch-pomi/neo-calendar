@@ -34,9 +34,11 @@ DateTime workEndOf(DateTime day) =>
 bool isSameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
-/// 週の始まり（月曜）。
-DateTime weekStart(DateTime d) =>
-    dateOnly(d).subtract(Duration(days: d.weekday - DateTime.monday));
+/// 週の始まり。[firstWeekday] は [DateTime.monday] か [DateTime.sunday]。
+DateTime weekStart(DateTime d, {int firstWeekday = DateTime.monday}) {
+  final diff = (d.weekday - firstWeekday) % 7;
+  return DateTime(d.year, d.month, d.day - diff);
+}
 
 DateTime snapTo(DateTime d, {int minutes = TimeSettings.snapMinutes}) {
   final total = d.hour * 60 + d.minute + (d.second >= 30 ? 1 : 0);
@@ -69,5 +71,6 @@ String formatDay(DateTime d) => DateFormat('M月d日(E)', 'ja').format(d);
 String formatDayShort(DateTime d) => '${d.day}';
 String formatDayShortWithWeekday(DateTime d) =>
     DateFormat('M/d(E)', 'ja').format(d);
+String formatMonth(DateTime d) => '${d.year}年${d.month}月';
 String formatWeekday(DateTime d) => DateFormat('E', 'ja').format(d);
 String formatDateTime(DateTime d) => DateFormat('M/d(E) H:mm', 'ja').format(d);
