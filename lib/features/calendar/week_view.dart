@@ -161,14 +161,8 @@ class _DayColumn extends StatelessWidget {
                   opacity: b.isDone ? 0.4 : 1,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: b.isFixed ? neo.fixedFill : neo.tint(neo.flex),
-                      border: Border.all(
-                        color: b.isFixed
-                            ? neo.fixed
-                            : neo.flex.withValues(alpha: 0.35),
-                        width: b.isFixed ? 1.5 : 1,
-                      ),
-                      borderRadius: BorderRadius.circular(6),
+                      color: neo.blockFill(b.isFixed),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     padding: const EdgeInsets.all(2),
                     child: Text(

@@ -34,7 +34,7 @@ class DayTimelineScreen extends ConsumerWidget {
       appBar: AppBar(
         leading: IconButton(
           tooltip: '今日へ',
-          icon: Icon(Icons.today_rounded, color: neo.primary),
+          icon: Icon(Icons.today_rounded, color: neo.ink),
           onPressed: () => ref.read(selectedDayProvider.notifier).today(),
         ),
         title: GestureDetector(
@@ -54,7 +54,7 @@ class DayTimelineScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: '追加',
-            icon: Icon(Icons.add_rounded, color: neo.primary, size: 28),
+            icon: Icon(Icons.add_rounded, color: neo.ink, size: 28),
             onPressed: () => _showAddMenu(
               context,
               ref,
@@ -87,13 +87,13 @@ class DayTimelineScreen extends ConsumerWidget {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: neo.primarySoft,
+                      border: neo.outline,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
                       '今日',
                       style: TextStyle(
-                        color: neo.primary,
+                        color: neo.ink,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
@@ -244,8 +244,8 @@ class _InboxNudge extends ConsumerWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: neo.card,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: neo.softShadow,
+          borderRadius: BorderRadius.circular(8),
+          border: neo.outline,
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
@@ -253,8 +253,8 @@ class _InboxNudge extends ConsumerWidget {
             children: [
               IconBadge(
                 icon: Icons.checklist_rounded,
-                color: neo.primary,
-                size: 34,
+                color: neo.ink,
+                size: 28,
               ),
               const SizedBox(width: 10),
               Expanded(

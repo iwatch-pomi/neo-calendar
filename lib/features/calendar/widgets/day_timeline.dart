@@ -188,7 +188,7 @@ class _DayTimelineState extends State<DayTimeline> {
                 shape: BoxShape.circle,
               ),
             ),
-            Expanded(child: Container(height: 2, color: neo.nowLine)),
+            Expanded(child: Container(height: 1.5, color: neo.nowLine)),
           ],
         ),
       ),

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
-/// 白・角丸・柔らかい影のカード。
+/// 白地に細い黒線の枠のカード（影なし）。
 class NeoCard extends StatelessWidget {
   const NeoCard({
     super.key,
@@ -11,7 +11,7 @@ class NeoCard extends StatelessWidget {
     this.margin = const EdgeInsets.symmetric(vertical: 6),
     this.onTap,
     this.color,
-    this.radius = 18,
+    this.radius = 8,
   });
 
   final Widget child;
@@ -31,7 +31,7 @@ class NeoCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: color ?? neo.card,
           borderRadius: shape,
-          boxShadow: neo.softShadow,
+          border: neo.outline,
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -46,7 +46,7 @@ class NeoCard extends StatelessWidget {
   }
 }
 
-/// 角丸の四角にアイコンを入れたもの（予定・アドオン・設定の行頭）。
+/// 行頭のアイコン（予定・アドオン・設定）。飾りの背景は付けない。
 class IconBadge extends StatelessWidget {
   const IconBadge({
     super.key,
@@ -61,19 +61,15 @@ class IconBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(size * 0.3),
-      ),
-      child: Icon(icon, color: color, size: size * 0.55),
+      child: Icon(icon, color: color, size: size * 0.6),
     );
   }
 }
 
-/// 淡い青のピル（「今日 14:00」「今日へ」など）。
+/// 細い黒線で囲んだ小さなボタン（「今日 14:00」「今日へ」など）。
 class Pill extends StatelessWidget {
   const Pill({
     super.key,
@@ -91,12 +87,16 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
-    final fg = color ?? neo.primary;
+    final fg = color ?? neo.ink;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: neo.line),
+    );
     return Material(
-      color: color == null ? neo.primarySoft : fg.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(20),
+      color: neo.card,
+      shape: shape,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        customBorder: shape,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -112,7 +112,7 @@ class Pill extends StatelessWidget {
                 style: TextStyle(
                   color: fg,
                   fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -141,7 +141,7 @@ class SectionTitle extends StatelessWidget {
               text,
               style: TextStyle(
                 fontSize: 15,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: neo.ink,
               ),
             ),

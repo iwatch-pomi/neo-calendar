@@ -14,8 +14,8 @@ IconData blockIcon(Block block, {IconData? addonIcon}) {
 
 /// タイムライン上の1つの予定。
 ///
-/// - fixed: 淡い赤の塗り＋細い赤枠＋「（固定）」（ずらせない）
-/// - flex : 淡い色の塗り＋アイコン（ずらせる）
+/// - fixed: 薄めの赤の塗り＋「（固定）」と鍵（ずらせない）
+/// - flex : 薄めの水色の塗り（ずらせる）
 class BlockTile extends StatelessWidget {
   const BlockTile({
     super.key,
@@ -48,9 +48,9 @@ class BlockTile extends StatelessWidget {
 
     final titleStyle = TextStyle(
       fontSize: tiny ? 10.5 : (compact ? 12 : 13.5),
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w600,
       height: 1.2,
-      color: fixed ? neo.fixed : neo.ink,
+      color: neo.ink,
       decoration: done ? TextDecoration.lineThrough : null,
     );
     final subStyle = TextStyle(
@@ -60,7 +60,7 @@ class BlockTile extends StatelessWidget {
     );
     final fixedLabel = TextSpan(
       text: '（固定）',
-      style: subStyle.copyWith(color: neo.fixed, fontWeight: FontWeight.w600),
+      style: subStyle.copyWith(color: neo.ink, fontWeight: FontWeight.w600),
     );
 
     final Widget content;
@@ -89,7 +89,7 @@ class BlockTile extends StatelessWidget {
       content = Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          IconBadge(icon: icon, color: accent, size: 28),
+          IconBadge(icon: icon, color: accent, size: 22),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -130,22 +130,13 @@ class BlockTile extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         height: height,
         decoration: BoxDecoration(
-          color: fixed ? neo.fixedFill : neo.tint(accent),
-          borderRadius: BorderRadius.circular(12),
+          // 色は塗りだけ。進行中・ドラッグ中のときだけ細い黒線で囲む
+          color: neo.blockFill(fixed),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: fixed ? neo.fixed : accent.withValues(alpha: 0.18),
-            width: fixed ? 1.5 : 1,
+            color: lifted || isCurrent ? neo.line : Colors.transparent,
+            width: lifted ? 1.5 : 1,
           ),
-          boxShadow: [
-            if (lifted)
-              BoxShadow(
-                color: neo.shadow.withValues(alpha: 0.3),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              )
-            else if (isCurrent)
-              BoxShadow(color: accent.withValues(alpha: 0.3), blurRadius: 10),
-          ],
         ),
         padding: EdgeInsets.fromLTRB(
           8,

@@ -245,13 +245,7 @@ class PackPreview extends StatelessWidget {
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 1),
                     decoration: BoxDecoration(
-                      color: item.kind == BlockKind.fixed
-                          ? neo.fixedFill
-                          : neo.tint(neo.flex),
-                      border: Border.all(
-                        color: neo.blockColor(item.kind == BlockKind.fixed),
-                        width: 1.5,
-                      ),
+                      color: neo.blockFill(item.kind == BlockKind.fixed),
                       borderRadius: BorderRadius.circular(5),
                     ),
                   ),

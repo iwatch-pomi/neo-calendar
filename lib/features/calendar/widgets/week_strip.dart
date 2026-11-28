@@ -98,28 +98,19 @@ class _DayCell extends StatelessWidget {
               height: 34,
               alignment: Alignment.center,
               decoration: BoxDecoration(
+                // 選択日＝黒い丸、今日＝黒線の丸
                 color: selected ? neo.primary : Colors.transparent,
                 shape: BoxShape.circle,
-                boxShadow: selected
-                    ? [
-                        BoxShadow(
-                          color: neo.primary.withValues(alpha: 0.35),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ]
-                    : null,
+                border: today && !selected ? neo.outline : null,
               ),
               child: Text(
                 '${day.day}',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: selected || today
-                      ? FontWeight.w800
-                      : FontWeight.w600,
-                  color: selected
-                      ? Colors.white
-                      : (today ? neo.primary : neo.ink),
+                      ? FontWeight.w700
+                      : FontWeight.w500,
+                  color: selected ? Colors.white : neo.ink,
                 ),
               ),
             ),

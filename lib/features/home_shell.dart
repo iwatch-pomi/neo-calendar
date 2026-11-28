@@ -36,7 +36,6 @@ class HomeShell extends ConsumerWidget {
 
     Widget badged(IconData icon) => Badge(
       isLabelVisible: inboxCount > 0,
-      backgroundColor: neo.fixed,
       label: Text('$inboxCount'),
       child: Icon(icon),
     );
@@ -54,7 +53,7 @@ class HomeShell extends ConsumerWidget {
       ),
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: neo.grid)),
+          border: Border(top: BorderSide(color: neo.line)),
         ),
         child: NavigationBar(
           selectedIndex: index,

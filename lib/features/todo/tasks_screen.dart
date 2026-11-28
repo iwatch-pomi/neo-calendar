@@ -233,7 +233,7 @@ class _FilterPill extends StatelessWidget {
       color: selected ? neo.primary : neo.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: selected ? neo.primary : neo.grid),
+        side: BorderSide(color: neo.line),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),

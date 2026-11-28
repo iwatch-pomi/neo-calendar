@@ -241,8 +241,7 @@ class _Logo extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: neo.card,
-          border: Border.all(color: neo.primary, width: 5),
-          boxShadow: neo.softShadow,
+          border: Border.all(color: neo.line, width: 3),
         ),
         child: Icon(Icons.check_rounded, color: neo.primary, size: 46),
       ),

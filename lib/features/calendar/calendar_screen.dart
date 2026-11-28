@@ -246,8 +246,8 @@ class _MonthCell extends ConsumerWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (hasFixed) _dot(neo.fixed),
-                if (hasFlex) _dot(neo.primary),
+                if (hasFixed) _dot(neo.blockMark(true)),
+                if (hasFlex) _dot(neo.blockMark(false)),
                 if (!hasFixed && !hasFlex) _dot(Colors.transparent),
               ],
             ),
@@ -281,8 +281,8 @@ class _AgendaRow extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         decoration: BoxDecoration(
-          color: b.isFixed ? neo.fixedFill : null,
-          borderRadius: BorderRadius.circular(10),
+          color: neo.blockFill(b.isFixed),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Row(
           children: [
@@ -297,7 +297,7 @@ class _AgendaRow extends StatelessWidget {
                 ),
               ),
             ),
-            IconBadge(icon: icon, color: accent, size: 28),
+            IconBadge(icon: icon, color: accent, size: 22),
             const SizedBox(width: 10),
             Expanded(
               child: Text.rich(

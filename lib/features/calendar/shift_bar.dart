@@ -10,13 +10,16 @@ import 'calendar_actions.dart';
 
 ButtonStyle _pillButton(NeoColors neo, {bool strong = false}) =>
     FilledButton.styleFrom(
-      backgroundColor: strong ? neo.primary : neo.primarySoft,
-      foregroundColor: strong ? Colors.white : neo.primary,
-      disabledBackgroundColor: neo.grid.withValues(alpha: 0.5),
+      backgroundColor: strong ? neo.primary : neo.card,
+      foregroundColor: strong ? Colors.white : neo.ink,
+      disabledBackgroundColor: neo.card,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       visualDensity: VisualDensity.compact,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: neo.line),
+      ),
+      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
       elevation: 0,
     );
 
@@ -38,14 +41,7 @@ class ShiftBar extends ConsumerWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: neo.card,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [
-          BoxShadow(
-            color: neo.shadow,
-            blurRadius: 20,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        border: Border(top: BorderSide(color: neo.line)),
       ),
       child: SafeArea(
         top: false,
@@ -57,11 +53,7 @@ class ShiftBar extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.auto_fix_high_rounded,
-                    size: 16,
-                    color: neo.primary,
-                  ),
+                  Icon(Icons.auto_fix_high_rounded, size: 16, color: neo.ink),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -110,7 +102,7 @@ class ShiftBar extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         visualDensity: VisualDensity.compact,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                       ),
                       onPressed: pending == 0
