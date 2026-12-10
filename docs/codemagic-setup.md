@@ -22,11 +22,22 @@ Codemagic のクラウドの Mac で、ビルド → 署名 → TestFlight へ�
 2. Key Name に `NeoCalendar Sign in with Apple` などと入れ、**「Sign in with Apple」** にチェック →「Configure」→ Primary App ID に `com.iwatchsan.neocalendar` を選んで「Save」→「Continue」→「Register」。
 3. **「Download」で `.p8` ファイルを保存**（一度しかダウンロードできません）。画面の **Key ID** も控える。
 4. **Team ID** は developer.apple.com の右上のアカウント名 →「Membership details」で確認できる（10文字の英数字）。
-5. Firebase コンソール →「Authentication」→「Sign-in method」→「Apple」を開き、「**OAuth コード フローの構成**」に次を入力して保存する。
+5. **サービス ID を作る**（OAuth コード フローの構成に必要）
+   1. Firebase コンソールの「Authentication」→「Sign-in method」→「Apple」を開き、下の方に表示される **コールバック URL**（`https://<プロジェクトID>.firebaseapp.com/__/auth/handler`）を控える。
+   2. developer.apple.com →「Identifiers」→「＋」→ **「Services IDs」** →「Continue」。
+      - Description：`NeoCalendar Sign In`
+      - Identifier：`com.iwatchsan.neocalendar.signin`（アプリの Bundle ID とは別の値にする）
+      →「Continue」→「Register」。
+   3. 一覧から作ったサービス ID を開き、**「Sign In with Apple」** にチェック →「Configure」。
+      - Primary App ID：`com.iwatchsan.neocalendar`
+      - Domains and Subdomains：`<プロジェクトID>.firebaseapp.com`
+      - Return URLs：手順1で控えたコールバック URL
+      →「Next」→「Done」→「Continue」→「Save」。
+6. Firebase コンソール →「Authentication」→「Sign-in method」→「Apple」を開き、「**OAuth コード フローの構成**」に次を入力して保存する。
    - Apple チーム ID：Team ID
    - キー ID：Key ID
    - 秘密鍵：`.p8` ファイルをテキストエディタで開き、`-----BEGIN PRIVATE KEY-----` から `-----END PRIVATE KEY-----` までをそのまま貼る
-   - サービス ID は空のままで構いません（iPhone アプリだけの場合）
+   - サービス ID：手順5で作った `com.iwatchsan.neocalendar.signin`
 
 ## 2. App Store Connect の API キー（ブラウザ）
 
