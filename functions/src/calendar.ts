@@ -51,10 +51,13 @@ export function isAiEditable(b: NeoBlock): boolean {
   return b.kind === "flex" && !b.externalId && b.status !== "done";
 }
 
+/** Googleカレンダーから取り込んだ予定は、タイトルを AI に送らない（Google のユーザーデータは時間帯だけを使う） */
+export const EXTERNAL_TITLE = "予定あり（Googleカレンダー）";
+
 export function toAiBlock(b: NeoBlock): Block {
   return {
     id: b.id,
-    title: b.title,
+    title: b.externalId ? EXTERNAL_TITLE : b.title,
     start: b.start.toISOString(),
     end: b.end.toISOString(),
     ai: isAiEditable(b),

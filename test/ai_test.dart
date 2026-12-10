@@ -1,0 +1,291 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:neo_calendar/app.dart';
+import 'package:neo_calendar/data/demo_seed.dart';
+import 'package:neo_calendar/data/memory_repository.dart';
+import 'package:neo_calendar/data/models.dart';
+import 'package:neo_calendar/data/providers.dart';
+import 'package:neo_calendar/features/addons/ai/ai_models.dart';
+import 'package:neo_calendar/features/addons/ai/ai_providers.dart';
+import 'package:neo_calendar/features/addons/ai/ai_service.dart';
+import 'package:neo_calendar/features/addons/ai/ai_suggest.dart';
+import 'package:neo_calendar/features/addons/ai/billing_service.dart';
+
+void main() {
+  setUpAll(() => initializeDateFormatting('ja'));
+
+  group('AI のデータの読み取り', () {
+    test('サーバーの変更（ISO の日時）をアプリの ChangeSet にする', () {
+      final c = changeSetFromJson({
+        'upsertBlocks': [
+          {
+            'id': 'b1',
+            'title': '資料作成',
+            'start': '2026-12-01T04:00:00.000Z',
+            'end': '2026-12-01T05:00:00.000Z',
+            'kind': 'flex',
+            'status': 'planned',
+            'todoId': 't1',
+            'addonId': aiAddonId,
+            'note': '',
+          },
+        ],
+        'deleteBlockIds': ['b2'],
+        'upsertTodos': [
+          {
+            'id': 't1',
+            'title': '資料作成',
+            'estimateMin': 60,
+            'priority': 2,
+            'scheduledBlockId': 'b1',
+            'done': false,
+            'due': null,
+            'createdAt': '2026-11-30T00:00:00.000Z',
+          },
+        ],
+      });
+      final b = c.upsertBlocks.single;
+      expect(b.start, DateTime.utc(2026, 12, 1, 4).toLocal());
+      expect(b.isFlex, isTrue);
+      expect(b.addonId, aiAddonId);
+      expect(c.deleteBlockIds, ['b2']);
+      expect(c.upsertTodos.single.scheduledBlockId, 'b1');
+    });
+
+    test('プランと残りを読む', () {
+      final s = AiStatus.fromJson({
+        'plan': 'standard',
+        'usage': {'remainingPercent': 80, 'exhausted': false},
+        'briefsLeft': null,
+        'modes': ['save', 'normal', 'boost'],
+      });
+      expect(s.plan, AiPlan.standard);
+      expect(s.usage.label, '今日のAI 残り80%');
+      expect(s.canUse(AiMode.max), isFalse);
+      expect(AiStatus.fromJson({'plan': 'gold'}).plan, AiPlan.none);
+    });
+
+    test('RevenueCat のパッケージ・商品 ID からプランを決める', () {
+      expect(
+        planForIds(r'$rc_monthly', 'neocalendar_ai_pro_monthly'),
+        AiPlan.pro,
+      );
+      expect(planForIds('standard', 'x'), AiPlan.standard);
+      expect(
+        planForIds(r'$rc_monthly', 'neocalendar.ai.plus.monthly'),
+        AiPlan.plus,
+      );
+      expect(planForIds('product', 'premium'), isNull);
+    });
+
+    test('クイックボタンは空・重複・長すぎるものを除き、8つまで', () {
+      expect(normalizeQuickActions([' 15分延長 ', '15分延長', '', 'x' * 31, 3]), [
+        '15分延長',
+      ]);
+      expect(normalizeQuickActions(List.generate(10, (i) => '$i')).length, 8);
+    });
+
+    test('操作の記録は、画面では注意書きを省く', () {
+      const note =
+          '$activityPrefixユーザーが画面の［元に戻す］で、AIの変更（「資料作成」）を取り消した。'
+          '取り消した予定は、ユーザーがもう一度はっきり頼まない限り入れ直さないこと。';
+      expect(activityText(note), '［元に戻す］で、AIの変更（「資料作成」）を取り消した。');
+    });
+  });
+
+  group('ホームのおすすめ（AI を使わない）', () {
+    final day = DateTime(2026, 12, 1);
+    Block b(String id, int sh, int sm, int eh, int em, {bool fixed = false}) =>
+        Block(
+          id: id,
+          title: id,
+          start: DateTime(2026, 12, 1, sh, sm),
+          end: DateTime(2026, 12, 1, eh, em),
+          kind: fixed ? BlockKind.fixed : BlockKind.flex,
+        );
+
+    test('長く続く予定のあとに休憩、受信箱があれば空き時間に入れる提案', () {
+      final s = ruleSuggestions(
+        day: day,
+        now: DateTime(2026, 12, 1, 8),
+        blocks: [b('授業', 9, 0, 10, 30, fixed: true), b('実験', 10, 30, 12, 0)],
+        inboxCount: 3,
+      );
+      expect(s.map((x) => x.id), ['break', 'inbox']);
+      expect(s.first.prompt, '12:00から15分の休憩を入れて');
+    });
+
+    test('ずらせる予定のない日は、組み立てを提案する。過去の日は出さない', () {
+      final s = ruleSuggestions(
+        day: day,
+        now: DateTime(2026, 12, 1, 8),
+        blocks: const [],
+      );
+      expect(s.map((x) => x.id), ['free', 'plan']);
+      expect(
+        ruleSuggestions(
+          day: day,
+          now: DateTime(2026, 12, 2, 8),
+          blocks: const [],
+        ),
+        isEmpty,
+      );
+      final stoic = ruleSuggestions(
+        day: day,
+        now: DateTime(2026, 12, 1, 8),
+        blocks: const [],
+        tone: AiTone.stoic,
+      );
+      expect(stoic.first.text, contains('タスクを積もう'));
+    });
+  });
+
+  group('画面', () {
+    final now = DateTime(2026, 12, 1, 10, 40);
+    late MemoryRepository repo;
+    late DemoAiService ai;
+
+    Future<void> pumpApp(
+      WidgetTester tester, {
+      AiPlan plan = AiPlan.none,
+      bool consent = false,
+    }) async {
+      tester.view.physicalSize = const Size(1179, 2556);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      repo = MemoryRepository();
+      var seq = 0;
+      await seedDemoData(repo, now: now, newId: () => 'seed${seq++}');
+      await repo.setAddonEnabled(aiAddonId, true);
+      if (consent) await repo.setAddonConfig(aiAddonId, {'consent': true});
+      var ids = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            demoModeProvider.overrideWithValue(true),
+            clockProvider.overrideWithValue(() => now),
+            memoryRepositoryProvider.overrideWithValue(repo),
+            idGeneratorProvider.overrideWithValue(() => 'id${ids++}'),
+            demoAiServiceProvider.overrideWith((ref) {
+              return ai = DemoAiService(
+                getBlocks: repo.getBlocks,
+                now: () => now,
+                newId: () => 'ai${ids++}',
+                store: ref.read(demoAiStoreProvider),
+                plan: plan,
+              );
+            }),
+          ],
+          child: const NeoCalendarApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openChat(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('追加'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('AIに頼む'));
+      // 同意の画面の後ろで読み込み中の表示が動き続けるので、数フレームだけ進める
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('同意 → プランに加入 → AIが予定を入れ、元に戻せる', (tester) async {
+      await pumpApp(tester);
+      // 有料プランでないうちは、ホームにおすすめを出さない
+      expect(find.text('AIで更新'), findsNothing);
+
+      await openChat(tester);
+      expect(find.text('AIにデータを送ります'), findsOneWidget);
+      await tester.tap(find.text('同意して使う'));
+      await tester.pumpAndSettle();
+      expect(find.text('AIアシスタントは有料プランで使えます'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('ai-open-paywall')));
+      await tester.pumpAndSettle();
+      expect(find.text('ライト'), findsOneWidget);
+      expect(find.text('プライバシーポリシー'), findsOneWidget);
+      expect(find.text('購入を復元'), findsOneWidget);
+      await tester.tap(find.text('スタンダード'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ai-purchase')));
+      await tester.pumpAndSettle();
+      expect(ai.plan, AiPlan.standard);
+      expect(find.byKey(const ValueKey('ai-input')), findsOneWidget);
+      expect(find.textContaining('スタンダード・今日のAI 残り100%'), findsOneWidget);
+      // 「スタンダードプランになりました」が消えるのを待つ
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      // ＋メニューから開いたので、入力欄に日時が入っている
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-input')),
+        '論文を読む60分',
+      );
+      await tester.tap(find.byKey(const ValueKey('ai-send')));
+      await tester.pumpAndSettle();
+      final added = (await repo.getBlocks(
+        DateTime(2026, 12, 1),
+        DateTime(2026, 12, 2),
+      )).where((b) => b.addonId == aiAddonId).toList();
+      expect(added, hasLength(1));
+      expect(added.single.title, '論文を読む');
+      expect(added.single.duration, const Duration(hours: 1));
+      expect(find.textContaining('「論文を読む」を入れました'), findsOneWidget);
+      expect(find.textContaining('今日のAIの3%'), findsOneWidget);
+
+      await tester.tap(find.text('元に戻す'));
+      await tester.pumpAndSettle();
+      final after = await repo.getBlocks(
+        DateTime(2026, 12, 1),
+        DateTime(2026, 12, 2),
+      );
+      expect(after.where((b) => b.addonId == aiAddonId), isEmpty);
+      expect(find.text('取り消しました'), findsOneWidget);
+      expect(find.textContaining('AIの変更（「論文を読む」）を取り消した'), findsOneWidget);
+    });
+
+    testWidgets('ライトでは最大モードに鍵がかかり、押すとプランの画面を開く', (tester) async {
+      await pumpApp(tester, plan: AiPlan.plus, consent: true);
+      await openChat(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('ai-mode-max')));
+      await tester.tap(find.byKey(const ValueKey('ai-mode-max')));
+      await tester.pumpAndSettle();
+      expect(find.text('AIアシスタントのプラン'), findsOneWidget);
+    });
+
+    testWidgets('有料プランならホームにおすすめを出し、「AIで更新」で AI のおすすめになる', (tester) async {
+      await pumpApp(tester, plan: AiPlan.standard, consent: true);
+      expect(find.text('おすすめ'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ai-brief-refresh')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('AIのおすすめ・'), findsOneWidget);
+      expect(find.textContaining('午前の空き時間に'), findsOneWidget);
+
+      // おすすめをタップすると、依頼文の入ったチャットを開く
+      await tester.tap(find.textContaining('午前の空き時間に'));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(
+        find.byKey(const ValueKey('ai-input')),
+      );
+      expect(field.controller!.text, '午前の空き時間に集中する作業を60分入れて');
+    });
+
+    testWidgets('設定でストイックにすると、ホームに時間帯のひと言が出る', (tester) async {
+      await pumpApp(tester, plan: AiPlan.pro, consent: true);
+      expect(find.byKey(const ValueKey('ai-quote')), findsNothing);
+      await repo.setAddonConfig(aiAddonId, {'tone': 'stoic'});
+      await tester.pumpAndSettle();
+      // 10:40 は「朝」の時間帯
+      expect(find.text('朝の15分が、一日の勝ち筋を決める。'), findsOneWidget);
+      // ひと言をオフにすると消える
+      await repo.setAddonConfig(aiAddonId, {'quote': false});
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ai-quote')), findsNothing);
+    });
+  });
+}

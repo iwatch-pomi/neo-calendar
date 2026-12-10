@@ -9,6 +9,10 @@ import 'package:firebase_core/firebase_core.dart';
 /// - `FIREBASE_PROJECT_ID`          … PROJECT_ID
 /// - `FIREBASE_STORAGE_BUCKET`      … STORAGE_BUCKET
 /// - `GOOGLE_IOS_CLIENT_ID`         … CLIENT_ID（Googleでサインイン用）
+///
+/// AIアシスタント（有料アドオン）：
+/// - `REVENUECAT_IOS_API_KEY` … RevenueCat の iOS 用の公開 API キー（appl_ で始まる。秘密の鍵ではない）
+/// - `PRIVACY_POLICY_URL`     … プライバシーポリシーを公開した URL
 class Env {
   const Env._();
 
@@ -28,6 +32,19 @@ class Env {
   static const googleIosClientId = String.fromEnvironment(
     'GOOGLE_IOS_CLIENT_ID',
   );
+
+  static const revenueCatIosApiKey = String.fromEnvironment(
+    'REVENUECAT_IOS_API_KEY',
+  );
+  static const privacyPolicyUrl = String.fromEnvironment('PRIVACY_POLICY_URL');
+
+  /// 利用規約（Apple の標準の使用許諾契約）。
+  static const termsUrl =
+      'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+
+  /// App Store のサブスクリプションの管理画面。
+  static const manageSubscriptionsUrl =
+      'https://apps.apple.com/account/subscriptions';
 
   /// iOS 用の Firebase 設定。渡されていなければ null（端末内の設定ファイルを使う）。
   static FirebaseOptions? get iosFirebaseOptions {

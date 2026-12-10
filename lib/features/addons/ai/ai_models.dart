@@ -1,0 +1,350 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../data/change_set.dart';
+import '../../../data/models.dart';
+
+/// AIアシスタント（有料アドオン）のアドオン ID。AI が作った予定の addonId にも入る。
+const aiAddonId = 'ai_assistant';
+
+/// AIアシスタントのプラン。AI は有料プランだけが使える。
+/// 値段・上限はサーバー（functions/src/plans.ts）が決める。ここは画面に出す説明だけ。
+enum AiPlan {
+  none('未加入', 0, '', []),
+  plus('ライト', 480, '強化モード（Sonnet）まで使える', [
+    'AIチャット 1日5回・月60回ほど',
+    'AIで更新（簡易版）1日1回',
+    'カスタム指示・ストイックのひと言',
+  ]),
+  standard('スタンダード', 1780, 'AIをもう少し使える・詳しいAIブリーフ', [
+    'AIチャット 1日10回・月100回ほど',
+    'AIで更新（詳しい版）回数の制限なし',
+    'カスタム指示・ストイックのひと言',
+  ]),
+  pro('プロ', 1980, 'AIたっぷり・最大モード（Opus）も使える', [
+    'AIチャット 1日25回・月220回ほど',
+    '最大モード：直近2週間の時間の使い方を分析',
+    'AIで更新（詳しい版）回数の制限なし',
+  ]);
+
+  const AiPlan(this.label, this.priceYen, this.tagline, this.features);
+
+  final String label;
+
+  /// 月の料金の目安（円）。実際の値段は App Store の表示を使う。
+  final int priceYen;
+  final String tagline;
+  final List<String> features;
+
+  bool get isPaid => this != AiPlan.none;
+
+  static AiPlan parse(Object? v) =>
+      AiPlan.values.where((p) => p.name == v).firstOrNull ?? AiPlan.none;
+
+  static const paid = [AiPlan.plus, AiPlan.standard, AiPlan.pro];
+}
+
+/// AI の使い方。
+enum AiMode {
+  save('節約', 'アプリで処理できる依頼は AI を使いません'),
+  normal('通常', 'すべての依頼を AI（Haiku）が考えます'),
+  boost('強化', 'すべての依頼を Sonnet が丁寧に考えます'),
+  max('最大', 'いちばん賢い AI（Opus）。振り返りや分析に');
+
+  const AiMode(this.label, this.help);
+  final String label;
+  final String help;
+
+  static AiMode parse(Object? v) =>
+      AiMode.values.where((m) => m.name == v).firstOrNull ?? AiMode.save;
+}
+
+/// 返事の口調。
+enum AiTone {
+  soft('やさしい'),
+  stoic('ストイック');
+
+  const AiTone(this.label);
+  final String label;
+
+  static AiTone parse(Object? v) => v == 'stoic' ? AiTone.stoic : AiTone.soft;
+}
+
+/// AI の残り（今日と今月の少ないほう）。
+@immutable
+class AiUsage {
+  const AiUsage({
+    required this.remainingPercent,
+    this.exhausted = false,
+    this.reason,
+  });
+
+  final int remainingPercent;
+  final bool exhausted;
+
+  /// 'day'（今日の分を使い切った）／'month'（今月の分を使い切った）
+  final String? reason;
+
+  static const full = AiUsage(remainingPercent: 100);
+
+  factory AiUsage.fromJson(Object? json) {
+    final m = _map(json);
+    return AiUsage(
+      remainingPercent: (m['remainingPercent'] as num?)?.toInt() ?? 0,
+      exhausted: m['exhausted'] == true,
+      reason: m['reason'] as String?,
+    );
+  }
+
+  String get label => exhausted
+      ? (reason == 'month' ? '今月の上限に達しました' : '今日の上限に達しました')
+      : '今日のAI 残り$remainingPercent%';
+}
+
+/// プランと残り。
+@immutable
+class AiStatus {
+  const AiStatus({
+    required this.plan,
+    required this.usage,
+    this.briefsLeft,
+    this.modes = const [],
+  });
+
+  final AiPlan plan;
+  final AiUsage usage;
+
+  /// 今日あと何回「AIで更新」を使えるか。null は上限なし。
+  final int? briefsLeft;
+  final List<AiMode> modes;
+
+  static const none = AiStatus(plan: AiPlan.none, usage: AiUsage.full);
+
+  factory AiStatus.fromJson(Object? json) {
+    final m = _map(json);
+    return AiStatus(
+      plan: AiPlan.parse(m['plan']),
+      usage: AiUsage.fromJson(m['usage']),
+      briefsLeft: (m['briefsLeft'] as num?)?.toInt(),
+      modes: [
+        for (final v in (m['modes'] as List?) ?? const []) AiMode.parse(v),
+      ],
+    );
+  }
+
+  bool canUse(AiMode mode) => modes.contains(mode);
+
+  AiStatus copyWith({AiUsage? usage, int? briefsLeft}) => AiStatus(
+    plan: plan,
+    usage: usage ?? this.usage,
+    briefsLeft: briefsLeft ?? this.briefsLeft,
+    modes: modes,
+  );
+}
+
+/// 結果カードの1件。
+@immutable
+class AiChangeItem {
+  const AiChangeItem({
+    required this.kind,
+    required this.title,
+    required this.start,
+    required this.end,
+  });
+
+  /// 'create' / 'update' / 'delete'
+  final String kind;
+  final String title;
+  final DateTime start;
+  final DateTime end;
+
+  String get kindLabel => switch (kind) {
+    'create' => '追加',
+    'delete' => '削除',
+    _ => '変更',
+  };
+
+  factory AiChangeItem.fromJson(Object? json) {
+    final m = _map(json);
+    return AiChangeItem(
+      kind: m['kind'] as String? ?? 'update',
+      title: m['title'] as String? ?? '',
+      start: DateTime.parse(m['start'] as String).toLocal(),
+      end: DateTime.parse(m['end'] as String).toLocal(),
+    );
+  }
+}
+
+/// AIチャットの1回の結果。
+@immutable
+class AiChatResult {
+  const AiChatResult({
+    required this.reply,
+    required this.changes,
+    this.items = const [],
+    this.usage,
+    this.costPercent = 0,
+    this.local = false,
+    this.model,
+  });
+
+  final String reply;
+
+  /// アプリが反映する変更。
+  final ChangeSet changes;
+  final List<AiChangeItem> items;
+  final AiUsage? usage;
+
+  /// この1回で、今日のAIの何%を使ったか。
+  final double costPercent;
+
+  /// AI を使わずにアプリで処理した。
+  final bool local;
+
+  /// 使ったモデルの名前（Haiku・Sonnet・Opus）。
+  final String? model;
+
+  factory AiChatResult.fromJson(Object? json) {
+    final m = _map(json);
+    return AiChatResult(
+      reply: m['reply'] as String? ?? '',
+      changes: changeSetFromJson(m['changes']),
+      items: [
+        for (final i in (m['items'] as List?) ?? const [])
+          AiChangeItem.fromJson(i),
+      ],
+      usage: m['usage'] == null ? null : AiUsage.fromJson(m['usage']),
+      costPercent: (m['costPercent'] as num?)?.toDouble() ?? 0,
+      local: m['local'] == true,
+      model: m['model'] as String?,
+    );
+  }
+}
+
+/// 「AIのおすすめ」の1件。
+@immutable
+class AiSuggestion {
+  const AiSuggestion({
+    required this.id,
+    required this.icon,
+    required this.text,
+    required this.prompt,
+  });
+
+  final String id;
+
+  /// 'calendar' / 'bulb' / 'leaf'
+  final String icon;
+  final String text;
+
+  /// タップすると AI の入力欄に入る依頼文。
+  final String prompt;
+
+  IconData get iconData => switch (icon) {
+    'leaf' => Icons.spa_outlined,
+    'bulb' => Icons.lightbulb_outline_rounded,
+    _ => Icons.event_available_outlined,
+  };
+
+  factory AiSuggestion.fromJson(Object? json) {
+    final m = _map(json);
+    return AiSuggestion(
+      id: m['id'] as String? ?? '',
+      icon: m['icon'] as String? ?? 'calendar',
+      text: m['text'] as String? ?? '',
+      prompt: m['prompt'] as String? ?? '',
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'icon': icon,
+    'text': text,
+    'prompt': prompt,
+  };
+}
+
+/// 保存された AI のおすすめ（AIで更新の結果）。
+@immutable
+class AiBrief {
+  const AiBrief({required this.items, required this.at, this.briefsLeft});
+
+  final List<AiSuggestion> items;
+  final DateTime at;
+  final int? briefsLeft;
+}
+
+/// チャット履歴の1件。
+@immutable
+class AiMessage {
+  const AiMessage({required this.role, required this.content, this.at});
+
+  /// 'user' / 'assistant'
+  final String role;
+  final String content;
+  final DateTime? at;
+
+  bool get isActivity => role == 'user' && content.startsWith(activityPrefix);
+}
+
+/// AI を介さない操作（［元に戻す］など）を履歴に残すときの印（サーバーと同じ）。
+const activityPrefix = '［操作の記録］';
+
+/// 画面に出すときは、AI 向けの注意書きを省く。
+String activityText(String content) => content
+    .replaceFirst(activityPrefix, '')
+    .replaceFirst(RegExp(r'。[^。]*こと。$'), '。')
+    .replaceFirst('ユーザーが画面の', '')
+    .replaceFirst('ユーザーが', '');
+
+/// AI の呼び出しの失敗（画面にそのまま出せる文）。
+class AiException implements Exception {
+  const AiException(this.message, {this.reason});
+
+  final String message;
+
+  /// 'plan_required' / 'budget' / 'rate' / 'busy' / 'brief_limit' など
+  final String? reason;
+
+  bool get needsPlan => reason == 'plan_required';
+
+  @override
+  String toString() => message;
+}
+
+/// サーバーの ChangeSet（日時は ISO 文字列）をアプリの ChangeSet にする。
+ChangeSet changeSetFromJson(Object? json) {
+  final m = _map(json);
+  DateTime? date(Object? v) =>
+      v is String && v.isNotEmpty ? DateTime.parse(v).toLocal() : null;
+  return ChangeSet(
+    upsertBlocks: [
+      for (final raw in (m['upsertBlocks'] as List?) ?? const [])
+        () {
+          final b = _map(raw);
+          return Block.fromMap(b['id'] as String, {
+            ...b,
+            'start': date(b['start']),
+            'end': date(b['end']),
+            'updatedAt': null,
+          });
+        }(),
+    ],
+    deleteBlockIds: [
+      for (final id in (m['deleteBlockIds'] as List?) ?? const []) id as String,
+    ],
+    upsertTodos: [
+      for (final raw in (m['upsertTodos'] as List?) ?? const [])
+        () {
+          final t = _map(raw);
+          return Todo.fromMap(t['id'] as String, {
+            ...t,
+            'due': date(t['due']),
+            'createdAt': date(t['createdAt']),
+          });
+        }(),
+    ],
+  );
+}
+
+Map<String, Object?> _map(Object? v) =>
+    v is Map ? Map<String, Object?>.from(v) : const {};

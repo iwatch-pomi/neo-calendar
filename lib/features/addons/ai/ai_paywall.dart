@@ -1,0 +1,273 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../core/env.dart';
+import '../../../core/theme.dart';
+import '../../../core/undo.dart';
+import '../../../core/widgets.dart';
+import 'ai_models.dart';
+import 'ai_providers.dart';
+import 'billing_service.dart';
+
+/// 予定などを AI の処理のために外部（Anthropic）へ送る前に、同意をもらう（App Store の審査ガイドライン 5.1.2）。
+/// 同意したら true。
+Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref) async {
+  if (ref.read(aiConfigProvider).consent) return true;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('AIにデータを送ります'),
+      content: const SingleChildScrollView(
+        child: Text(
+          'AIアシスタントを使うと、次の情報を AI の処理のために送ります。\n\n'
+          '・あなたが入力した依頼の文\n'
+          '・予定と ToDo のタイトル・日時（AI が読むのに必要な期間だけ。Googleカレンダーから取り込んだ予定はタイトルを送らず、時間帯だけ）\n'
+          '・AIへのカスタム指示\n\n'
+          '送り先：Anthropic, PBC（米国。AI「Claude」の提供元）。'
+          '送った情報は返事を作るためだけに使われ、AI の学習には使われません。\n\n'
+          '同意はあとから「AIアシスタントの設定」で取り消せます。',
+          style: TextStyle(height: 1.6),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('同意しない'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('同意して使う'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return false;
+  await saveAiConfig(ref, {'consent': true});
+  return true;
+}
+
+Future<void> openPaywall(BuildContext context) =>
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const AiPaywallScreen()));
+
+Future<void> openUrl(BuildContext context, String url) async {
+  if (url.isEmpty || !await launchUrl(Uri.parse(url))) {
+    if (context.mounted) showMessage(context, 'ページを開けませんでした');
+  }
+}
+
+final _offersProvider = FutureProvider.autoDispose<List<PlanOffer>>(
+  (ref) => ref.read(billingServiceProvider).offers(),
+);
+
+/// 有料プランの選択と購入。
+class AiPaywallScreen extends ConsumerStatefulWidget {
+  const AiPaywallScreen({super.key});
+
+  @override
+  ConsumerState<AiPaywallScreen> createState() => _AiPaywallScreenState();
+}
+
+class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
+  AiPlan _selected = AiPlan.pro;
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function() action, String done) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+      final status = await ref.read(aiStatusProvider.notifier).refreshPlan();
+      if (!mounted) return;
+      if (status.plan.isPaid) {
+        showMessage(context, '${status.plan.label}プランになりました');
+        Navigator.of(context).pop();
+      } else {
+        showMessage(context, done);
+      }
+    } on BillingException catch (e) {
+      if (mounted && !e.cancelled) showMessage(context, e.message);
+    } on AiException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    final offers = ref.watch(_offersProvider);
+    final current = ref.watch(aiStatusProvider).value?.plan ?? AiPlan.none;
+    final billing = ref.read(billingServiceProvider);
+
+    final list = offers.value ?? const <PlanOffer>[];
+    final selected = list.where((o) => o.plan == _selected).firstOrNull;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('AIアシスタントのプラン')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          Text(
+            '話しかけるだけで、AIが予定を組み立て・ずらし・振り返ります。'
+            'ずらせない予定はそのままに、ずらせる予定とToDoを15分単位で並べます。',
+            style: TextStyle(color: neo.subtle, height: 1.6, fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          if (offers.isLoading)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (offers.hasError || list.isEmpty)
+            NeoCard(
+              child: Text(
+                'プランを読み込めませんでした。時間をおいてもう一度お試しください。',
+                style: TextStyle(color: neo.subtle),
+              ),
+            )
+          else
+            for (final o in list)
+              _PlanCard(
+                offer: o,
+                selected: o.plan == _selected,
+                current: o.plan == current,
+                onTap: () => setState(() => _selected = o.plan),
+              ),
+          const SizedBox(height: 12),
+          FilledButton(
+            key: const ValueKey('ai-purchase'),
+            onPressed: _busy || selected == null || selected.plan == current
+                ? null
+                : () => _run(() => billing.purchase(selected), '購入を確認しています'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                selected == null
+                    ? 'プランを選んでください'
+                    : selected.plan == current
+                    ? '加入中のプランです'
+                    : '${selected.plan.label}に加入（${selected.priceLabel}/月）',
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () => _run(billing.restore, '復元できる購入はありませんでした'),
+            child: const Text('購入を復元'),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '・お支払いは Apple ID に請求されます。\n'
+            '・期間の終わる24時間前までに解約しない限り、毎月自動で更新されます。\n'
+            '・解約は iPhone の「設定」＞ Apple ID ＞「サブスクリプション」からできます。\n'
+            '・AI を使える量はプランごとに決まっており、毎日0時・毎月1日に戻ります。',
+            style: TextStyle(color: neo.subtle, fontSize: 11.5, height: 1.6),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              TextButton(
+                onPressed: () => openUrl(context, Env.termsUrl),
+                child: const Text('利用規約（EULA）'),
+              ),
+              TextButton(
+                onPressed: () => openUrl(context, Env.privacyPolicyUrl),
+                child: const Text('プライバシーポリシー'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({
+    required this.offer,
+    required this.selected,
+    required this.current,
+    required this.onTap,
+  });
+
+  final PlanOffer offer;
+  final bool selected;
+  final bool current;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    final plan = offer.plan;
+    return NeoCard(
+      onTap: onTap,
+      color: selected ? neo.primarySoft : null,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                color: selected ? neo.primary : neo.subtle,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                plan.label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                  color: neo.ink,
+                ),
+              ),
+              if (plan == AiPlan.pro) ...[
+                const SizedBox(width: 6),
+                Pill(label: 'おすすめ', color: neo.primary),
+              ],
+              if (current) ...[
+                const SizedBox(width: 6),
+                Pill(label: '加入中', color: neo.subtle),
+              ],
+              const Spacer(),
+              Text(
+                '${offer.priceLabel}/月',
+                style: TextStyle(fontWeight: FontWeight.w700, color: neo.ink),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(left: 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  plan.tagline,
+                  style: TextStyle(fontSize: 12.5, color: neo.ink),
+                ),
+                for (final f in plan.features)
+                  Text(
+                    '・$f',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: neo.subtle,
+                      height: 1.5,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

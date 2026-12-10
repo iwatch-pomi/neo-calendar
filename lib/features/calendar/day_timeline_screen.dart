@@ -11,6 +11,8 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../addons/addon.dart';
 import '../addons/addon_registry.dart';
+import '../addons/ai/ai_home_card.dart';
+import '../addons/ai/ai_models.dart';
 import '../addons/shift/shift_addon.dart';
 import '../search/search_screen.dart';
 import '../todo/schedule_todo_sheet.dart';
@@ -129,6 +131,9 @@ class DayTimelineScreen extends ConsumerWidget {
             const WeekStrip(),
             const SizedBox(height: 6),
             _InboxNudge(day: day, blocks: blocks, now: now),
+            // アドオン「AIアシスタント」：おすすめと「AIで更新」
+            if (ref.watch(addonIsEnabledProvider(aiAddonId)))
+              AiHomeCard(day: day, blocks: blocks, now: now),
             Expanded(child: body),
           ],
         ),

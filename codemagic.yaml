@@ -12,6 +12,8 @@
 #      FIREBASE_PROJECT_ID           … 同 PROJECT_ID
 #      FIREBASE_STORAGE_BUCKET       … 同 STORAGE_BUCKET
 #      GOOGLE_IOS_CLIENT_ID          … 同 CLIENT_ID（Googleでサインインを使う場合）
+#      REVENUECAT_IOS_API_KEY        … RevenueCat の iOS 用の公開 API キー（appl_ で始まる。AIアシスタントの購入）
+#      PRIVACY_POLICY_URL            … プライバシーポリシーを公開した URL（AIアシスタントのプランの画面に出す）
 
 workflows:
   ios-testflight:
@@ -69,7 +71,9 @@ workflows:
             --dart-define=FIREBASE_MESSAGING_SENDER_ID="$FIREBASE_MESSAGING_SENDER_ID" \
             --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" \
             --dart-define=FIREBASE_STORAGE_BUCKET="$FIREBASE_STORAGE_BUCKET" \
-            --dart-define=GOOGLE_IOS_CLIENT_ID="$GOOGLE_IOS_CLIENT_ID"
+            --dart-define=GOOGLE_IOS_CLIENT_ID="$GOOGLE_IOS_CLIENT_ID" \
+            --dart-define=REVENUECAT_IOS_API_KEY="$REVENUECAT_IOS_API_KEY" \
+            --dart-define=PRIVACY_POLICY_URL="$PRIVACY_POLICY_URL"
 
     artifacts:
       - build/ios/ipa/*.ipa

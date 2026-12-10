@@ -143,7 +143,9 @@ class FirestoreRepository implements CalendarRepository {
 
   @override
   Future<void> deleteAllUserData() async {
-    for (final col in [_blocks, _todos, _packs, _cultures, _addons]) {
+    // AIアシスタントの履歴とおすすめも消す（使用量・プランはサーバーが消す）
+    final ai = [_user.collection('aiMessages'), _user.collection('aiBriefs')];
+    for (final col in [_blocks, _todos, _packs, _cultures, _addons, ...ai]) {
       while (true) {
         final snap = await col.limit(400).get();
         if (snap.docs.isEmpty) break;

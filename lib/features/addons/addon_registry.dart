@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import 'addon.dart';
+import 'ai/ai_addon.dart';
 import 'culture/culture_addon.dart';
 import 'google_calendar/google_calendar_addon.dart';
 import 'plan_pack/plan_pack_addon.dart';
@@ -13,6 +14,7 @@ const List<CalendarAddon> addonRegistry = [
   GoogleCalendarAddon(),
   PlanPackAddon(),
   CultureAddon(),
+  AiAssistantAddon(),
 ];
 
 CalendarAddon? addonById(String? id) =>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_ADDON_ID, RecordingCalendar, isAiEditable } from "../src/calendar";
+import { AI_ADDON_ID, EXTERNAL_TITLE, RecordingCalendar, isAiEditable } from "../src/calendar";
 import { at, block, source, todo } from "./helpers";
 
 describe("AI が動かせる予定", () => {
@@ -8,6 +8,15 @@ describe("AI が動かせる予定", () => {
     expect(isAiEditable(block("b", "09:00", "10:00", { kind: "fixed" }))).toBe(false);
     expect(isAiEditable(block("c", "09:00", "10:00", { externalId: "g1" }))).toBe(false);
     expect(isAiEditable(block("d", "09:00", "10:00", { status: "done" }))).toBe(false);
+  });
+});
+
+describe("Googleカレンダーの予定", () => {
+  it("タイトルは AI に送らず、時間帯だけを見せる", async () => {
+    const cal = new RecordingCalendar(source([block("g", "09:00", "10:00", { kind: "fixed", externalId: "ev1", title: "通院" })]));
+    const [b] = await cal.list(at("00:00"), at("23:59"));
+    expect(b.title).toBe(EXTERNAL_TITLE);
+    expect(b.ai).toBe(false);
   });
 });
 
