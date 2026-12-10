@@ -178,6 +178,10 @@ flutter run -d chrome --dart-define=DEMO=true --dart-define=DEMO_NOW=2026-12-01T
 - **アカウント削除**：設定 → アカウントを削除。本人確認をやり直したうえで、クラウドのデータと認証アカウントを消します（Appleでサインインの場合はトークンも取り消し）
 - **暗号化の申告**：`Info.plist` に `ITSAppUsesNonExemptEncryption = false` を設定済み
 
+## Mac なしで iOS 版をビルドする（Codemagic）
+クラウドの Mac でビルドし、TestFlight へアップロードします。設定は `codemagic.yaml`、準備の手順は [docs/codemagic-setup.md](docs/codemagic-setup.md) にあります。
+iOS の Firebase 設定は `GoogleService-Info.plist` をリポジトリに置かず、Codemagic の環境変数から `--dart-define` で渡します（`lib/core/env.dart`）。
+
 ## Android 版（今後）
 同じコードのまま動きます。追加で必要なのは次のとおりです。
 - `google-services.json` の配置（`flutterfire configure` で自動）

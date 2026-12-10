@@ -1,0 +1,81 @@
+# Codemagic（クラウドの Mac）で iOS 版をビルドし、TestFlight へアップロードする設定。
+# 手順は docs/codemagic-setup.md を参照。
+#
+# Codemagic 側で用意するもの：
+#   1. App Store Connect の API キー（Team settings → Integrations → Developer Portal）
+#      名前を下の `integrations.app_store_connect` と同じ「NeoCalendar」にする
+#   2. 環境変数グループ「neocalendar」（App settings → Environment variables）
+#      APP_STORE_APPLE_ID            … App Store Connect の App 情報にある数字の Apple ID
+#      FIREBASE_API_KEY              … GoogleService-Info.plist の API_KEY
+#      FIREBASE_IOS_APP_ID           … 同 GOOGLE_APP_ID
+#      FIREBASE_MESSAGING_SENDER_ID  … 同 GCM_SENDER_ID
+#      FIREBASE_PROJECT_ID           … 同 PROJECT_ID
+#      FIREBASE_STORAGE_BUCKET       … 同 STORAGE_BUCKET
+#      GOOGLE_IOS_CLIENT_ID          … 同 CLIENT_ID（Googleでサインインを使う場合）
+
+workflows:
+  ios-testflight:
+    name: iOS → TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: NeoCalendar
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      groups:
+        - neocalendar
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.iwatchsan.neocalendar
+    scripts:
+      - name: 設定の確認
+        script: |
+          # Firebase の設定がないと、アプリがデモモードで起動してしまうので止める
+          for v in APP_STORE_APPLE_ID FIREBASE_API_KEY FIREBASE_IOS_APP_ID \
+                   FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID; do
+            if [ -z "${!v}" ]; then
+              echo "環境変数 $v が設定されていません（グループ neocalendar を確認）"
+              exit 1
+            fi
+          done
+
+      - name: パッケージを取得
+        script: flutter pub get
+
+      - name: テスト
+        script: flutter test
+
+      - name: 署名の設定
+        script: xcode-project use-profiles
+
+      - name: Googleでサインインの URL スキームを設定
+        script: |
+          if [ -n "$GOOGLE_IOS_CLIENT_ID" ]; then
+            ID="${GOOGLE_IOS_CLIENT_ID%.apps.googleusercontent.com}"
+            echo "GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.$ID" >> ios/Flutter/Release.xcconfig
+          fi
+
+      - name: ipa をビルド
+        script: |
+          # TestFlight にある最新のビルド番号 + 1 を使う（初回は 1）
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
+          flutter build ipa --release \
+            --build-number=$((LATEST + 1)) \
+            --export-options-plist=/Users/builder/export_options.plist \
+            --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY" \
+            --dart-define=FIREBASE_IOS_APP_ID="$FIREBASE_IOS_APP_ID" \
+            --dart-define=FIREBASE_MESSAGING_SENDER_ID="$FIREBASE_MESSAGING_SENDER_ID" \
+            --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" \
+            --dart-define=FIREBASE_STORAGE_BUCKET="$FIREBASE_STORAGE_BUCKET" \
+            --dart-define=GOOGLE_IOS_CLIENT_ID="$GOOGLE_IOS_CLIENT_ID"
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

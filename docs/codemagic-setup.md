@@ -1,0 +1,64 @@
+# Mac なしで iOS 版をビルドする（Codemagic）
+
+Codemagic のクラウドの Mac で、ビルド → 署名 → TestFlight へのアップロードまでを自動で行います。
+設定は `codemagic.yaml` に書いてあります。ここでは、ブラウザで行う準備を順番に説明します。
+
+## 1. Firebase（ブラウザ）
+
+1. [Firebase コンソール](https://console.firebase.google.com/) で「プロジェクトを作成」する（Google アナリティクスはオフで構いません）。
+2. 「アプリを追加」→ **iOS** を選び、Apple バンドル ID に `com.iwatchsan.neocalendar` を入力して登録する。
+3. **`GoogleService-Info.plist` をダウンロード** する。次の手順はスキップして構いません。
+   このファイルはテキストエディタで開けます。あとで中の値を Codemagic に入力します。
+4. 「Authentication」→「始める」→「Sign-in method」で、次の3つを有効にする。
+   - メール / パスワード
+   - Apple
+   - Google
+5. 「Firestore Database」→「データベースを作成」→ 本番環境モード、ロケーションは `asia-northeast1`（東京）にする。
+6. Firestore の「ルール」タブに、このリポジトリの `firestore.rules` の中身を貼り付けて「公開」する。
+
+## 2. App Store Connect の API キー（ブラウザ）
+
+1. [App Store Connect](https://appstoreconnect.apple.com/) →「ユーザとアクセス」→「統合」→「App Store Connect API」を開く。
+2. 「チームキー」で「＋」を押し、名前を `Codemagic`、アクセスを **App Manager** にして作成する。
+3. 次の3つを控える。
+   - **発行者 ID**（Issuer ID）
+   - **キー ID**
+   - ダウンロードした **`.p8` ファイル**（ダウンロードは一度しかできません）
+4. 「マイ App」→ NeoCalendar →「App 情報」に表示される数字の **Apple ID**（例：`6739...`）も控える。
+
+## 3. Codemagic（ブラウザ）
+
+1. [codemagic.io](https://codemagic.io/) に GitHub アカウントでサインアップし、リポジトリ `iwatch-pomi/neo-calendar` へのアクセスを許可する。
+2. **API キーを登録**：「Teams」（個人なら「Personal account」）→「Integrations」→「Developer Portal」→「Connect」と進む。
+   - **名前は `NeoCalendar`** にする（`codemagic.yaml` と同じ名前にする必要があります）
+   - 発行者 ID・キー ID・`.p8` ファイルを入力する
+3. **署名の証明書を作る**：同じ画面の「Code signing identities」→「iOS certificates」→「Generate certificate」で、種類 **Apple Distribution** を作る。
+   - 作った証明書は「Download」で保存しておくと安心です。
+   - 「iOS provisioning profiles」→「Fetch profiles」で、`com.iwatchsan.neocalendar` の **App Store** 用プロファイルを取り込む。一覧になければ、ビルド時に自動で作られます。
+4. **アプリを追加**：「Add application」→ GitHub →`neo-calendar` → プロジェクトの種類は **Flutter App** を選ぶ。
+   設定方法を聞かれたら **codemagic.yaml** を選ぶ。
+5. **環境変数を登録**：アプリの「Environment variables」で、**グループ名を `neocalendar`** にして次を追加する。
+   API キーなどは「Secure」にチェックを入れる。
+
+   | 変数名 | 値（`GoogleService-Info.plist` の項目） |
+   |---|---|
+   | `APP_STORE_APPLE_ID` | 手順2-4で控えた数字の Apple ID |
+   | `FIREBASE_API_KEY` | `API_KEY` |
+   | `FIREBASE_IOS_APP_ID` | `GOOGLE_APP_ID` |
+   | `FIREBASE_MESSAGING_SENDER_ID` | `GCM_SENDER_ID` |
+   | `FIREBASE_PROJECT_ID` | `PROJECT_ID` |
+   | `FIREBASE_STORAGE_BUCKET` | `STORAGE_BUCKET` |
+   | `GOOGLE_IOS_CLIENT_ID` | `CLIENT_ID`（Googleでサインインを使う場合） |
+
+6. **ビルドする**：「Start new build」→ ブランチを選ぶ → ワークフロー **「iOS → TestFlight」** を選んで開始する。
+   20〜30分ほどで完了し、App Store Connect の「TestFlight」に表示されます（処理にさらに10〜30分かかることがあります）。
+
+## よくあるエラー
+
+| エラー | 対処 |
+|---|---|
+| `環境変数 ... が設定されていません` | 手順3-5の変数名・グループ名（`neocalendar`）を確認する |
+| `No matching profiles found` | 手順3-3の証明書を作ったか、Bundle ID が `com.iwatchsan.neocalendar` か確認する |
+| `Sign in with Apple` の権限エラー | developer.apple.com の Identifiers で、この Bundle ID の「Sign In with Apple」を有効にする |
+| アプリを開くとデモモードになる | Firebase の環境変数が空。手順3-5を確認する |
+| サインインはできるがデータが保存されない | 手順1-6の Firestore ルールを公開したか確認する |

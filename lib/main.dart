@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import 'app.dart';
+import 'core/env.dart';
 import 'core/settings.dart';
 import 'data/demo_seed.dart';
 import 'data/memory_repository.dart';
@@ -24,9 +26,13 @@ Future<void> main() async {
   var demo = _forceDemo;
   if (!demo) {
     try {
-      // iOS: ios/Runner/GoogleService-Info.plist
-      // Android: android/app/google-services.json から設定を読み込む
-      await Firebase.initializeApp();
+      // iOS：ビルド時に渡した設定（Codemagic の環境変数）を優先し、
+      // なければ ios/Runner/GoogleService-Info.plist を読む。
+      // Android：android/app/google-services.json を読む。
+      final options = defaultTargetPlatform == TargetPlatform.iOS
+          ? Env.iosFirebaseOptions
+          : null;
+      await Firebase.initializeApp(options: options);
     } catch (e) {
       debugPrint('Firebaseが未設定のためデモモードで起動します: $e');
       demo = true;

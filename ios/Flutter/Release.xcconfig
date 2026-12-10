@@ -1,1 +1,6 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
 #include "Generated.xcconfig"
+
+// Googleでサインインの URL スキーム（GoogleService-Info.plist の REVERSED_CLIENT_ID）。
+// Codemagic ではビルド前に GOOGLE_IOS_CLIENT_ID から作って上書きする。
+GOOGLE_REVERSED_CLIENT_ID = com.iwatchsan.neocalendar.google-not-configured
