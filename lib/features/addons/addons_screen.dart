@@ -6,6 +6,7 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
 import 'addon.dart';
+import 'addon_request_screen.dart';
 import 'addon_registry.dart';
 
 /// アドオン一覧：カレンダーを自分向けにカスタムする。
@@ -36,7 +37,12 @@ class AddonsScreen extends ConsumerWidget {
               ),
             const SizedBox(height: 4),
             NeoCard(
-              onTap: () => showMessage(context, '新しいアドオンは準備中です'),
+              key: const ValueKey('addon-more'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AddonRequestScreen(),
+                ),
+              ),
               padding: const EdgeInsets.symmetric(vertical: 14),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,

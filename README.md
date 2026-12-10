@@ -57,6 +57,8 @@ iPhone 版を先行して開発し、同じコード（Flutter）で Android 版
 
 ### 5. アドオン（カレンダーを自分向けにカスタム）
 アドオン一覧から必要な機能だけをオンにできます。現在は組み込みのアドオンのみです。
+各アドオンには使い方の分かるプレビュー画像があり、押すと大きく見られます。
+一覧の下の「他のアドオンを探す」からは、ほしいアドオンを開発者に送れます（下の「アドオンの要望を読む」）。
 
 | アドオン | 内容 |
 |---|---|
@@ -93,7 +95,7 @@ test/                             単体テスト・ウィジェットテスト
 assets/addon_previews/            アドオン一覧のプレビュー画像
 tool/preview_main.dart            プレビュー画像を撮るための起動ファイル（Googleカレンダー接続済み・ライト加入済みのデモ）
 functions/                        AIアシスタントのサーバー（Cloud Functions。`npm test` でテスト）
-firestore.rules                   セキュリティルール（本人のデータのみ読み書き可。AI の利用量・プランはサーバーだけが書く）
+firestore.rules                   セキュリティルール（本人のデータのみ読み書き可。AI の利用量・プランはサーバーだけが書く。アドオンの要望は送るだけ）
 ```
 
 ### 新しいアドオンを追加するには
@@ -156,6 +158,15 @@ flutter run -d chrome --dart-define=DEMO=true --dart-define=DEMO_NOW=2026-12-01T
      **これらはコミットしません**（`.gitignore` 済み）。
    - アプリはこれらのファイルから Firebase を初期化します。ファイルが無いとデモモードで起動します。
    - iOS では `GoogleService-Info.plist` が Xcode の Runner ターゲットに含まれていることを確認してください。
+
+### アドオンの要望を読む
+アプリの「アドオン」→「他のアドオンを探す」から送られた要望は、Firestore の **`addonRequests`** に保存されます。
+[Firebase コンソール](https://console.firebase.google.com/) → Firestore Database → `addonRequests` で読めます
+（`title`：ほしいアドオン、`scenes`：使う場面、`detail`：詳しく、`createdAt`：送った日時）。
+
+- 利用者は送るだけで、ほかの人の要望を読むことも、送ったものを直すこともできません（`firestore.rules`）。
+  ルールを変えたので、`firebase deploy --only firestore:rules` でデプロイし直してください。
+- アカウントが削除されると、その人の要望も Cloud Functions（`aiCleanupOnDelete`）が消します。
 
 ## iPhone 版のビルド（Mac が必要）
 

@@ -4,6 +4,8 @@ rules_version = '2';
 // AIアシスタントのプラン・使用量（aiAccounts/{uid}）は、サーバー（Cloud Functions）だけが書く。
 // 本人は読むだけ（自分でプランや使用量を書き換えられないように）。
 // 全員の AI の費用（aiGlobal）は、だれも読み書きできない（サーバーは管理者の権限で読み書きする）。
+// アドオンの要望（addonRequests）は、サインインした人が自分の名前で送れるだけ。読む・直す・消すことはできない
+// （開発者は Firebase コンソールで読む。アカウントを削除すると Cloud Functions がその人の要望を消す）。
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid}/{document=**} {
@@ -12,6 +14,22 @@ service cloud.firestore {
     match /aiAccounts/{uid}/{document=**} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if false;
+    }
+    match /addonRequests/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'title', 'detail', 'scenes', 'platform', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 60
+        && request.resource.data.detail is string
+        && request.resource.data.detail.size() <= 1000
+        && request.resource.data.scenes is list
+        && request.resource.data.scenes.size() <= 5
+        && request.resource.data.platform is string
+        && request.resource.data.platform.size() <= 20
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
     }
   }
 }
