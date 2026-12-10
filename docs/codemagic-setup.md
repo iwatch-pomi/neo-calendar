@@ -13,8 +13,20 @@ Codemagic のクラウドの Mac で、ビルド → 署名 → TestFlight へ�
    - メール / パスワード
    - Apple
    - Google
+   - **Apple** は、アカウント削除のときに Apple との連携を解除するため、「OAuth コード フローの構成」も入力する（下の「Apple の連携解除の設定」を参照）。
 5. 「Firestore Database」→「データベースを作成」→ 本番環境モード、ロケーションは `asia-northeast1`（東京）にする。
 6. Firestore の「ルール」タブに、このリポジトリの `firestore.rules` の中身を貼り付けて「公開」する。
+
+### Apple の連携解除の設定（アカウント削除に必要）
+1. [developer.apple.com/account](https://developer.apple.com/account) →「Certificates, IDs & Profiles」→ 左の **「Keys」** →「＋」。
+2. Key Name に `NeoCalendar Sign in with Apple` などと入れ、**「Sign in with Apple」** にチェック →「Configure」→ Primary App ID に `com.iwatchsan.neocalendar` を選んで「Save」→「Continue」→「Register」。
+3. **「Download」で `.p8` ファイルを保存**（一度しかダウンロードできません）。画面の **Key ID** も控える。
+4. **Team ID** は developer.apple.com の右上のアカウント名 →「Membership details」で確認できる（10文字の英数字）。
+5. Firebase コンソール →「Authentication」→「Sign-in method」→「Apple」を開き、「**OAuth コード フローの構成**」に次を入力して保存する。
+   - Apple チーム ID：Team ID
+   - キー ID：Key ID
+   - 秘密鍵：`.p8` ファイルをテキストエディタで開き、`-----BEGIN PRIVATE KEY-----` から `-----END PRIVATE KEY-----` までをそのまま貼る
+   - サービス ID は空のままで構いません（iPhone アプリだけの場合）
 
 ## 2. App Store Connect の API キー（ブラウザ）
 

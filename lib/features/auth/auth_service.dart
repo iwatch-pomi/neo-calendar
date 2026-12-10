@@ -135,7 +135,14 @@ class FirebaseAuthService implements AuthService {
         final cred = await user.reauthenticateWithProvider(provider);
         final code = cred.additionalUserInfo?.authorizationCode;
         if (code != null) {
-          await _auth.revokeTokenWithAuthorizationCode(code);
+          // Appleとの連携を解除する。Firebase の Apple プロバイダに
+          // 「OAuth コードフロー」の設定（Team ID・Key ID・秘密鍵）が必要。
+          // 設定漏れなどで失敗しても、アカウント削除そのものは続ける。
+          try {
+            await _auth.revokeTokenWithAuthorizationCode(code);
+          } catch (e) {
+            debugPrint('Appleのトークン取り消しに失敗しました: $e');
+          }
         }
       }
     } else if (providers.contains('google.com')) {
