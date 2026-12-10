@@ -45,28 +45,29 @@ void main() {
   Future<List<Block>> today() =>
       repo.getBlocks(DateTime(2026, 12, 1), DateTime(2026, 12, 2));
 
-  testWidgets('ホームは既定でリスト表示。固定・ずらせる予定とずらしバーが出る', (tester) async {
+  testWidgets('ホームは既定でタイムライン表示。固定・ずらせる予定とずらしバーが出る', (tester) async {
     await pumpApp(tester);
     expect(find.text('2026年12月'), findsOneWidget);
     expect(find.text('12月1日(火)'), findsOneWidget);
     expect(find.text('研究室ミーティング'), findsOneWidget);
     expect(find.text('+15分'), findsOneWidget);
     expect(find.textContaining('未配置 5件'), findsOneWidget);
-    expect(find.byType(DayAgenda), findsOneWidget);
-    // 予定の隙間には「空き」の行、今日なら「いま」の線が入る
-    expect(find.textContaining('空き '), findsWidgets);
-    expect(find.text('10:40'), findsOneWidget);
+    expect(find.byType(DayTimeline), findsOneWidget);
+    expect(find.byType(DayAgenda), findsNothing);
   });
 
-  testWidgets('表示切替でタイムラインになり、もう一度押すとリストに戻る', (tester) async {
+  testWidgets('表示切替でリストになり、もう一度押すとタイムラインに戻る', (tester) async {
     await pumpApp(tester);
     await tester.tap(find.byKey(const ValueKey('home-view-toggle')));
     await tester.pumpAndSettle();
-    expect(find.byType(DayTimeline), findsOneWidget);
-    expect(find.byType(DayAgenda), findsNothing);
+    expect(find.byType(DayAgenda), findsOneWidget);
+    expect(find.byType(DayTimeline), findsNothing);
+    // リストでは予定の隙間に「空き」の行、今日なら「いま」の線が入る
+    expect(find.textContaining('空き '), findsWidgets);
+    expect(find.text('10:40'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-view-toggle')));
     await tester.pumpAndSettle();
-    expect(find.byType(DayAgenda), findsOneWidget);
+    expect(find.byType(DayTimeline), findsOneWidget);
   });
 
   testWidgets('ずらしの表示を「収納」にすると、時計ボタンから +15分 を押せる', (tester) async {

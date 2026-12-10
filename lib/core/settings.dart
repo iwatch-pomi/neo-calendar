@@ -4,10 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// ホームの予定の見せ方。
 enum HomeView {
-  /// 時刻と予定カードを縦に並べる一覧（既定）。
+  /// 時刻と予定カードを縦に並べる一覧。
   list,
 
-  /// 時間の長さに比例した縦のタイムライン（ドラッグで移動・長さ変更）。
+  /// 時間の長さに比例した縦のタイムライン（ドラッグで移動・長さ変更）。既定。
   timeline,
 }
 
@@ -16,7 +16,7 @@ enum HomeView {
 class AppSettings {
   const AppSettings({
     this.weekStartsOnMonday = true,
-    this.homeView = HomeView.list,
+    this.homeView = HomeView.timeline,
   });
 
   final bool weekStartsOnMonday;
@@ -51,7 +51,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
       weekStartsOnMonday: prefs.getBool(_weekKey) ?? true,
       homeView:
           HomeView.values.where((v) => v.name == view).firstOrNull ??
-          HomeView.list,
+          HomeView.timeline,
     );
   }
 
