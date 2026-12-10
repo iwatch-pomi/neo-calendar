@@ -39,6 +39,16 @@ describe("aiChat", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it("ミニ（Googleカレンダー連携だけ）では AI を使えない", async () => {
+    await expect(handleChat(deps("mini"), { message: "15分延長", tz })).rejects.toMatchObject({
+      message: "AIアシスタントはライト以上のプランで使えます",
+      details: { reason: "plan_required" },
+    });
+    await expect(handleBrief(deps("mini"), { date: "2026-12-01", tz })).rejects.toBeInstanceOf(PlanRequiredError);
+    await expect(handleQuote(deps("mini"), { slot: "morning" })).rejects.toBeInstanceOf(PlanRequiredError);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("節約モードで読める依頼は、AI を使わずに処理する", async () => {
     const r = await handleChat(deps("plus", [block("作業", "08:30", "09:30")]), { message: "30分延長", tz, aiMode: "save" });
     expect(r.local).toBe(true);
@@ -124,7 +134,8 @@ describe("aiQuote・aiStatus", () => {
   });
 
   it("プランと残りを返す", async () => {
-    expect(await handleStatus(deps("none"))).toMatchObject({ plan: "none", modes: [], briefsLeft: 0 });
+    expect(await handleStatus(deps("none"))).toMatchObject({ plan: "none", modes: [], briefsLeft: 0, googleCalendar: false });
+    expect(await handleStatus(deps("mini"))).toMatchObject({ plan: "mini", modes: [], briefsLeft: 0, googleCalendar: true });
     expect(await handleStatus(deps("pro"))).toMatchObject({ plan: "pro", briefsLeft: null, usage: { remainingPercent: 100 } });
   });
 });

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'google_calendar_controller.dart';
 
 /// アプリの起動時と、アプリに戻ってきたときに Googleカレンダーを同期する。
+/// 有料プラン（ミニ以上）に入っていないときは同期しない。
 class GoogleCalendarAutoSync extends ConsumerStatefulWidget {
   const GoogleCalendarAutoSync({super.key, required this.child});
   final Widget child;
@@ -19,12 +20,9 @@ class _GoogleCalendarAutoSyncState extends ConsumerState<GoogleCalendarAutoSync>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // 設定が読み込まれて「接続済み」と分かった時点で同期する
-    ref.listenManual(googleCalendarConfigProvider.select((c) => c.connected), (
-      _,
-      connected,
-    ) {
-      if (connected) _sync();
+    // 設定とプランが読み込まれて「使える」と分かった時点で同期する
+    ref.listenManual(googleCalendarActiveProvider, (_, active) {
+      if (active) _sync();
     }, fireImmediately: true);
   }
 

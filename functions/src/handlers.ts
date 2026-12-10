@@ -9,7 +9,7 @@ import { HISTORY_LIMIT, compactHistory } from "./context-window";
 import { AiPausedError, RateLimitError, rateLimit } from "./guards";
 import { interruptInstruction, interruptLabel, parseInterrupt } from "./interrupt";
 import type { Usage } from "./limits";
-import { BRIEF_LEVELS, PLANS, allowedMode, type Plan } from "./plans";
+import { BRIEF_LEVELS, PLANS, allowedMode, hasAi, type Plan } from "./plans";
 import { OverBudgetError, TimeUpError } from "./pricing";
 import { QuoteError, generateQuote } from "./quote";
 import type { Store, Suggestion } from "./store/types";
@@ -40,18 +40,23 @@ export class HandlerError extends Error {
   }
 }
 
-/** 有料プランに入っていない（AI は有料プランだけ） */
+/** AI を使えるプランに入っていない（AI はライト以上。ミニは Googleカレンダー連携だけ） */
 export class PlanRequiredError extends HandlerError {
-  constructor() {
-    super("failed-precondition", "AIアシスタントは有料プランで使えます", { reason: "plan_required" });
+  constructor(plan: Plan = "none") {
+    super(
+      "failed-precondition",
+      plan === "none" ? "AIアシスタントは有料プランで使えます" : "AIアシスタントはライト以上のプランで使えます",
+      { reason: "plan_required" },
+    );
   }
 }
 
 const USAGE_TZ = DEFAULT_TZ;
 
+/** AI を使えるプラン（ライト以上）。使えなければ PlanRequiredError */
 async function paidPlan(deps: Deps): Promise<Exclude<Plan, "none">> {
   const plan = await deps.plan();
-  if (plan === "none") throw new PlanRequiredError();
+  if (plan === "none" || !hasAi(plan)) throw new PlanRequiredError(plan);
   return plan;
 }
 
@@ -266,6 +271,7 @@ export type StatusResult = {
   usage: Usage;
   briefsLeft: number | null;
   modes: string[];
+  googleCalendar: boolean;
 };
 
 export async function handleStatus(deps: Deps): Promise<StatusResult> {
@@ -273,8 +279,8 @@ export async function handleStatus(deps: Deps): Promise<StatusResult> {
   const now = deps.now ?? new Date();
   const plan = await deps.plan();
   const usage = await currentUsage({ store, userId, tz: USAGE_TZ, now, plan });
-  const left = plan === "none" ? 0 : await briefsLeft(store, userId, plan, localDateString(now, USAGE_TZ));
-  return { plan, usage, briefsLeft: left, modes: PLANS[plan].modes };
+  const left = hasAi(plan) ? await briefsLeft(store, userId, plan, localDateString(now, USAGE_TZ)) : 0;
+  return { plan, usage, briefsLeft: left, modes: PLANS[plan].modes, googleCalendar: PLANS[plan].googleCalendar };
 }
 
 /** 画面に出すエラーの理由（index.ts で HttpsError に変える） */

@@ -204,8 +204,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
             const Text('AIアシスタント'),
             Text(
               status.when(
-                data: (s) => s.plan.isPaid
+                data: (s) => s.plan.hasAi
                     ? '${s.plan.label}・${s.usage.label}'
+                    : s.plan.isPaid
+                    ? 'ライト以上のプランで使えます'
                     : '有料プランで使えます',
                 loading: () => '確認しています…',
                 error: (e, _) => 'プランを確認できませんでした',
@@ -227,8 +229,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       ),
       body: !_loaded || status.isLoading
           ? const Center(child: CircularProgressIndicator())
-          : !plan.isPaid
-          ? _Locked(onRetry: () => ref.invalidate(aiStatusProvider))
+          : !plan.hasAi
+          ? _Locked(plan: plan, onRetry: () => ref.invalidate(aiStatusProvider))
           : Column(
               children: [
                 Expanded(
@@ -266,7 +268,8 @@ String _percent(double v) =>
     v < 1 ? v.toStringAsFixed(1) : v.round().toString();
 
 class _Locked extends StatelessWidget {
-  const _Locked({required this.onRetry});
+  const _Locked({required this.plan, required this.onRetry});
+  final AiPlan plan;
   final VoidCallback onRetry;
 
   @override
@@ -278,7 +281,7 @@ class _Locked extends StatelessWidget {
         Icon(Icons.auto_awesome_rounded, size: 48, color: neo.primary),
         const SizedBox(height: 12),
         Text(
-          'AIアシスタントは有料プランで使えます',
+          plan.isPaid ? 'AIアシスタントはライト以上で使えます' : 'AIアシスタントは有料プランで使えます',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 17,

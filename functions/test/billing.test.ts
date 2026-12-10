@@ -14,6 +14,10 @@ describe("RevenueCat", () => {
     });
     expect(planFromSubscriber(body, now)).toEqual({ plan: "plus", expiresAt: "2027-01-01T00:00:00Z" });
     expect(planFromSubscriber(subscriber({}), now)).toEqual({ plan: "none", expiresAt: null });
+    expect(planFromSubscriber(subscriber({ mini: { expires_date: "2027-01-01T00:00:00Z" } }), now)).toEqual({
+      plan: "mini",
+      expiresAt: "2027-01-01T00:00:00Z",
+    });
   });
 
   it("支払いの猶予期間中は有効のまま", () => {

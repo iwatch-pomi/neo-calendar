@@ -77,6 +77,10 @@ void main() {
         planForIds(r'$rc_monthly', 'neocalendar.ai.plus.monthly'),
         AiPlan.plus,
       );
+      expect(
+        planForIds(r'$rc_monthly', 'neocalendar_mini_monthly'),
+        AiPlan.mini,
+      );
       expect(planForIds('product', 'premium'), isNull);
     });
 
@@ -207,10 +211,18 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('ai-open-paywall')));
       await tester.pumpAndSettle();
+      expect(find.text('ミニ'), findsOneWidget);
       expect(find.text('ライト'), findsOneWidget);
-      expect(find.text('プライバシーポリシー'), findsOneWidget);
+      // おすすめはライトで、最初から選んである
+      expect(find.text('おすすめ'), findsOneWidget);
+      expect(find.text('ライトに加入（¥480/月）'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('プライバシーポリシー'), 200);
       expect(find.text('購入を復元'), findsOneWidget);
+      await tester.ensureVisible(find.text('スタンダード'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('スタンダード'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('ai-purchase')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('ai-purchase')));
       await tester.pumpAndSettle();
@@ -249,13 +261,22 @@ void main() {
       expect(find.textContaining('AIの変更（「論文を読む」）を取り消した'), findsOneWidget);
     });
 
+    testWidgets('ミニ（Googleカレンダー連携だけ）では AI を使えない', (tester) async {
+      await pumpApp(tester, plan: AiPlan.mini, consent: true);
+      expect(find.text('AIで更新'), findsNothing);
+      await openChat(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('AIアシスタントはライト以上で使えます'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ai-input')), findsNothing);
+    });
+
     testWidgets('ライトでは最大モードに鍵がかかり、押すとプランの画面を開く', (tester) async {
       await pumpApp(tester, plan: AiPlan.plus, consent: true);
       await openChat(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('ai-mode-max')));
       await tester.tap(find.byKey(const ValueKey('ai-mode-max')));
       await tester.pumpAndSettle();
-      expect(find.text('AIアシスタントのプラン'), findsOneWidget);
+      expect(find.text('有料プラン'), findsOneWidget);
     });
 
     testWidgets('有料プランならホームにおすすめを出し、「AIで更新」で AI のおすすめになる', (tester) async {

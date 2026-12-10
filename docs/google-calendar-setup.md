@@ -3,6 +3,9 @@
 アドオン「Googleカレンダー連携」を使うには、Google Cloud 側で次の設定が必要です（ブラウザだけでできます）。
 Firebase を作ると、同じ名前の Google Cloud プロジェクトが自動で作られているので、それを使います。
 
+> Googleカレンダー連携は **有料プラン**（ミニ 150円/月 以上）で使えます。
+> プランの確認には Cloud Functions と RevenueCat の設定も必要です（[docs/ai-addon-setup.md](ai-addon-setup.md)）。
+
 ## 1. Google Calendar API を有効にする
 1. [Google Cloud コンソール](https://console.cloud.google.com/) を開き、上部のプロジェクト選択で **Firebase と同じプロジェクト** を選ぶ。
 2. 「API とサービス」→「ライブラリ」で **Google Calendar API** を検索し、「**有効にする**」を押す。

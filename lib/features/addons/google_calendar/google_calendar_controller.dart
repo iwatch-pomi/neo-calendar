@@ -12,6 +12,7 @@ import '../../../core/time_utils.dart';
 import '../../../data/change_set.dart';
 import '../../../data/providers.dart';
 import '../addon_registry.dart';
+import '../ai/ai_providers.dart';
 import 'google_calendar_remote.dart';
 import 'google_calendar_sync.dart';
 
@@ -66,6 +67,30 @@ final googleCalendarSupportedProvider = Provider<bool>(
       Env.googleIosClientId.isNotEmpty,
 );
 
+/// Googleカレンダー連携を使える有料プラン（ミニ以上）に入っているか。
+/// プランの確認中・確認できないときは false（同期しない）。
+final googleCalendarEntitledProvider = Provider<bool>(
+  (ref) => ref.watch(aiStatusProvider).value?.plan.hasGoogleCalendar ?? false,
+);
+
+/// 自動同期・Googleへの反映をしてよいか（iPhone版・アドオンが有効・接続済み・有料プラン）。
+/// 接続していない人には、プランを問い合わせない。
+final googleCalendarActiveProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(googleCalendarSupportedProvider) &&
+      ref.watch(addonIsEnabledProvider(googleCalendarAddonId)) &&
+      ref.watch(googleCalendarConfigProvider).connected &&
+      ref.watch(googleCalendarEntitledProvider),
+);
+
+/// 有料プランでないときに Googleカレンダー連携を使おうとした。
+class GoogleCalendarPlanRequired implements Exception {
+  const GoogleCalendarPlanRequired();
+  String get message => 'Googleカレンダー連携は有料プランで使えます';
+  @override
+  String toString() => message;
+}
+
 /// Googleアカウントへの接続と、アクセストークンの取得。
 class GoogleCalendarAuthorizer {
   GoogleSignIn get _google => GoogleSignIn.instance;
@@ -119,11 +144,14 @@ class GoogleCalendarController {
   GoogleCalendarConfig get config => ref.read(googleCalendarConfigProvider);
   GoogleCalendarRemote get _remote => ref.read(googleCalendarRemoteProvider);
 
-  /// アドオンが有効で、アカウントが接続されているか。
-  bool get active =>
-      ref.read(googleCalendarSupportedProvider) &&
-      ref.read(addonIsEnabledProvider(googleCalendarAddonId)) &&
-      config.connected;
+  /// アドオンが有効で、アカウントが接続されていて、有料プランに入っているか。
+  bool get active => ref.read(googleCalendarActiveProvider);
+
+  void _requirePlan() {
+    if (!ref.read(googleCalendarEntitledProvider)) {
+      throw const GoogleCalendarPlanRequired();
+    }
+  }
 
   Future<void> _saveConfig(Map<String, Object?> values) => ref
       .read(repositoryProvider)
@@ -131,6 +159,7 @@ class GoogleCalendarController {
 
   /// Googleアカウントを接続し、メインのカレンダーを取り込む設定にして同期する。
   Future<void> connect() async {
+    _requirePlan();
     final email = await ref.read(googleCalendarAuthorizerProvider).connect();
     final calendars = await _remote.listCalendars();
     final primary = calendars.where((c) => c.primary).map((c) => c.id);
@@ -150,6 +179,7 @@ class GoogleCalendarController {
   }
 
   Future<void> setCalendarSelected(String calendarId, bool selected) async {
+    _requirePlan();
     final ids = {...config.calendars};
     selected ? ids.add(calendarId) : ids.remove(calendarId);
     final next = GoogleCalendarConfig(
@@ -180,8 +210,13 @@ class GoogleCalendarController {
 
   /// Googleカレンダーの予定を取り込む。変更した件数を返す。
   /// 設定を保存した直後は [using] で新しい設定を渡す（保存の反映を待たないため）。
-  Future<int> syncNow({GoogleCalendarConfig? using}) =>
-      _running ??= _sync(using ?? config).whenComplete(() => _running = null);
+  Future<int> syncNow({GoogleCalendarConfig? using}) {
+    if (!ref.read(googleCalendarEntitledProvider)) {
+      return Future.error(const GoogleCalendarPlanRequired());
+    }
+    return _running ??= _sync(using ?? config)
+        .whenComplete(() => _running = null);
+  }
 
   Future<int> _sync(GoogleCalendarConfig config) async {
     if (!config.connected) return 0;

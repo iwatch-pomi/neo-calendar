@@ -66,7 +66,14 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                     color: neo.ink,
                   ),
                 ),
-                if (status != null && plan.isPaid) ...[
+                if (plan == AiPlan.mini) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Googleカレンダー連携だけのプランです。AIはライト以上で使えます',
+                    style: TextStyle(color: neo.subtle, fontSize: 12.5),
+                  ),
+                ],
+                if (status != null && plan.hasAi) ...[
                   const SizedBox(height: 2),
                   Text(
                     '${status.usage.label}'

@@ -88,7 +88,7 @@ class _AiHomeCardState extends ConsumerState<AiHomeCard> {
     final neo = context.neo;
     final status = ref.watch(aiStatusProvider).value;
     final config = ref.watch(aiConfigProvider);
-    if (status == null || !status.plan.isPaid || !config.consent) {
+    if (status == null || !status.plan.hasAi || !config.consent) {
       return const SizedBox.shrink();
     }
     if (dateOnly(widget.day).isBefore(dateOnly(widget.now))) {

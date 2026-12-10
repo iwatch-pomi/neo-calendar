@@ -1,14 +1,17 @@
 import { AI_MODES, type AiMode } from "./interrupt";
 
-// AIアシスタント（有料アドオン）のプラン。AI は有料プランだけが使える（無料の枠はない）。
+// 有料プラン。AI と Googleカレンダー連携は有料プランだけが使える（無料の枠はない）。
+// ミニ＝Googleカレンダー連携だけ（AI なし）。ライト以上＝Googleカレンダー連携＋AIアシスタント。
 // 申し込みは App Store のアプリ内課金（サブスクリプション）で、RevenueCat が管理する。
-// RevenueCat の「エンタイトルメント」の ID は、プランの ID（plus / standard / pro）と同じにする。
+// RevenueCat の「エンタイトルメント」の ID は、プランの ID（mini / plus / standard / pro）と同じにする。
 // 金額・上限・使えるモードは、ここだけを書き換えれば変わる（アプリの表示の値段は App Store の値段を使う）
 
-export type Plan = "none" | "plus" | "standard" | "pro";
+export type Plan = "none" | "mini" | "plus" | "standard" | "pro";
 export type PaidPlan = Exclude<Plan, "none">;
 /** 安い順。複数の契約があるときは、後ろ（上のプラン）を採る */
-export const PAID_PLANS: PaidPlan[] = ["plus", "standard", "pro"];
+export const PAID_PLANS: PaidPlan[] = ["mini", "plus", "standard", "pro"];
+/** AI を使えるプラン（ミニは Googleカレンダー連携だけで、AI は使えない） */
+export const AI_PLANS: PaidPlan[] = ["plus", "standard", "pro"];
 
 export type BriefLevel = "simple" | "detailed";
 
@@ -32,6 +35,8 @@ export type PlanRule = {
   brief: BriefLevel;
   /** AI へのカスタム指示を使えるか（毎回 AI に送るので費用が増える） */
   customInstructions: boolean;
+  /** Googleカレンダー連携を使えるか（アプリ側で確かめる。サーバーは Google の予定に触れない） */
+  googleCalendar: boolean;
 };
 
 /** AIブリーフの段階ごとの、画面に出す名前と、使う AI（claude.ts の MODELS のキー） */
@@ -46,7 +51,7 @@ export const BRIEF_LEVELS: Record<BriefLevel, { name: string; ai: string; model:
 export const PLANS: Record<Plan, PlanRule> = {
   none: {
     label: "未加入",
-    tagline: "AIアシスタントは有料プランで使えます",
+    tagline: "AIアシスタントとGoogleカレンダー連携は有料プランで使えます",
     priceYen: 0,
     monthlyUsd: 0,
     dailyUsd: 0,
@@ -55,6 +60,20 @@ export const PLANS: Record<Plan, PlanRule> = {
     briefsPerDay: 0,
     brief: "simple",
     customInstructions: false,
+    googleCalendar: false,
+  },
+  mini: {
+    label: "ミニ",
+    tagline: "Googleカレンダー連携だけ",
+    priceYen: 150,
+    monthlyUsd: 0,
+    dailyUsd: 0,
+    guide: "",
+    modes: [],
+    briefsPerDay: 0,
+    brief: "simple",
+    customInstructions: false,
+    googleCalendar: true,
   },
   plus: {
     label: "ライト",
@@ -67,6 +86,7 @@ export const PLANS: Record<Plan, PlanRule> = {
     briefsPerDay: 1,
     brief: "simple",
     customInstructions: true,
+    googleCalendar: true,
   },
   standard: {
     label: "スタンダード",
@@ -79,6 +99,7 @@ export const PLANS: Record<Plan, PlanRule> = {
     briefsPerDay: null,
     brief: "detailed",
     customInstructions: true,
+    googleCalendar: true,
   },
   pro: {
     label: "プロ",
@@ -91,6 +112,7 @@ export const PLANS: Record<Plan, PlanRule> = {
     briefsPerDay: null,
     brief: "detailed",
     customInstructions: true,
+    googleCalendar: true,
   },
 };
 
@@ -108,6 +130,11 @@ export function highestPlan(ids: Iterable<string>): Plan {
   let best: Plan = "none";
   for (const id of ids) if (isPaidPlan(id) && PAID_PLANS.indexOf(id) > (best === "none" ? -1 : PAID_PLANS.indexOf(best))) best = id;
   return best;
+}
+
+/** AI を使えるプランか */
+export function hasAi(plan: Plan): boolean {
+  return PLANS[plan].modes.length > 0;
 }
 
 export function canUse(plan: Plan, mode: AiMode): boolean {

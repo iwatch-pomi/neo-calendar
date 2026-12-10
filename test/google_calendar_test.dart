@@ -8,6 +8,8 @@ import 'package:neo_calendar/data/change_set.dart';
 import 'package:neo_calendar/data/memory_repository.dart';
 import 'package:neo_calendar/data/models.dart';
 import 'package:neo_calendar/data/providers.dart';
+import 'package:neo_calendar/features/addons/ai/ai_models.dart';
+import 'package:neo_calendar/features/addons/ai/ai_providers.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_controller.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_remote.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_sync.dart';
@@ -235,6 +237,13 @@ void main() {
     late FakeRemote remote;
     late ProviderContainer container;
 
+    /// デモの AI サービスのプランを変える（Googleカレンダー連携はミニ以上）。
+    Future<void> setPlan(AiPlan plan) async {
+      container.read(demoAiServiceProvider).plan = plan;
+      container.invalidate(aiStatusProvider);
+      await container.read(aiStatusProvider.future);
+    }
+
     setUp(() async {
       repo = MemoryRepository();
       remote = FakeRemote()
@@ -255,8 +264,10 @@ void main() {
       );
       container.listen(addonConfigProvider, (_, _) {});
       container.listen(addonEnabledProvider, (_, _) {});
+      container.listen(aiStatusProvider, (_, _) {});
       await container.read(addonConfigProvider.future);
       await container.read(addonEnabledProvider.future);
+      await setPlan(AiPlan.mini);
     });
 
     tearDown(() => container.dispose());
@@ -306,6 +317,38 @@ void main() {
       );
       await pumpEventQueue();
       expect(remote.calls, isEmpty);
+    });
+
+    test('有料プランでなければ同期も Google への反映もしない', () async {
+      final controller = container.read(googleCalendarControllerProvider);
+      expect(await controller.syncNow(), 1);
+      final b = await imported();
+
+      await setPlan(AiPlan.none);
+      expect(container.read(googleCalendarEntitledProvider), isFalse);
+      expect(controller.active, isFalse);
+      await expectLater(
+        controller.syncNow(),
+        throwsA(isA<GoogleCalendarPlanRequired>()),
+      );
+      await expectLater(
+        controller.connect(),
+        throwsA(isA<GoogleCalendarPlanRequired>()),
+      );
+
+      // 取り込んだ予定は残り、NeoCalendar で動かしても Google には送らない
+      await container
+          .read(calendarActionsProvider)
+          .apply(ChangeSet(upsertBlocks: [b.movedTo(t(13))]));
+      await pumpEventQueue();
+      expect(remote.calls.where((c) => c.startsWith('update')), isEmpty);
+      expect((await imported()).start, t(13));
+
+      // どのプランでも使える（AI のないミニでも）
+      for (final plan in AiPlan.paid) {
+        await setPlan(plan);
+        expect(controller.active, isTrue, reason: plan.name);
+      }
     });
   });
 }

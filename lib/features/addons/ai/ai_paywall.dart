@@ -70,7 +70,7 @@ class AiPaywallScreen extends ConsumerStatefulWidget {
 }
 
 class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
-  AiPlan _selected = AiPlan.pro;
+  AiPlan _selected = AiPlan.recommended;
   bool _busy = false;
 
   Future<void> _run(Future<void> Function() action, String done) async {
@@ -105,13 +105,13 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
     final selected = list.where((o) => o.plan == _selected).firstOrNull;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('AIアシスタントのプラン')),
+      appBar: AppBar(title: const Text('有料プラン')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           Text(
-            '話しかけるだけで、AIが予定を組み立て・ずらし・振り返ります。'
-            'ずらせない予定はそのままに、ずらせる予定とToDoを15分単位で並べます。',
+            'どの有料プランでも、Googleカレンダー連携（Googleの予定の取り込みと、変更の反映）を使えます。'
+            'ライト以上では、話しかけるだけで AI が予定を組み立て・ずらし・振り返ります。',
             style: TextStyle(color: neo.subtle, height: 1.6, fontSize: 13),
           ),
           const SizedBox(height: 12),
@@ -164,7 +164,8 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
             '・お支払いは Apple ID に請求されます。\n'
             '・期間の終わる24時間前までに解約しない限り、毎月自動で更新されます。\n'
             '・解約は iPhone の「設定」＞ Apple ID ＞「サブスクリプション」からできます。\n'
-            '・AI を使える量はプランごとに決まっており、毎日0時・毎月1日に戻ります。',
+            '・AI を使える量はプランごとに決まっており、毎日0時・毎月1日に戻ります。\n'
+            '・ミニは Googleカレンダー連携だけのプランです（AIアシスタントは使えません）。',
             style: TextStyle(color: neo.subtle, fontSize: 11.5, height: 1.6),
           ),
           const SizedBox(height: 8),
@@ -229,7 +230,7 @@ class _PlanCard extends StatelessWidget {
                   color: neo.ink,
                 ),
               ),
-              if (plan == AiPlan.pro) ...[
+              if (plan == AiPlan.recommended) ...[
                 const SizedBox(width: 6),
                 Pill(label: 'おすすめ', color: neo.primary),
               ],

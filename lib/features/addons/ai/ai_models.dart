@@ -6,21 +6,26 @@ import '../../../data/models.dart';
 /// AIアシスタント（有料アドオン）のアドオン ID。AI が作った予定の addonId にも入る。
 const aiAddonId = 'ai_assistant';
 
-/// AIアシスタントのプラン。AI は有料プランだけが使える。
+/// 有料プラン。AIアシスタントと Googleカレンダー連携は有料プランだけが使える。
+/// ミニは Googleカレンダー連携だけ（AI なし）。ライト以上は両方使える。
 /// 値段・上限はサーバー（functions/src/plans.ts）が決める。ここは画面に出す説明だけ。
 enum AiPlan {
   none('未加入', 0, '', []),
-  plus('ライト', 480, '強化モード（Sonnet）まで使える', [
+  mini('ミニ', 150, 'Googleカレンダー連携だけ', ['Googleカレンダー連携', 'AIアシスタントは使えません']),
+  plus('ライト', 480, 'Googleカレンダー連携＋AIアシスタント', [
+    'Googleカレンダー連携',
     'AIチャット 1日5回・月60回ほど',
     'AIで更新（簡易版）1日1回',
     'カスタム指示・ストイックのひと言',
   ]),
   standard('スタンダード', 1780, 'AIをもう少し使える・詳しいAIブリーフ', [
+    'Googleカレンダー連携',
     'AIチャット 1日10回・月100回ほど',
     'AIで更新（詳しい版）回数の制限なし',
     'カスタム指示・ストイックのひと言',
   ]),
   pro('プロ', 1980, 'AIたっぷり・最大モード（Opus）も使える', [
+    'Googleカレンダー連携',
     'AIチャット 1日25回・月220回ほど',
     '最大モード：直近2週間の時間の使い方を分析',
     'AIで更新（詳しい版）回数の制限なし',
@@ -37,10 +42,20 @@ enum AiPlan {
 
   bool get isPaid => this != AiPlan.none;
 
+  /// AIアシスタントを使えるか（ライト以上）。
+  bool get hasAi => isPaid && this != AiPlan.mini;
+
+  /// Googleカレンダー連携を使えるか（すべての有料プラン）。
+  bool get hasGoogleCalendar => isPaid;
+
   static AiPlan parse(Object? v) =>
       AiPlan.values.where((p) => p.name == v).firstOrNull ?? AiPlan.none;
 
-  static const paid = [AiPlan.plus, AiPlan.standard, AiPlan.pro];
+  /// 安い順。
+  static const paid = [AiPlan.mini, AiPlan.plus, AiPlan.standard, AiPlan.pro];
+
+  /// 申し込み画面で最初に選んでおく・「おすすめ」を付けるプラン。
+  static const recommended = AiPlan.plus;
 }
 
 /// AI の使い方。
