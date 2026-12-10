@@ -1,0 +1,11 @@
+{
+  "name": "サンセット",
+  "colors": {
+    "primary": "#D9661F",
+    "background": "#FFFBF5"
+  },
+  "design": {
+    "corner": "round",
+    "events": "fill"
+  }
+}

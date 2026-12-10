@@ -71,9 +71,12 @@ PlanPack parseStorePack(Object? json, {required String newId}) {
 }
 
 /// パックの JSON の読み込み先。
+/// [folder] は `packs`（予定パック）か `themes`（着せかえ）。
 abstract class StorePackSource {
-  Future<Object?> fetch(String packId);
+  Future<Object?> fetch(String packId, {String folder = 'packs'});
 }
+
+const _storeFolders = {'packs', 'themes'};
 
 /// 本番：ストアの `/packs/<id>.json`。ストアの URL 以外からは読まない。
 class HttpStorePackSource implements StorePackSource {
@@ -86,47 +89,47 @@ class HttpStorePackSource implements StorePackSource {
   static const _maxBytes = 64 * 1024;
 
   @override
-  Future<Object?> fetch(String packId) async {
-    if (!isValidStoreId(packId)) {
-      throw const StorePackException('予定パックが見つかりませんでした');
+  Future<Object?> fetch(String packId, {String folder = 'packs'}) async {
+    if (!isValidStoreId(packId) || !_storeFolders.contains(folder)) {
+      throw const StorePackException('見つかりませんでした');
     }
     final http.Response res;
     try {
       res = await _client
-          .get(Uri.parse('$baseUrl/packs/$packId.json'))
+          .get(Uri.parse('$baseUrl/$folder/$packId.json'))
           .timeout(const Duration(seconds: 10));
     } catch (_) {
       throw const StorePackException('ストアにつながりませんでした。通信できる場所でお試しください');
     }
     if (res.statusCode == 404) {
-      throw const StorePackException('予定パックが見つかりませんでした');
+      throw const StorePackException('見つかりませんでした');
     }
     if (res.statusCode != 200 || res.bodyBytes.length > _maxBytes) {
-      throw const StorePackException('予定パックを読めませんでした');
+      throw const StorePackException('読み込めませんでした');
     }
     try {
       return jsonDecode(utf8.decode(res.bodyBytes));
     } catch (_) {
-      throw const StorePackException('予定パックの中身を読めませんでした');
+      throw const StorePackException('中身を読めませんでした');
     }
   }
 }
 
-/// デモモード・ストアの URL が無いとき：アプリに入っている見本（store/public/packs/ と同じもの）。
+/// デモモード・ストアの URL が無いとき：アプリに入っている見本（store/public/packs/・themes/ と同じもの）。
 class AssetStorePackSource implements StorePackSource {
   const AssetStorePackSource();
 
   @override
-  Future<Object?> fetch(String packId) async {
-    if (!isValidStoreId(packId)) {
-      throw const StorePackException('予定パックが見つかりませんでした');
+  Future<Object?> fetch(String packId, {String folder = 'packs'}) async {
+    if (!isValidStoreId(packId) || !_storeFolders.contains(folder)) {
+      throw const StorePackException('見つかりませんでした');
     }
     try {
       return jsonDecode(
-        await rootBundle.loadString('store/public/packs/$packId.json'),
+        await rootBundle.loadString('store/public/$folder/$packId.json'),
       );
     } catch (_) {
-      throw const StorePackException('予定パックが見つかりませんでした');
+      throw const StorePackException('見つかりませんでした');
     }
   }
 }

@@ -13,11 +13,16 @@ import '../../../data/providers.dart';
 import '../addon_registry.dart';
 import '../addons_screen.dart';
 import '../plan_pack/plan_pack_addon.dart';
+import '../theme/app_icons.dart';
+import '../theme/app_theme.dart';
+import '../theme/theme_addon.dart';
 import 'store_pack_service.dart';
 
 /// アドオンストア（Webサイト）からアプリを開くリンク。
 /// - `neocalendar://addon/<アドオンID>` … そのアドオンの紹介（プレビューと「オンにする」）を開く
 /// - `neocalendar://pack/<パックID>`   … ストアの予定パックを取り込む
+/// - `neocalendar://theme/<着せかえID>` … ストアの着せかえ（色とデザイン）を追加する
+/// - `neocalendar://icon/<アイコンID>`  … アプリのアイコンを変える（画像はアプリに入っているもの）
 sealed class StoreLink {
   const StoreLink(this.id);
   final String id;
@@ -39,6 +44,22 @@ class PackLink extends StoreLink {
   int get hashCode => Object.hash('pack', id);
 }
 
+class ThemeLink extends StoreLink {
+  const ThemeLink(super.id);
+  @override
+  bool operator ==(Object other) => other is ThemeLink && other.id == id;
+  @override
+  int get hashCode => Object.hash('theme', id);
+}
+
+class IconLink extends StoreLink {
+  const IconLink(super.id);
+  @override
+  bool operator ==(Object other) => other is IconLink && other.id == id;
+  @override
+  int get hashCode => Object.hash('icon', id);
+}
+
 /// リンクを読む。NeoCalendar のストアのリンクでなければ null。
 StoreLink? parseStoreLink(Uri uri) {
   if (uri.scheme != 'neocalendar') return null;
@@ -51,6 +72,8 @@ StoreLink? parseStoreLink(Uri uri) {
   return switch (parts[0]) {
     'addon' => AddonLink(parts[1]),
     'pack' => PackLink(parts[1]),
+    'theme' => ThemeLink(parts[1]),
+    'icon' => IconLink(parts[1]),
     _ => null,
   };
 }
@@ -120,6 +143,42 @@ Future<void> openStoreLink(BuildContext context, StoreLink link) async {
       );
     case PackLink(:final id):
       await showStorePackSheet(context, id);
+    case ThemeLink(:final id):
+      await showStoreThemeSheet(context, id);
+    case IconLink(:final id):
+      final icon = appIconById(id);
+      if (icon == null) {
+        showMessage(context, 'このアイコンは、アプリを最新にすると使えます');
+        return;
+      }
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) => _StoreIconSheet(icon: icon),
+      );
+  }
+}
+
+/// ストアから読めなかったときの文。[what] は「予定パック」「着せかえ」。
+String storeErrorText(Object e, String what) => switch (e) {
+  ThemeFormatException(:final message) => message,
+  StorePackException(:final message)
+      when message.startsWith('ストア') || message.startsWith(what) =>
+    message,
+  StorePackException(:final message) when message.startsWith('中身') =>
+    '$whatの$message',
+  StorePackException(:final message) when message.startsWith('読') =>
+    '$whatを$message',
+  StorePackException(:final message) => '$whatが$message',
+  _ => '$whatを読み込めませんでした',
+};
+
+/// アドオンがオフなら、オンにする（ストアから追加したものを使えるように）。
+Future<void> _ensureAddonEnabled(WidgetRef ref, String addonId) async {
+  final enabled = ref.read(addonEnabledProvider).value ?? const {};
+  final addon = addonById(addonId);
+  if (!(enabled[addonId] ?? addon?.defaultEnabled ?? false)) {
+    await ref.read(repositoryProvider).setAddonEnabled(addonId, true);
   }
 }
 
@@ -155,12 +214,7 @@ class _StorePackSheetState extends ConsumerState<_StorePackSheet> {
     try {
       final repo = ref.read(repositoryProvider);
       await repo.savePlanPack(pack);
-      // 予定パックのアドオンがオフなら、オンにする（追加したパックを使えるように）
-      final enabled = ref.read(addonEnabledProvider).value ?? const {};
-      final addon = addonById(PlanPackAddon.addonId);
-      if (!(enabled[PlanPackAddon.addonId] ?? addon?.defaultEnabled ?? false)) {
-        await repo.setAddonEnabled(PlanPackAddon.addonId, true);
-      }
+      await _ensureAddonEnabled(ref, PlanPackAddon.addonId);
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) {
@@ -192,7 +246,7 @@ class _StorePackSheetState extends ConsumerState<_StorePackSheet> {
                 Icon(Icons.cloud_off_rounded, color: neo.subtle, size: 36),
                 const SizedBox(height: 8),
                 Text(
-                  e is StorePackException ? e.message : '予定パックを読めませんでした',
+                  storeErrorText(e, '予定パック'),
                   key: const ValueKey('store-pack-error'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: neo.ink),
@@ -291,3 +345,186 @@ class _StorePackSheetState extends ConsumerState<_StorePackSheet> {
 /// 開始からの時間（0:00 形式）。
 String _offset(int minutes) =>
     '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}';
+
+/// ストアの着せかえを確かめて、追加する。
+Future<void> showStoreThemeSheet(BuildContext context, String themeId) async {
+  final added = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => _StoreThemeSheet(themeId: themeId),
+  );
+  if (added != null && context.mounted) {
+    showMessage(context, '着せかえを「$added」にしました');
+  }
+}
+
+class _StoreThemeSheet extends ConsumerStatefulWidget {
+  const _StoreThemeSheet({required this.themeId});
+  final String themeId;
+
+  @override
+  ConsumerState<_StoreThemeSheet> createState() => _StoreThemeSheetState();
+}
+
+class _StoreThemeSheetState extends ConsumerState<_StoreThemeSheet> {
+  bool _busy = false;
+
+  Future<void> _add(AppTheme theme) async {
+    setState(() => _busy = true);
+    try {
+      await saveThemeConfig(
+        ref,
+        ref.read(themeSettingsProvider).install(theme),
+      );
+      await _ensureAddonEnabled(ref, themeAddonId);
+      if (mounted) Navigator.of(context).pop(theme.name);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        showMessage(context, '追加できませんでした');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    final theme = ref.watch(storeThemeProvider(widget.themeId));
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        child: theme.when(
+          loading: () => const SizedBox(
+            height: 200,
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (e, _) => SizedBox(
+            height: 200,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  storeErrorText(e, '着せかえ'),
+                  key: const ValueKey('store-theme-error'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: neo.ink),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      ref.invalidate(storeThemeProvider(widget.themeId)),
+                  child: const Text('もう一度'),
+                ),
+              ],
+            ),
+          ),
+          data: (t) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'アドオンストアの着せかえ',
+                style: TextStyle(color: neo.subtle, fontSize: 12),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                t.name,
+                key: const ValueKey('store-theme-name'),
+                style: TextStyle(
+                  color: neo.ink,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '角：${t.corner.label}　予定：${t.events.label}',
+                style: TextStyle(color: neo.subtle, fontSize: 12),
+              ),
+              ThemeSample(colors: t.colors()),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                key: const ValueKey('store-theme-add'),
+                onPressed: _busy ? null : () => _add(t),
+                icon: const Icon(Icons.palette_outlined),
+                label: const Text('この着せかえにする'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: t.primary,
+                  minimumSize: const Size.fromHeight(48),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StoreIconSheet extends ConsumerStatefulWidget {
+  const _StoreIconSheet({required this.icon});
+  final AppIconOption icon;
+
+  @override
+  ConsumerState<_StoreIconSheet> createState() => _StoreIconSheetState();
+}
+
+class _StoreIconSheetState extends ConsumerState<_StoreIconSheet> {
+  bool _busy = false;
+
+  Future<void> _set() async {
+    setState(() => _busy = true);
+    try {
+      await setAppIcon(ref, widget.icon);
+      await _ensureAddonEnabled(ref, themeAddonId);
+      if (mounted) {
+        Navigator.of(context).pop();
+        showMessage(context, 'アイコンを「${widget.icon.name}」にしました');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        showMessage(context, 'アイコンを変えられませんでした');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    final supported = ref.watch(appIconSupportedProvider);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('アプリのアイコン', style: TextStyle(color: neo.subtle, fontSize: 12)),
+            const SizedBox(height: 12),
+            Center(
+              child: AppIconTile(icon: widget.icon, selected: false, size: 96),
+            ),
+            const SizedBox(height: 16),
+            if (supported.value == false)
+              Text(
+                'この端末では、アプリのアイコンを変えられません。',
+                key: const ValueKey('store-icon-unsupported'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: neo.subtle),
+              )
+            else
+              FilledButton(
+                key: const ValueKey('store-icon-set'),
+                onPressed: _busy || supported.value != true ? null : _set,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: const Text('このアイコンにする'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "ラベンダー",
+  "colors": {
+    "primary": "#7C5CDB",
+    "background": "#FDFCFF"
+  },
+  "design": {
+    "corner": "round",
+    "events": "fill"
+  }
+}

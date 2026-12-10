@@ -4,19 +4,21 @@ import 'package:material_ui/material_ui.dart';
 import 'core/messenger.dart';
 import 'core/theme.dart';
 import 'data/providers.dart';
+import 'features/addons/theme/app_theme.dart';
 import 'features/auth/sign_in_screen.dart';
 import 'features/home_shell.dart';
 
-class NeoCalendarApp extends StatelessWidget {
+class NeoCalendarApp extends ConsumerWidget {
   const NeoCalendarApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
       scaffoldMessengerKey: rootMessengerKey,
       title: 'NeoCalendar',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
+      // アドオン「着せかえ」の色とデザイン
+      theme: buildTheme(ref.watch(neoColorsProvider)),
       locale: const Locale('ja'),
       supportedLocales: const [Locale('ja'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

@@ -7,6 +7,7 @@ import 'culture/culture_addon.dart';
 import 'google_calendar/google_calendar_addon.dart';
 import 'plan_pack/plan_pack_addon.dart';
 import 'shift/shift_addon.dart';
+import 'theme/theme_addon.dart';
 
 /// アプリに組み込まれているアドオンの一覧。新しいアドオンはここに追加する。
 const List<CalendarAddon> addonRegistry = [
@@ -14,6 +15,7 @@ const List<CalendarAddon> addonRegistry = [
   GoogleCalendarAddon(),
   PlanPackAddon(),
   CultureAddon(),
+  ThemeAddon(),
   AiAssistantAddon(),
 ];
 

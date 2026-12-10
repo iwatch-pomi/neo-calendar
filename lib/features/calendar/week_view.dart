@@ -163,7 +163,7 @@ class _DayColumn extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: neo.eventFill(b),
                       border: Border.all(color: neo.eventBorder(b)),
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(neo.r(4)),
                     ),
                     padding: const EdgeInsets.all(2),
                     child: Text(

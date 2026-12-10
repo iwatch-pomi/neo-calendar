@@ -1,0 +1,11 @@
+{
+  "name": "オーシャン",
+  "colors": {
+    "primary": "#2F7BD8",
+    "background": "#F8FBFF"
+  },
+  "design": {
+    "corner": "normal",
+    "events": "outline"
+  }
+}

@@ -24,7 +24,7 @@ class NeoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
-    final shape = BorderRadius.circular(radius);
+    final shape = BorderRadius.circular(neo.r(radius));
     return Padding(
       padding: margin,
       child: DecoratedBox(

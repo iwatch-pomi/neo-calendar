@@ -64,6 +64,46 @@ function strip(items) {
   return box;
 }
 
+// 色を混ぜる（着せかえの見本。アプリの NeoColors.from と同じ割合）
+function mix(bg, fg, t) {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const a = p(bg);
+  const b = p(fg);
+  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
+}
+
+const CORNER = { round: { label: 'まるい', scale: 1.45 }, normal: { label: 'ふつう', scale: 1 }, square: { label: 'かっちり', scale: 0.4 } };
+const EVENTS = { fill: '塗り', outline: '枠線' };
+
+// 着せかえの見本（アプリのホームを小さくしたもの）
+function themeMock(t, big = false) {
+  const scale = (CORNER[t.corner] || CORNER.normal).scale;
+  const outline = t.events === 'outline';
+  const style = [
+    `--p:${t.primary}`,
+    `--bg:${t.background}`,
+    `--flex:${outline ? t.background : mix(t.background, t.primary, 0.09)}`,
+    `--flex-border:${outline ? t.primary + '99' : 'transparent'}`,
+    `--r:${scale}`,
+  ].join(';');
+  const event = (title, time, fixed) =>
+    el(
+      'div',
+      { class: `mock-event ${fixed ? 'fixed' : 'flex'}` },
+      el('span', { class: 'mock-dot' }),
+      el('span', { class: 'mock-title', text: title }),
+      el('span', { class: 'mock-time', text: time }),
+    );
+  return el(
+    'div',
+    { class: `mock${big ? ' big' : ''}`, style, 'aria-hidden': 'true' },
+    el('div', { class: 'mock-head' }, el('span', { text: '12月1日(火)' }), el('span', { class: 'mock-pill', text: '+15分' })),
+    event('研究室ミーティング', '9:30', true),
+    event('レポート作成', '10:45', false),
+    event('PCR 実験', '13:20', false),
+  );
+}
+
 function appStoreButton(catalog) {
   if (!catalog.appStoreUrl) {
     return el('span', { class: 'btn ghost', 'aria-disabled': 'true', text: 'App Store で公開予定' });
@@ -118,7 +158,7 @@ function footer() {
       'div',
       { class: 'wrap' },
       el('p', { text: '有料のアドオンは、アプリの中のプランで使えるようになります。このサイトでは購入できません。' }),
-      el('p', { text: '予定パックは無料です。アプリの「複数予定の一括登録」に追加されます。' }),
+      el('p', { text: '予定パックと着せかえは無料です。予定パックは「複数予定の一括登録」に、着せかえは「着せかえ」に追加されます。' }),
       el('p', { text: '© NeoCalendar' }),
     ),
   );
@@ -161,6 +201,24 @@ function packCard(pack) {
   return card;
 }
 
+function themeCard(theme) {
+  return el(
+    'a',
+    { class: 'theme', href: `theme.html?id=${encodeURIComponent(theme.id)}`, 'data-theme': theme.id },
+    themeMock(theme),
+    el('div', { class: 'theme-name' }, el('span', { class: 'swatch', style: `background:${theme.primary}` }), theme.name),
+  );
+}
+
+function iconCard(icon) {
+  return el(
+    'a',
+    { class: 'icon', href: `${APP_SCHEME}icon/${icon.id}`, 'data-icon': icon.id },
+    el('img', { src: icon.img, alt: '', width: 72, height: 72, loading: 'lazy' }),
+    el('span', { text: icon.name }),
+  );
+}
+
 async function renderIndex(root) {
   const catalog = await loadJson('catalog.json');
   document.body.prepend(header(catalog));
@@ -198,6 +256,7 @@ async function renderIndex(root) {
       { class: 'tabs', role: 'tablist' },
       el('button', { class: 'tab', role: 'tab', 'aria-selected': 'true', 'data-target': 'addons', text: 'アドオン' }),
       el('button', { class: 'tab', role: 'tab', 'aria-selected': 'false', 'data-target': 'packs', text: '予定パック' }),
+      el('button', { class: 'tab', role: 'tab', 'aria-selected': 'false', 'data-target': 'themes', text: '着せかえ' }),
     ),
   );
   root.append(tabs);
@@ -220,6 +279,16 @@ async function renderIndex(root) {
         el('p', { class: 'section-lead', text: 'いくつもの予定をセットにしたもの。追加すると、開始時刻を選ぶだけでまとめてカレンダーに入れられます。' }),
         el('div', { class: 'packs' }, catalog.packs.map(packCard)),
       ),
+      el(
+        'section',
+        { id: 'themes' },
+        el('div', { class: 'section-head' }, el('h2', { text: '着せかえ' }), el('span', { class: 'count', text: `${catalog.themes.length}個` })),
+        el('p', { class: 'section-lead', text: 'カレンダーの色とデザインを変えます。追加すると、アドオン「着せかえ」で切り替えられます。' }),
+        el('div', { class: 'themes' }, catalog.themes.map(themeCard)),
+        el('h3', { class: 'sub-head', id: 'icons', text: 'アプリのアイコン' }),
+        el('p', { class: 'section-lead', text: 'iPhone でタップすると、ホーム画面のアイコンを変えられます。' }),
+        el('div', { class: 'icons' }, catalog.icons.map(iconCard)),
+      ),
     ),
   );
   root.append(footer());
@@ -233,14 +302,15 @@ async function renderIndex(root) {
       document.getElementById(b.dataset.target).scrollIntoView({ behavior: 'smooth' });
     }),
   );
-  const packsSection = document.getElementById('packs');
+  const sections = ['addons', 'packs', 'themes'].map((id) => document.getElementById(id));
   window.addEventListener('scroll', () => {
-    const top = packsSection.getBoundingClientRect().top;
-    select(top < window.innerHeight * 0.5 ? 'packs' : 'addons');
+    const current = sections.filter((s) => s.getBoundingClientRect().top < window.innerHeight * 0.5).pop();
+    select((current || sections[0]).id);
   }, { passive: true });
-  if (location.hash === '#packs') {
-    select('packs');
-    requestAnimationFrame(() => packsSection.scrollIntoView());
+  const target = { '#packs': 'packs', '#themes': 'themes', '#icons': 'icons' }[location.hash];
+  if (target) {
+    select(target === 'icons' ? 'themes' : target);
+    requestAnimationFrame(() => document.getElementById(target).scrollIntoView());
   }
 }
 
@@ -347,7 +417,53 @@ async function renderPack(root) {
   root.append(footer());
 }
 
-const pages = { index: renderIndex, addon: renderAddon, pack: renderPack };
+function themedButton(button, color) {
+  button.style.background = color;
+  button.style.boxShadow = `0 8px 20px ${color}47`;
+  return button;
+}
+
+async function renderTheme(root) {
+  const catalog = await loadJson('catalog.json');
+  document.body.prepend(header(catalog));
+  const id = new URLSearchParams(location.search).get('id');
+  const theme = catalog.themes.find((t) => t.id === id);
+  if (!theme) return notFound(root, catalog, '着せかえが見つかりませんでした。');
+  document.title = `${theme.name} | NeoCalendar アドオンストア`;
+  const icon = catalog.icons.find((i) => i.id === theme.id);
+
+  root.append(
+    el(
+      'div',
+      { class: 'wrap' },
+      el('a', { class: 'back', href: './#themes', text: '‹ 着せかえ一覧へ' }),
+      el('div', { class: 'detail-head' }, el('h1', { text: theme.name }), el('span', { class: 'badge free', text: '無料' })),
+      el(
+        'p',
+        { class: 'detail-tagline' },
+        `角：${(CORNER[theme.corner] || CORNER.normal).label}　予定：${EVENTS[theme.events] || EVENTS.fill}　`,
+        theme.tags.map((t) => el('span', { class: 'badge tag', text: t, style: 'margin-right:4px' })),
+      ),
+      themeMock(theme, true),
+      el('p', { class: 'desc', text: theme.description }),
+      el('div', { class: 'actions' }, themedButton(openInApp(`theme/${theme.id}`, 'NeoCalendarで着せかえる'), theme.primary), appStoreButton(catalog)),
+      appNote(),
+      el('p', { class: 'note', text: 'アドオン「着せかえ」で、角の丸みや予定の見た目はあとから変えられます。' }),
+      icon
+        ? el(
+            'div',
+            { class: 'pair' },
+            el('img', { src: icon.img, alt: '', width: 56, height: 56 }),
+            el('div', {}, el('strong', { text: `アイコンもおそろいに` }), el('p', { class: 'note', text: 'iPhone のホーム画面のアイコンを変えます。' })),
+            el('a', { class: 'btn ghost', href: `${APP_SCHEME}icon/${icon.id}`, text: 'アイコンを変える' }),
+          )
+        : null,
+    ),
+  );
+  root.append(footer());
+}
+
+const pages = { index: renderIndex, addon: renderAddon, pack: renderPack, theme: renderTheme };
 const root = document.getElementById('app');
 pages[document.body.dataset.page](root).catch((e) => {
   console.error(e);

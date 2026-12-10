@@ -1,0 +1,11 @@
+{
+  "name": "モノクロ",
+  "colors": {
+    "primary": "#3C4043",
+    "background": "#FFFFFF"
+  },
+  "design": {
+    "corner": "square",
+    "events": "outline"
+  }
+}

@@ -37,7 +37,7 @@ void main() {
   setUpAll(() => initializeDateFormatting('ja'));
 
   group('ストアのリンク', () {
-    test('neocalendar://addon/<id> と neocalendar://pack/<id> だけを読む', () {
+    test('neocalendar://addon・pack・theme・icon/<id> だけを読む', () {
       expect(
         parseStoreLink(Uri.parse('neocalendar://addon/google_calendar')),
         const AddonLink('google_calendar'),
@@ -47,6 +47,14 @@ void main() {
         const PackLink('pcr-electrophoresis'),
       );
       expect(
+        parseStoreLink(Uri.parse('neocalendar://theme/sakura')),
+        const ThemeLink('sakura'),
+      );
+      expect(
+        parseStoreLink(Uri.parse('neocalendar://icon/night')),
+        const IconLink('night'),
+      );
+      expect(
         parseStoreLink(Uri.parse('neocalendar:///pack/morning-routine')),
         const PackLink('morning-routine'),
       );
@@ -54,7 +62,7 @@ void main() {
         'https://example.com/pack/a',
         'neocalendar://pack',
         'neocalendar://pack/a/b',
-        'neocalendar://theme/a',
+        'neocalendar://sticker/a',
         'neocalendar://pack/..',
         'neocalendar://pack/A_B',
         'neocalendar://pack/${'a' * 41}',

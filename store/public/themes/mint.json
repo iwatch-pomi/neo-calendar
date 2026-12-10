@@ -1,0 +1,11 @@
+{
+  "name": "ミント",
+  "colors": {
+    "primary": "#18A783",
+    "background": "#FFFFFF"
+  },
+  "design": {
+    "corner": "normal",
+    "events": "fill"
+  }
+}

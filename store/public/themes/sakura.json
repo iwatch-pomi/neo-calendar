@@ -1,0 +1,11 @@
+{
+  "name": "さくら",
+  "colors": {
+    "primary": "#D9577F",
+    "background": "#FFFAFB"
+  },
+  "design": {
+    "corner": "round",
+    "events": "fill"
+  }
+}

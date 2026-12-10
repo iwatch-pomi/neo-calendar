@@ -77,6 +77,8 @@ flutter:
     - assets/addon_previews/
     # アドオンストアの予定パック（デモモード・ストアの URL が無いときの見本。サイトと同じファイル）
     - store/public/packs/
+    - store/public/themes/
+    - assets/app_icons/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

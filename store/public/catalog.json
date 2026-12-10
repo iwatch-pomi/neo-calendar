@@ -71,6 +71,23 @@
       "paid": false
     },
     {
+      "id": "theme",
+      "name": "着せかえ",
+      "tagline": "カラー・デザイン・アイコンを変える",
+      "description": "カレンダーの色を「さくら」「オーシャン」などに着せかえます。角の丸みや、ずらせる予定を塗りで見せるか枠線で見せるかも選べます。iPhone では、ホーム画面のアプリのアイコンも変えられます。新しい着せかえは、アドオンストアから追加できます。",
+      "previews": [
+        {
+          "img": "img/theme_1.webp",
+          "caption": "カラーを選ぶだけで、アプリ全体の色が変わります"
+        },
+        {
+          "img": "img/theme_2.webp",
+          "caption": "角の丸みや予定の見た目、アプリのアイコンも選べます"
+        }
+      ],
+      "paid": false
+    },
+    {
       "id": "ai_assistant",
       "name": "AIアシスタント",
       "tagline": "話すだけで予定を組み立てる（有料）",
@@ -159,6 +176,134 @@
       ],
       "itemCount": 6,
       "spanMin": 160
+    }
+  ],
+  "themes": [
+    {
+      "id": "mint",
+      "name": "ミント",
+      "description": "いつもの NeoCalendar。白にさわやかなグリーン。",
+      "tags": [
+        "定番"
+      ],
+      "primary": "#18A783",
+      "background": "#FFFFFF",
+      "corner": "normal",
+      "events": "fill"
+    },
+    {
+      "id": "sakura",
+      "name": "さくら",
+      "description": "やわらかいピンクと、まるい角。",
+      "tags": [
+        "かわいい"
+      ],
+      "primary": "#D9577F",
+      "background": "#FFFAFB",
+      "corner": "round",
+      "events": "fill"
+    },
+    {
+      "id": "ocean",
+      "name": "オーシャン",
+      "description": "すっきりした青。予定は枠線で軽く見せます。",
+      "tags": [
+        "すっきり"
+      ],
+      "primary": "#2F7BD8",
+      "background": "#F8FBFF",
+      "corner": "normal",
+      "events": "outline"
+    },
+    {
+      "id": "lavender",
+      "name": "ラベンダー",
+      "description": "落ち着いたむらさき。AIアシスタントの色です。",
+      "tags": [
+        "落ち着き"
+      ],
+      "primary": "#7C5CDB",
+      "background": "#FDFCFF",
+      "corner": "round",
+      "events": "fill"
+    },
+    {
+      "id": "sunset",
+      "name": "サンセット",
+      "description": "あたたかいオレンジと、クリーム色の背景。",
+      "tags": [
+        "あたたか"
+      ],
+      "primary": "#D9661F",
+      "background": "#FFFBF5",
+      "corner": "round",
+      "events": "fill"
+    },
+    {
+      "id": "forest",
+      "name": "フォレスト",
+      "description": "深い森のグリーン。研究室にも合う落ち着いた色。",
+      "tags": [
+        "落ち着き"
+      ],
+      "primary": "#2E7D4F",
+      "background": "#FBFCF8",
+      "corner": "normal",
+      "events": "fill"
+    },
+    {
+      "id": "mono",
+      "name": "モノクロ",
+      "description": "白とチャコールだけ。かっちりした角と枠線。",
+      "tags": [
+        "すっきり"
+      ],
+      "primary": "#3C4043",
+      "background": "#FFFFFF",
+      "corner": "square",
+      "events": "outline"
+    }
+  ],
+  "icons": [
+    {
+      "id": "default",
+      "name": "ミント",
+      "img": "img/icons/default.png"
+    },
+    {
+      "id": "mint-reverse",
+      "name": "ミント反転",
+      "img": "img/icons/mint-reverse.png"
+    },
+    {
+      "id": "sakura",
+      "name": "さくら",
+      "img": "img/icons/sakura.png"
+    },
+    {
+      "id": "ocean",
+      "name": "オーシャン",
+      "img": "img/icons/ocean.png"
+    },
+    {
+      "id": "lavender",
+      "name": "ラベンダー",
+      "img": "img/icons/lavender.png"
+    },
+    {
+      "id": "sunset",
+      "name": "サンセット",
+      "img": "img/icons/sunset.png"
+    },
+    {
+      "id": "night",
+      "name": "ナイト",
+      "img": "img/icons/night.png"
+    },
+    {
+      "id": "mono",
+      "name": "モノクロ",
+      "img": "img/icons/mono.png"
     }
   ]
 }

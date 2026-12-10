@@ -1,0 +1,11 @@
+{
+  "name": "フォレスト",
+  "colors": {
+    "primary": "#2E7D4F",
+    "background": "#FBFCF8"
+  },
+  "design": {
+    "corner": "normal",
+    "events": "fill"
+  }
+}

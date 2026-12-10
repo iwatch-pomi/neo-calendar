@@ -26,7 +26,39 @@ class NeoColors extends ThemeExtension<NeoColors> {
     required this.card,
     required this.ink,
     required this.subtle,
+    this.cornerScale = 1,
+    this.outlineEvents = false,
   });
+
+  /// メインカラーと背景から、ほかの色を組み立てる（アドオン「着せかえ」）。
+  /// 背景は白に近い色だけを想定している（文字はチャコールのまま）。
+  factory NeoColors.from({
+    required Color primary,
+    Color background = const Color(0xFFFFFFFF),
+    double cornerScale = 1,
+    bool outlineEvents = false,
+  }) {
+    Color mix(double amount) => Color.lerp(background, primary, amount)!;
+    return NeoColors(
+      primary: primary,
+      primarySoft: mix(0.10),
+      fixed: light.fixed,
+      fixedFill: background,
+      fixedBorder: light.fixedBorder,
+      flex: primary,
+      flexFill: mix(0.09),
+      doneFill: Color.lerp(background, const Color(0xFF8AB4E8), 0.14)!,
+      nowLine: primary,
+      line: light.line,
+      grid: light.grid,
+      timelineBg: background,
+      card: background,
+      ink: light.ink,
+      subtle: light.subtle,
+      cornerScale: cornerScale,
+      outlineEvents: outlineEvents,
+    );
+  }
 
   /// メインカラー（落ち着いたグリーン）。選択中・主要ボタンなど。
   final Color primary;
@@ -67,6 +99,15 @@ class NeoColors extends ThemeExtension<NeoColors> {
   final Color ink;
   final Color subtle;
 
+  /// 角の丸みの倍率（着せかえの「デザイン」。1 がふつう）。
+  final double cornerScale;
+
+  /// ずらせる予定を塗りではなく枠線で見せる（着せかえの「デザイン」）。
+  final bool outlineEvents;
+
+  /// 角の丸み（[cornerScale] を掛けたもの）。
+  double r(double radius) => radius * cornerScale;
+
   static const light = NeoColors(
     primary: Color(0xFF18A783),
     primarySoft: Color(0xFFE8F6F1),
@@ -88,15 +129,18 @@ class NeoColors extends ThemeExtension<NeoColors> {
   /// 予定の種類ごとのアイコンの色。
   Color blockColor(bool fixed) => fixed ? this.fixed : flex;
 
-  /// 予定の種類ごとの塗り（固定＝白、ずらせる＝ごく薄いグリーン）。
-  Color blockFill(bool fixed) => fixed ? fixedFill : flexFill;
+  /// 予定の種類ごとの塗り（固定＝白、ずらせる＝ごく薄いグリーン。枠線のデザインなら白）。
+  Color blockFill(bool fixed) => fixed || outlineEvents ? fixedFill : flexFill;
 
   /// 予定1件の塗り（完了なら水色）。
   Color eventFill(Block b) => b.isDone ? doneFill : blockFill(b.isFixed);
 
-  /// 予定1件の枠（固定だけ薄いグレーの枠、ほかは塗りだけ）。
-  Color eventBorder(Block b) =>
-      b.isFixed && !b.isDone ? fixedBorder : Colors.transparent;
+  /// 予定1件の枠（固定だけ薄いグレーの枠、ほかは塗りだけ。枠線のデザインなら、ずらせる予定はメインカラーの枠）。
+  Color eventBorder(Block b) {
+    if (b.isDone) return Colors.transparent;
+    if (b.isFixed) return fixedBorder;
+    return outlineEvents ? primary.withValues(alpha: 0.6) : Colors.transparent;
+  }
 
   /// 月表示の小さな点（固定＝グレー、ずらせる＝グリーン）。
   Color blockMark(bool fixed) => fixed ? const Color(0xFFBDC1C6) : primary;
@@ -108,6 +152,18 @@ class NeoColors extends ThemeExtension<NeoColors> {
   NeoColors copyWith() => this;
 
   @override
+  bool operator ==(Object other) =>
+      other is NeoColors &&
+      other.primary == primary &&
+      other.timelineBg == timelineBg &&
+      other.cornerScale == cornerScale &&
+      other.outlineEvents == outlineEvents;
+
+  @override
+  int get hashCode =>
+      Object.hash(primary, timelineBg, cornerScale, outlineEvents);
+
+  @override
   NeoColors lerp(NeoColors? other, double t) =>
       t < 0.5 ? this : (other ?? this);
 }
@@ -116,8 +172,7 @@ extension NeoThemeX on BuildContext {
   NeoColors get neo => Theme.of(this).extension<NeoColors>()!;
 }
 
-ThemeData buildTheme() {
-  const neo = NeoColors.light;
+ThemeData buildTheme([NeoColors neo = NeoColors.light]) {
   final scheme = ColorScheme.fromSeed(seedColor: neo.primary).copyWith(
     // 副次色もメインのグリーンに揃える
     primary: neo.primary,
@@ -147,18 +202,18 @@ ThemeData buildTheme() {
     error: neo.ink,
   );
   final shape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(14),
+    borderRadius: BorderRadius.circular(neo.r(14)),
     side: BorderSide(color: neo.line),
   );
   final buttonShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(20),
+    borderRadius: BorderRadius.circular(neo.r(20)),
   );
 
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: neo.timelineBg,
     canvasColor: neo.timelineBg,
-    extensions: const [neo],
+    extensions: [neo],
     dividerColor: neo.grid,
     dividerTheme: DividerThemeData(color: neo.grid, thickness: 1, space: 1),
     appBarTheme: AppBarTheme(
@@ -202,8 +257,8 @@ ThemeData buildTheme() {
       surfaceTintColor: Colors.transparent,
       shape: shape,
     ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: Color(0xFF18A783),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: neo.primary,
       foregroundColor: Colors.white,
       // 通常のFABは丸、文字付きのFABは角丸の横長になる
       shape: StadiumBorder(),
@@ -243,7 +298,9 @@ ThemeData buildTheme() {
         color: Colors.white,
         fontWeight: FontWeight.w600,
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(neo.r(20)),
+      ),
       showCheckmark: false,
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
@@ -288,9 +345,11 @@ ThemeData buildTheme() {
     snackBarTheme: SnackBarThemeData(
       backgroundColor: neo.ink,
       contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
-      actionTextColor: const Color(0xFF7DDBC0),
+      actionTextColor: Color.lerp(neo.primary, Colors.white, 0.45),
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(neo.r(14)),
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: neo.card,
@@ -299,7 +358,7 @@ ThemeData buildTheme() {
       dragHandleColor: neo.grid,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(neo.r(20))),
         side: BorderSide(color: neo.line),
       ),
     ),
@@ -330,15 +389,15 @@ ThemeData buildTheme() {
       filled: true,
       fillColor: neo.card,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(neo.r(12)),
         borderSide: BorderSide(color: neo.line),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(neo.r(12)),
         borderSide: BorderSide(color: neo.line),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(neo.r(12)),
         borderSide: BorderSide(color: neo.primary, width: 1.5),
       ),
     ),

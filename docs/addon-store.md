@@ -6,6 +6,9 @@ LINE のスタンプショップのように、アドオンと予定パックを
 - アプリはリンク `neocalendar://addon/<アドオンID>` と `neocalendar://pack/<パックID>` で開きます。
   - **アドオン**：アプリの中の紹介画面（プレビューと「オンにする」）が開きます。
   - **予定パック**：中身の確認が出て、「予定パックに追加」でアプリに入ります。予定パックのアドオンがオフなら、オンにします。
+- `neocalendar://theme/<着せかえID>` と `neocalendar://icon/<アイコンID>` も使えます。
+  - **着せかえ**（色とデザイン）：見本が出て、「この着せかえにする」でアプリ全体の色が変わります。アドオン「着せかえ」がオフなら、オンにします。
+  - **アイコン**：「このアイコンにする」で、iPhone のホーム画面のアイコンが変わります（Android はまだ使えません）。
 - 有料のアドオンは、サイトでは紹介だけです。購入はアプリの中（App Store のサブスクリプション）で行います。
 
 ## アドオンと予定パックの違い（App Store のルール）
@@ -15,6 +18,8 @@ App Store のルール（審査ガイドライン 2.5.2）で、アプリの外�
 | | 追加の仕方 | アプリの更新 |
 |---|---|---|
 | **予定パック**（データだけ：予定の名前と時間の並び） | サイトに JSON を置くだけ | **いらない** |
+| **着せかえ**（データだけ：色と、角の丸み・予定の見た目） | サイトに JSON を置くだけ | **いらない** |
+| **アプリのアイコン**（画像。iPhone はアプリに入っている画像しか使えない） | アプリに画像を入れてリリースする（下の「アイコンを足す」） | 必要 |
 | **アドオン**（新しい機能） | アプリに組み込んでリリースする（README の「新しいアドオンを追加するには」） | 必要 |
 
 サイトの「NeoCalendarで追加」は、アプリにすでに入っているアドオンをオンにする入口です。
@@ -68,6 +73,40 @@ firebase deploy --only hosting
 
 アプリにも同じパックが見本として入っています（`pubspec.yaml` の `store/public/packs/`）。
 デモモードと、ストアの場所が分からないときはこれを使います。新しいパックは、次のアプリの更新で見本にも入ります。
+
+## 着せかえを足す
+
+1. `store/public/themes/<着せかえID>.json` を作る。
+
+   ```json
+   {
+     "name": "さくら",
+     "colors": { "primary": "#D9577F", "background": "#FFFAFB" },
+     "design": { "corner": "round", "events": "fill" }
+   }
+   ```
+
+   - `primary`：メインカラー（ボタン・ずらせる予定など）。ボタンの文字は白なので、**白い文字が読める濃さ**（コントラスト 3:1 以上）でないと、アプリは取り込みません。
+   - `background`：背景（なくてもよい。白）。文字はチャコールなので、**白に近い明るい色**だけ使えます。
+   - `corner`：角の丸み。`round`（まるい）・`normal`（ふつう）・`square`（かっちり）。
+   - `events`：ずらせる予定の見た目。`fill`（塗り）・`outline`（枠線）。
+   - そのほかの色（薄い色・枠の色など）は、アプリが `primary` と `background` から作ります。
+2. `store/public/catalog.json` の `themes` に1つ足す（`id`・`name`・`description`・`tags` と、JSON と同じ `primary`・`background`・`corner`・`events`）。
+3. `flutter test test/theme_addon_test.dart` で、一覧と中身が合っているか、アプリで取り込めるかを確かめる。
+4. `firebase deploy --only hosting`。アプリの更新はいりません。
+
+追加した着せかえはアカウントに保存され、ほかの端末でも同じ見た目になります。
+
+## アイコンを足す（アプリの更新が必要）
+
+App Store のルールで、iPhone のアイコンはアプリに入っている画像からしか選べません。
+
+1. 1024×1024 の PNG（透明なし）を用意し、`ios/Runner/Assets.xcassets/AppIcon<名前>.appiconset/` に置く（今あるものの `Contents.json` をまねる）。
+   Xcode の設定 `ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES` で、ここにあるアイコンはすべてアプリに入ります。
+2. アプリで見せる小さい画像（192×192）を `assets/app_icons/<アイコンID>.png` に置く。
+3. `lib/features/addons/theme/app_icons.dart` の `appIcons` に1行足す。
+4. `store/public/catalog.json` の `icons` に同じ ID と名前を足す（画像はデプロイのときに自動でコピーされます）。
+5. `flutter test test/theme_addon_test.dart`。
 
 ## アドオンを足したとき
 

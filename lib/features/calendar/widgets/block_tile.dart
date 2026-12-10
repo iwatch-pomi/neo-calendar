@@ -132,7 +132,7 @@ class BlockTile extends StatelessWidget {
           // 固定＝白＋薄い枠、ずらせる＝薄いグリーン、完了＝薄い水色。
           // 進行中・ドラッグ中は緑の線で囲む
           color: neo.eventFill(block),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(neo.r(10)),
           border: Border.all(
             color: lifted || isCurrent ? neo.primary : neo.eventBorder(block),
             width: lifted ? 1.5 : 1,

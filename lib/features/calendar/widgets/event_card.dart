@@ -51,12 +51,12 @@ class EventCard extends StatelessWidget {
     return Material(
       color: neo.eventFill(b),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(neo.r(14)),
         side: BorderSide(color: neo.eventBorder(b)),
       ),
       child: InkWell(
         customBorder: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(neo.r(14)),
         ),
         onTap: onTap,
         child: Padding(

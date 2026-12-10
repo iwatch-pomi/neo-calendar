@@ -7,6 +7,10 @@
 //     --dart-define=DEMO_NOW=2026-12-01T10:40:00
 //
 // `?link=neocalendar://pack/<パックID>` を付けて開くと、ストアのリンクから開いたときの画面を撮れる。
+// `?theme=sakura` で着せかえを選んだ状態にできる（ストアの着せかえをいくつか追加済み）。
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +26,7 @@ import 'package:neo_calendar/features/addons/google_calendar/google_calendar_rem
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_sync.dart';
 import 'package:neo_calendar/features/addons/store/store_links.dart';
 import 'package:neo_calendar/features/addons/store/store_pack_service.dart';
+import 'package:neo_calendar/features/addons/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
@@ -47,6 +52,18 @@ Future<void> main() async {
     'calendars': ['main', 'job'],
   });
   await memory.setAddonConfig(aiAddonId, {'consent': true});
+  await memory.setAddonEnabled(themeAddonId, true);
+  var themes = const ThemeSettings();
+  for (final id in ['sakura', 'ocean', 'lavender', 'sunset', 'forest']) {
+    final json = await rootBundle.loadString('store/public/themes/$id.json');
+    themes = ThemeSettings.fromConfig(
+      themes.install(parseStoreTheme(jsonDecode(json), id: id)),
+    );
+  }
+  await memory.setAddonConfig(
+    themeAddonId,
+    themes.select(Uri.base.queryParameters['theme'] ?? defaultThemeId),
+  );
 
   final container = ProviderContainer(
     overrides: [
