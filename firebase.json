@@ -26,7 +26,8 @@
       "**/.*"
     ],
     "predeploy": [
-      "node store/scripts/copy-previews.mjs"
+      "node store/scripts/copy-previews.mjs",
+      "node store/scripts/build-privacy.mjs"
     ],
     "cleanUrls": false,
     "headers": [

@@ -1,0 +1,146 @@
+// プライバシーポリシー（docs/privacy-policy.md）を、ストアのページ store/public/privacy.html にする。
+// firebase deploy の前に自動で動く（firebase.json の hosting.predeploy）。
+// 手で動かすとき：node store/scripts/build-privacy.mjs
+//
+// 元の文章は docs/privacy-policy.md だけ。ここで HTML を書き足さないこと。
+// 使える書き方：見出し（# ## ###）、段落、箇条書き（- ）、表、**太字**、[リンク](URL)、`コード`。
+// 文中のメールアドレスと https の URL は、そのままリンクになる。
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const source = join(root, 'docs', 'privacy-policy.md');
+const target = join(root, 'store', 'public', 'privacy.html');
+
+const escape = (s) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** 1行の中の書式（太字・リンク・コード・メールアドレス・URL）を HTML にする。 */
+function inline(text) {
+  const parts = [];
+  const pattern =
+    /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+)\)|`([^`]+)`|(https?:\/\/[^\s）)、。]+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
+  let last = 0;
+  for (const m of text.matchAll(pattern)) {
+    parts.push(escape(text.slice(last, m.index)));
+    const [, bold, label, href, code, url, email] = m;
+    if (bold !== undefined) parts.push(`<strong>${inline(bold)}</strong>`);
+    else if (label !== undefined) parts.push(link(href, escape(label)));
+    else if (code !== undefined) parts.push(`<code>${escape(code)}</code>`);
+    else if (url !== undefined) parts.push(link(url, escape(url)));
+    else parts.push(link(`mailto:${email}`, escape(email)));
+    last = m.index + m[0].length;
+  }
+  parts.push(escape(text.slice(last)));
+  return parts.join('');
+}
+
+function link(href, label) {
+  const external = href.startsWith('http');
+  return `<a href="${escape(href)}"${external ? ' target="_blank" rel="noopener"' : ''}>${label}</a>`;
+}
+
+const cells = (row) =>
+  row
+    .trim()
+    .replace(/^\||\|$/g, '')
+    .split('|')
+    .map((c) => c.trim());
+
+/** Markdown を HTML にする（このポリシーで使う書き方だけ）。 */
+function render(markdown) {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
+    if (heading) {
+      const level = heading[1].length;
+      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      i++;
+      continue;
+    }
+    if (line.startsWith('|')) {
+      const rows = [];
+      while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);
+      const [head, , ...body] = rows;
+      out.push(
+        '<div class="table"><table>',
+        `<thead><tr>${cells(head).map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead>`,
+        '<tbody>',
+        // スマホでは行を縦に並べるので、列の名前を data-label で持たせる
+        ...body.map(
+          (r) =>
+            `<tr>${cells(r)
+              .map((c, j) => `<td data-label="${escape(cells(head)[j] ?? '')}">${inline(c)}</td>`)
+              .join('')}</tr>`,
+        ),
+        '</tbody></table></div>',
+      );
+      continue;
+    }
+    if (line.startsWith('- ')) {
+      const items = [];
+      while (i < lines.length && lines[i].startsWith('- ')) items.push(lines[i++].slice(2));
+      out.push('<ul>', ...items.map((t) => `<li>${inline(t)}</li>`), '</ul>');
+      continue;
+    }
+    // 段落：空行・見出し・表・箇条書きまでの行を、改行を残してつなぐ
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|\||- )/.test(lines[i])) {
+      para.push(inline(lines[i++].trim()));
+    }
+    out.push(`<p>${para.join('<br>')}</p>`);
+  }
+  return out.join('\n');
+}
+
+function page(markdown) {
+  const title = /^#\s+(.*)$/m.exec(markdown)?.[1] ?? 'プライバシーポリシー';
+  return `<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18A783">
+  <meta name="description" content="NeoCalendar のプライバシーポリシー">
+  <title>${escape(title)}</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- docs/privacy-policy.md から store/scripts/build-privacy.mjs で作ったページ。直接は編集しない -->
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="./"><span class="logo-mark">N</span><span>NeoCalendar<small>アドオンストア</small></span></a>
+      <span class="spacer"></span>
+    </div>
+  </header>
+  <main class="wrap policy">
+${render(markdown)}
+  </main>
+  <footer>
+    <div class="wrap">
+      <p><a href="./">アドオンストアへ戻る</a></p>
+      <p>© NeoCalendar</p>
+    </div>
+  </footer>
+</body>
+</html>
+`;
+}
+
+const markdown = readFileSync(source, 'utf8');
+writeFileSync(target, page(markdown));
+console.log('プライバシーポリシーを作りました → store/public/privacy.html');
+if (markdown.includes('連絡先を記入')) {
+  console.warn(
+    '⚠ docs/privacy-policy.md の「お問い合わせ」に連絡先がまだありません。' +
+      'App Store の審査と Google の審査で必要なので、書き足してからもう一度デプロイしてください。',
+  );
+}

@@ -210,7 +210,7 @@ flutter run -d chrome --dart-define=DEMO=true --dart-define=DEMO_NOW=2026-12-01T
   ```
 
 - **提出用スクリーンショット**（6.9インチ、1320×2868）：`docs/appstore/`
-- **プライバシーポリシー**：`docs/privacy-policy.md`（連絡先を書き足して、GitHub Pages などで公開し、そのURLを App Store Connect に入力）
+- **プライバシーポリシー**：`docs/privacy-policy.md`。ストアサイトのデプロイ（`firebase deploy --only hosting`）で `https://<プロジェクトID>.web.app/privacy.html` に公開されます。連絡先を書き足してからデプロイし、その URL を App Store Connect に入力
 - **アカウント削除**：設定 → アカウントを削除。本人確認をやり直したうえで、クラウドのデータと認証アカウントを消します（Appleでサインインの場合はトークンも取り消し）
 - **暗号化の申告**：`Info.plist` に `ITSAppUsesNonExemptEncryption = false` を設定済み
 

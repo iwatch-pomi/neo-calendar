@@ -12,7 +12,7 @@ import 'package:firebase_core/firebase_core.dart';
 ///
 /// AIアシスタント（有料アドオン）：
 /// - `REVENUECAT_IOS_API_KEY` … RevenueCat の iOS 用の公開 API キー（appl_ で始まる。秘密の鍵ではない）
-/// - `PRIVACY_POLICY_URL`     … プライバシーポリシーを公開した URL
+/// - `PRIVACY_POLICY_URL`     … プライバシーポリシーの URL。省くとストアの `/privacy.html` を使う
 ///
 /// アドオンストア（Webサイト。store/ を Firebase Hosting に公開したもの）：
 /// - `ADDON_STORE_URL` … ストアの URL。省くと `https://<FIREBASE_PROJECT_ID>.web.app` を使う
@@ -39,7 +39,7 @@ class Env {
   static const revenueCatIosApiKey = String.fromEnvironment(
     'REVENUECAT_IOS_API_KEY',
   );
-  static const privacyPolicyUrl = String.fromEnvironment('PRIVACY_POLICY_URL');
+  static const _privacyPolicyUrl = String.fromEnvironment('PRIVACY_POLICY_URL');
 
   static const _addonStoreUrl = String.fromEnvironment('ADDON_STORE_URL');
 
@@ -52,6 +52,14 @@ class Env {
         : '';
     return url.endsWith('/') ? url.substring(0, url.length - 1) : url;
   }
+
+  /// プライバシーポリシーの URL。指定がなければ、アドオンストアに載せたもの
+  /// （docs/privacy-policy.md から作る `privacy.html`）。
+  static String get privacyPolicyUrl => _privacyPolicyUrl.isNotEmpty
+      ? _privacyPolicyUrl
+      : addonStoreUrl.isNotEmpty
+      ? '$addonStoreUrl/privacy.html'
+      : '';
 
   /// 利用規約（Apple の標準の使用許諾契約）。
   static const termsUrl =

@@ -34,6 +34,7 @@ firebase deploy --only hosting
 ```
 
 - デプロイの前に `node store/scripts/copy-previews.mjs` が自動で動き、アプリのプレビュー画像（`assets/addon_previews/`）を `store/public/img/` にコピーします。
+- あわせて `node store/scripts/build-privacy.mjs` が、`docs/privacy-policy.md` からプライバシーポリシーのページ `privacy.html` を作ります（ポリシーを直すときは md だけを直す）。
 - 公開先は `https://<FirebaseのプロジェクトID>.web.app` です。
 
 ### アプリにストアの場所を教える
@@ -118,6 +119,10 @@ App Store のルールで、iPhone のアイコンはアプリに入っている
 
 ```bash
 node store/scripts/copy-previews.mjs
+```
+
+```bash
+node store/scripts/build-privacy.mjs
 ```
 
 ```bash

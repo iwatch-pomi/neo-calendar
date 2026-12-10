@@ -161,8 +161,16 @@ AI_DAILY_LIMIT_USD=50
 
 ## 8. プライバシーポリシーと App Store の表示
 
-1. `docs/privacy-policy.md` の「お問い合わせ」に連絡先を入れ、Web に公開する（GitHub Pages、Notion の公開ページなど）。
-2. 公開した URL を、Codemagic の環境変数 `PRIVACY_POLICY_URL` と、App Store Connect の「プライバシーポリシー URL」に入れる。
+1. `docs/privacy-policy.md` の「お問い合わせ」に連絡先を入れ、ストアサイトと一緒に公開する。
+
+   ```bash
+   firebase deploy --only hosting
+   ```
+
+   `https://<プロジェクトID>.web.app/privacy.html` に公開されます（`docs/privacy-policy.md` から自動で作られます）。
+   アプリのプランの画面などの「プライバシーポリシー」も、何も設定しなければこのページを開きます
+   （別の場所に置くときだけ、Codemagic の環境変数 `PRIVACY_POLICY_URL` に URL を入れる）。
+2. その URL を、App Store Connect の「プライバシーポリシー URL」に入れる。
 3. App Store Connect の **App のプライバシー** に、次を追加する。
    - ユーザーコンテンツ（その他のユーザーコンテンツ）：AI への依頼・予定のタイトル（アプリの機能のため、ユーザーに関連付けられる、トラッキングなし）
    - 購入（購入履歴）：プランの確認のため

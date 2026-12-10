@@ -13,7 +13,7 @@
 #      FIREBASE_STORAGE_BUCKET       … 同 STORAGE_BUCKET
 #      GOOGLE_IOS_CLIENT_ID          … 同 CLIENT_ID（Googleでサインインを使う場合）
 #      REVENUECAT_IOS_API_KEY        … RevenueCat の iOS 用の公開 API キー（appl_ で始まる。AIアシスタントの購入）
-#      PRIVACY_POLICY_URL            … プライバシーポリシーを公開した URL（AIアシスタントのプランの画面に出す）
+#      PRIVACY_POLICY_URL            … （なくてもよい）プライバシーポリシーの URL。空ならストアの /privacy.html
 #      ADDON_STORE_URL               … （なくてもよい）アドオンストアの URL。空なら https://<FIREBASE_PROJECT_ID>.web.app
 
 workflows:

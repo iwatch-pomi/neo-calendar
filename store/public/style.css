@@ -174,6 +174,34 @@ section { padding: 18px 0 8px; scroll-margin-top: 120px; }
 
 footer { border-top: 1px solid var(--line); margin-top: 40px; padding: 20px 0 36px; color: var(--subtle); font-size: 12px; }
 footer p { margin: 0 0 4px; }
+footer a { color: var(--primary); font-weight: 600; }
+
+/* プライバシーポリシー（docs/privacy-policy.md から作るページ） */
+.policy { max-width: 760px; padding-top: 28px; font-size: 15px; }
+.policy h1 { font-size: 26px; line-height: 1.35; margin: 0 0 6px; }
+.policy h2 { font-size: 18px; margin: 36px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+.policy h3 { font-size: 16px; margin: 24px 0 8px; }
+.policy p, .policy li { overflow-wrap: anywhere; }
+.policy ul { padding-left: 1.3em; }
+.policy li { margin: 6px 0; }
+.policy a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.policy code { background: var(--bg-soft); border-radius: 6px; padding: 1px 6px; font-size: 13px; }
+.policy .table { overflow-x: auto; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; }
+.policy table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.policy th, .policy td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.policy th { background: var(--bg-soft); font-weight: 700; }
+.policy tr:last-child td { border-bottom: none; }
+@media (max-width: 600px) {
+  .policy thead { display: none; }
+  .policy table, .policy tbody, .policy tr, .policy td { display: block; }
+  .policy tr { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .policy tr:last-child { border-bottom: none; }
+  .policy td { padding: 2px 0; border: none; }
+  .policy td::before {
+    content: attr(data-label); display: block;
+    color: var(--subtle); font-size: 11px; font-weight: 700;
+  }
+}
 
 /* 着せかえ */
 .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; }

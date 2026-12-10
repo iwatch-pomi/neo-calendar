@@ -159,6 +159,7 @@ function footer() {
       { class: 'wrap' },
       el('p', { text: '有料のアドオンは、アプリの中のプランで使えるようになります。このサイトでは購入できません。' }),
       el('p', { text: '予定パックと着せかえは無料です。予定パックは「複数予定の一括登録」に、着せかえは「着せかえ」に追加されます。' }),
+      el('p', {}, el('a', { class: 'policy-link', href: 'privacy.html', text: 'プライバシーポリシー' })),
       el('p', { text: '© NeoCalendar' }),
     ),
   );
