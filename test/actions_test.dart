@@ -242,6 +242,22 @@ void main() {
     });
   });
 
+  test('アカウント削除用に、このユーザーのデータをすべて消せる', () async {
+    await repo.apply(
+      ChangeSet(
+        upsertBlocks: [flex('a', t(9), t(10))],
+        upsertTodos: const [Todo(id: 'todo', title: 'x')],
+      ),
+    );
+    await repo.setAddonEnabled('a', true);
+    await repo.setAddonConfig('a', {'display': 'bar'});
+    await repo.deleteAllUserData();
+    expect(await repo.getBlocks(t(0), t(0, 0, 3)), isEmpty);
+    expect(await repo.getTodos(), isEmpty);
+    expect(await repo.watchAddonEnabled().first, isEmpty);
+    expect(await repo.watchAddonConfigs().first, isEmpty);
+  });
+
   test('アドオンの設定は保存したキーだけ上書きされる', () async {
     final configs = repo.watchAddonConfigs();
     await repo.setAddonConfig('a', {'display': 'bar', 'size': 1});

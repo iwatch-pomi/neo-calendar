@@ -133,7 +133,7 @@ flutter run -d chrome --dart-define=DEMO=true --dart-define=DEMO_NOW=2026-12-01T
    firebase deploy --only firestore:rules
    ```
 
-4. FlutterFire CLI でアプリを登録する（iOS の Bundle ID は `com.neocalendar.neoCalendar`、Android は `com.neocalendar.neo_calendar`）。
+4. FlutterFire CLI でアプリを登録する（iOS の Bundle ID・Android のアプリIDはどちらも `com.iwatchsan.neocalendar`）。
 
    ```bash
    dart pub global activate flutterfire_cli
@@ -163,6 +163,19 @@ flutter run -d chrome --dart-define=DEMO=true --dart-define=DEMO_NOW=2026-12-01T
    ```bash
    flutter run -d ios
    ```
+
+## App Store への提出
+- **Bundle ID**：`com.iwatchsan.neocalendar`（Android のアプリIDも同じ）
+- **アイコン**：`assets/icon/app_icon.png`。変えたら次のコマンドで各サイズを作り直します。
+
+  ```bash
+  dart run flutter_launcher_icons
+  ```
+
+- **提出用スクリーンショット**（6.9インチ、1320×2868）：`docs/appstore/`
+- **プライバシーポリシー**：`docs/privacy-policy.md`（連絡先を書き足して、GitHub Pages などで公開し、そのURLを App Store Connect に入力）
+- **アカウント削除**：設定 → アカウントを削除。本人確認をやり直したうえで、クラウドのデータと認証アカウントを消します（Appleでサインインの場合はトークンも取り消し）
+- **暗号化の申告**：`Info.plist` に `ITSAppUsesNonExemptEncryption = false` を設定済み
 
 ## Android 版（今後）
 同じコードのまま動きます。追加で必要なのは次のとおりです。

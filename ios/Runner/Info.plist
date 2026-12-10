@@ -11,6 +11,8 @@
 		<string>ja</string>
 		<string>en</string>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CFBundleDisplayName</key>
 	<string>NeoCalendar</string>
 	<key>CFBundleExecutable</key>

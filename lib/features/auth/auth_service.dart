@@ -20,6 +20,19 @@ abstract class AuthService {
   Future<void> signUpWithEmail(String email, String password);
   Future<void> sendPasswordReset(String email);
   Future<void> signOut();
+
+  /// 今のユーザーがパスワードでサインインしているか（削除時にパスワードを聞くため）。
+  bool get usesPassword;
+
+  /// アカウントを削除する。
+  ///
+  /// 本人確認をやり直したあと [deleteData] でクラウドのデータを消し、
+  /// 最後に認証のアカウントを消す。Appleでサインインしている場合は、
+  /// Appleのガイドラインに沿ってトークンも取り消す。
+  Future<void> deleteAccount({
+    required Future<void> Function() deleteData,
+    String? password,
+  });
 }
 
 /// Firebase Authentication を使った実装（Apple / Google / メール）。
@@ -83,6 +96,70 @@ class FirebaseAuthService implements AuthService {
   Future<void> sendPasswordReset(String email) =>
       _auth.sendPasswordResetEmail(email: email);
 
+  Set<String> get _providers =>
+      _auth.currentUser?.providerData.map((p) => p.providerId).toSet() ??
+      const {};
+
+  @override
+  bool get usesPassword =>
+      _providers.contains('password') &&
+      !_providers.contains('apple.com') &&
+      !_providers.contains('google.com');
+
+  @override
+  Future<void> deleteAccount({
+    required Future<void> Function() deleteData,
+    String? password,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    final providers = _providers;
+
+    // 削除の前に本人確認をやり直す（Firebaseは直近のサインインを求めるため）
+    if (providers.contains('apple.com')) {
+      final provider = AppleAuthProvider();
+      if (kIsWeb) {
+        await user.reauthenticateWithPopup(provider);
+      } else {
+        final cred = await user.reauthenticateWithProvider(provider);
+        final code = cred.additionalUserInfo?.authorizationCode;
+        if (code != null) {
+          await _auth.revokeTokenWithAuthorizationCode(code);
+        }
+      }
+    } else if (providers.contains('google.com')) {
+      if (kIsWeb) {
+        await user.reauthenticateWithPopup(GoogleAuthProvider());
+      } else {
+        final google = GoogleSignIn.instance;
+        await (_googleInit ??= google.initialize());
+        final account = await google.authenticate();
+        final idToken = account.authentication.idToken;
+        await user.reauthenticateWithCredential(
+          GoogleAuthProvider.credential(idToken: idToken),
+        );
+      }
+    } else if (providers.contains('password')) {
+      if (password == null || password.isEmpty) {
+        throw FirebaseAuthException(
+          code: 'missing-password',
+          message: 'パスワードを入力してください',
+        );
+      }
+      await user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: user.email!, password: password),
+      );
+    }
+
+    await deleteData();
+    await user.delete();
+    if (!kIsWeb && providers.contains('google.com')) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+    }
+  }
+
   @override
   Future<void> signOut() async {
     if (!kIsWeb) {
@@ -114,6 +191,15 @@ class DemoAuthService implements AuthService {
   Future<void> sendPasswordReset(String email) async {}
   @override
   Future<void> signOut() async {}
+
+  @override
+  bool get usesPassword => false;
+
+  @override
+  Future<void> deleteAccount({
+    required Future<void> Function() deleteData,
+    String? password,
+  }) => deleteData();
 }
 
 /// Firebase Auth のエラーを日本語メッセージにする。
@@ -137,6 +223,10 @@ String authErrorMessage(Object e) {
         return 'このメールアドレスは既に登録されています';
       case 'weak-password':
         return 'パスワードは6文字以上にしてください';
+      case 'requires-recent-login':
+        return 'もう一度サインインしてから、やり直してください';
+      case 'missing-password':
+        return 'パスワードを入力してください';
       case 'network-request-failed':
         return 'ネットワークに接続できません';
       case 'canceled':

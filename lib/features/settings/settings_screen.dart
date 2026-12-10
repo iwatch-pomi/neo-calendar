@@ -5,6 +5,7 @@ import '../../core/settings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
+import '../auth/auth_service.dart';
 
 /// 設定：アカウント・週の開始曜日。
 class SettingsScreen extends ConsumerWidget {
@@ -45,6 +46,13 @@ class SettingsScreen extends ConsumerWidget {
                     icon: Icons.logout_rounded,
                     title: 'サインアウト',
                     onTap: () => ref.read(authServiceProvider).signOut(),
+                  ),
+                if (!demo)
+                  _Row(
+                    icon: Icons.person_remove_outlined,
+                    title: 'アカウントを削除',
+                    destructive: true,
+                    onTap: () => _deleteAccount(context, ref),
                   ),
               ],
             ),
@@ -108,6 +116,89 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
+const _danger = Color(0xFFD93025);
+
+/// アカウントとクラウドのデータを削除する（App Storeの審査要件）。
+Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+  final auth = ref.read(authServiceProvider);
+  final repo = ref.read(repositoryProvider);
+  final messenger = ScaffoldMessenger.of(context);
+
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('アカウントを削除しますか？'),
+      content: const Text(
+        'すべての予定・タスク・アドオンの設定がクラウドから削除され、元に戻せません。'
+        '削除の前に、もう一度サインインの確認を行います。',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('キャンセル'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: TextButton.styleFrom(foregroundColor: _danger),
+          child: const Text('削除する'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+
+  String? password;
+  if (auth.usesPassword) {
+    password = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          title: const Text('パスワードの確認'),
+          content: TextField(
+            controller: controller,
+            obscureText: true,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'パスワード'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('キャンセル'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              style: TextButton.styleFrom(foregroundColor: _danger),
+              child: const Text('削除する'),
+            ),
+          ],
+        );
+      },
+    );
+    if (password == null || !context.mounted) return;
+  }
+
+  final navigator = Navigator.of(context, rootNavigator: true);
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const Center(child: CircularProgressIndicator()),
+  );
+  try {
+    await auth.deleteAccount(
+      deleteData: repo.deleteAllUserData,
+      password: password,
+    );
+    navigator.pop();
+    messenger.showSnackBar(const SnackBar(content: Text('アカウントを削除しました')));
+  } catch (e) {
+    navigator.pop();
+    messenger.showSnackBar(
+      SnackBar(content: Text('削除できませんでした：${authErrorMessage(e)}')),
+    );
+  }
+}
+
 /// 行をまとめ、間を薄い線で区切る。
 class _Group extends StatelessWidget {
   const _Group({required this.children});
@@ -140,8 +231,11 @@ class _Row extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.onTap,
+    this.destructive = false,
   });
 
+  /// 取り消せない操作（iOSの設定と同じく赤い文字で示す）。
+  final bool destructive;
   final IconData icon;
   final String title;
   final String? subtitle;
@@ -157,7 +251,7 @@ class _Row extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: neo.subtle),
+            Icon(icon, size: 20, color: destructive ? _danger : neo.subtle),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -166,7 +260,7 @@ class _Row extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      color: neo.ink,
+                      color: destructive ? _danger : neo.ink,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -181,7 +275,7 @@ class _Row extends StatelessWidget {
               ),
             ),
             ?trailing,
-            if (onTap != null && trailing == null)
+            if (onTap != null && trailing == null && !destructive)
               Icon(Icons.chevron_right_rounded, color: neo.subtle),
           ],
         ),

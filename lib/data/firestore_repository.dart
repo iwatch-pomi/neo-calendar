@@ -142,6 +142,22 @@ class FirestoreRepository implements CalendarRepository {
       _addons.doc(addonId).set({'enabled': enabled}, SetOptions(merge: true));
 
   @override
+  Future<void> deleteAllUserData() async {
+    for (final col in [_blocks, _todos, _packs, _cultures, _addons]) {
+      while (true) {
+        final snap = await col.limit(400).get();
+        if (snap.docs.isEmpty) break;
+        final batch = _db.batch();
+        for (final d in snap.docs) {
+          batch.delete(d.reference);
+        }
+        await batch.commit();
+      }
+    }
+    await _user.delete();
+  }
+
+  @override
   Stream<Map<String, Map<String, Object?>>> watchAddonConfigs() =>
       _addons.snapshots().map(
         (s) => {

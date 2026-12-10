@@ -19,6 +19,9 @@ abstract class CalendarRepository {
   Stream<Map<String, bool>> watchAddonEnabled();
   Future<void> setAddonEnabled(String addonId, bool enabled);
 
+  /// このユーザーのデータをすべて削除する（アカウント削除用）。
+  Future<void> deleteAllUserData();
+
   /// アドオンごとの設定（アドオンID → 設定値のMap）。
   Stream<Map<String, Map<String, Object?>>> watchAddonConfigs();
 

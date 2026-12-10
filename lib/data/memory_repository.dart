@@ -98,6 +98,17 @@ class MemoryRepository implements CalendarRepository {
   }
 
   @override
+  Future<void> deleteAllUserData() async {
+    _blocks.clear();
+    _todos.clear();
+    _packs.clear();
+    _cultures.clear();
+    _addons.clear();
+    _addonConfigs.clear();
+    _notify();
+  }
+
+  @override
   Stream<Map<String, Map<String, Object?>>> watchAddonConfigs() => _watch(
     () => {
       for (final e in _addonConfigs.entries)
