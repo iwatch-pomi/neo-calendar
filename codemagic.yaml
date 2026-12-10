@@ -78,4 +78,7 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # アップロードだけ行う（自分の iPhone で試す「内部テスト」はこれで十分）。
+        # 外部のテスターに配るときは、App Store Connect の TestFlight で
+        # 「テスト情報」を入力してから true にすると、ベータ版審査へ自動で提出される。
+        submit_to_testflight: false

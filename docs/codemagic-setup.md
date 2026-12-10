@@ -58,6 +58,7 @@ Codemagic のクラウドの Mac で、ビルド → 署名 → TestFlight へ�
 
 | エラー | 対処 |
 |---|---|
+| Status が `finished with post-processing failed` | ビルドとアップロードは成功しています。App Store Connect の「TestFlight」にビルドがあるか確認してください（失敗したのはベータ版審査への自動提出で、内部テストには不要です） |
 | `環境変数 ... が設定されていません` | 手順3-5の変数名・グループ名（`neocalendar`）を確認する |
 | `No matching profiles found` | 手順3-3の証明書を作ったか、Bundle ID が `com.iwatchsan.neocalendar` か確認する |
 | `Sign in with Apple` の権限エラー | developer.apple.com の Identifiers で、この Bundle ID の「Sign In with Apple」を有効にする |
