@@ -1,0 +1,164 @@
+{
+  "appName": "NeoCalendar",
+  "appStoreUrl": "",
+  "addons": [
+    {
+      "id": "auto_shift",
+      "name": "予定の自動調整",
+      "tagline": "遅れたら、ずらせる予定をまとめて後ろへ",
+      "description": "作業が延びたら、ボタン一つで今以降のずらせる予定をまとめて後ろへずらします。ずらせない予定（会議・授業・培養の作業など）は動かさず、その後ろの空き時間へ回り込みます。",
+      "previews": [
+        {
+          "img": "img/auto_shift_1.webp",
+          "caption": "遅れたら、画面の下の「+15分」などを押すだけ"
+        },
+        {
+          "img": "img/auto_shift_2.webp",
+          "caption": "ずらせる予定がまとめて後ろへ。ずらせない予定はそのまま。元に戻すこともできます"
+        }
+      ],
+      "paid": false
+    },
+    {
+      "id": "google_calendar",
+      "name": "Googleカレンダー連携",
+      "tagline": "Googleの予定を取り込んで同期（有料）",
+      "description": "Googleカレンダーの予定を「ずらせない予定」として取り込みます。NeoCalendar で時間やタイトルを変えるとGoogleカレンダーにも反映され、削除するとGoogleカレンダーからも削除されます。NeoCalendar で作った予定はGoogleには書き込みません。有料プラン（ミニ 月150円から）で使えます。",
+      "previews": [
+        {
+          "img": "img/google_calendar_1.webp",
+          "caption": "Googleの予定が「ずらせない予定」として並びます"
+        },
+        {
+          "img": "img/google_calendar_2.webp",
+          "caption": "時間やタイトルを変えると、Googleにも反映されます"
+        },
+        {
+          "img": "img/google_calendar_3.webp",
+          "caption": "取り込むカレンダーを選べます。アプリを開くたびに自動で同期"
+        }
+      ],
+      "paid": true
+    },
+    {
+      "id": "plan_pack",
+      "name": "複数予定の一括登録",
+      "tagline": "実験準備などの複数の予定をまとめて登録",
+      "description": "「実験の日」「出張準備」など、いくつもの予定をセットで保存。ボタン一つで、1つ1つ分かれた予定としてまとめて登録できます。",
+      "previews": [
+        {
+          "img": "img/plan_pack_1.webp",
+          "caption": "実験の手順など、いつも一緒に入れる予定をパックにしておけます"
+        },
+        {
+          "img": "img/plan_pack_2.webp",
+          "caption": "開始の日時を選ぶだけで、まとめてカレンダーに登録"
+        }
+      ],
+      "paid": false
+    },
+    {
+      "id": "culture",
+      "name": "微生物実験の培養管理",
+      "tagline": "継代の系統と次回継代を管理",
+      "description": "元株から継代した培養をツリーで記録します。培養中の培養は「開始日＋継代間隔」で次回継代予定を出し、カレンダーに「ずらせない予定」として自動で入れます。",
+      "previews": [
+        {
+          "img": "img/culture_1.webp",
+          "caption": "継代の系統をツリーで管理。次回の継代はずらせない予定として入ります"
+        }
+      ],
+      "paid": false
+    },
+    {
+      "id": "ai_assistant",
+      "name": "AIアシスタント",
+      "tagline": "話すだけで予定を組み立てる（有料）",
+      "description": "AIに「明日 資料作成2時間」「今日の残りを組み直して」と話しかけるだけで、ずらせない予定はそのままに、ずらせる予定とToDoを15分単位で組み立てます。ホームには今日のおすすめを出し、「AIで更新」でAIが考え直します。有料プランで使えます。",
+      "previews": [
+        {
+          "img": "img/ai_assistant_1.webp",
+          "caption": "話しかけるだけで、AIが空き時間に予定を入れます。元に戻すこともできます"
+        },
+        {
+          "img": "img/ai_assistant_2.webp",
+          "caption": "ホームに今日のおすすめ。「AIで更新」でAIが考え直します"
+        }
+      ],
+      "paid": true
+    }
+  ],
+  "packs": [
+    {
+      "id": "pcr-electrophoresis",
+      "name": "実験の日（PCR → 電気泳動）",
+      "description": "PCR から電気泳動まで、実験の一日の流れ。サーマルサイクラーの稼働中にゲルを作ります。",
+      "tags": [
+        "研究"
+      ],
+      "itemCount": 6,
+      "spanMin": 205
+    },
+    {
+      "id": "cell-passage",
+      "name": "細胞の継代（接着細胞）",
+      "description": "接着細胞の継代の手順。トリプシン処理は時間を守る「ずらせない予定」にしています。",
+      "tags": [
+        "研究"
+      ],
+      "itemCount": 6,
+      "spanMin": 85
+    },
+    {
+      "id": "conference-trip",
+      "name": "学会出張の準備",
+      "description": "ポスター印刷、発表練習、荷造り。学会の前日にまとめて入れておけます。",
+      "tags": [
+        "研究",
+        "仕事"
+      ],
+      "itemCount": 3,
+      "spanMin": 160
+    },
+    {
+      "id": "exam-study-day",
+      "name": "試験前の勉強の日",
+      "description": "問題演習・見直し・暗記・過去問。休憩もはさんだ、試験前の勉強の一日。",
+      "tags": [
+        "学習"
+      ],
+      "itemCount": 7,
+      "spanMin": 405
+    },
+    {
+      "id": "meeting-prep",
+      "name": "会議の準備と振り返り",
+      "description": "会議の前の準備から、議事録とToDoの共有まで。会議だけは動かしません。",
+      "tags": [
+        "仕事"
+      ],
+      "itemCount": 5,
+      "spanMin": 135
+    },
+    {
+      "id": "morning-routine",
+      "name": "朝のルーティン",
+      "description": "起きてから一日の予定を確認するまでの、1時間の朝の流れ。",
+      "tags": [
+        "日常"
+      ],
+      "itemCount": 5,
+      "spanMin": 60
+    },
+    {
+      "id": "weekend-cleaning",
+      "name": "週末の大掃除",
+      "description": "洗濯を回しているあいだに掃除を進める、週末の大掃除の段取り。",
+      "tags": [
+        "日常"
+      ],
+      "itemCount": 6,
+      "spanMin": 160
+    }
+  ]
+}

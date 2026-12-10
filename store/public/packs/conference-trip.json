@@ -1,0 +1,23 @@
+{
+  "name": "学会出張の準備",
+  "items": [
+    {
+      "title": "ポスター印刷",
+      "offsetMin": 0,
+      "durationMin": 30,
+      "kind": "flex"
+    },
+    {
+      "title": "発表練習",
+      "offsetMin": 45,
+      "durationMin": 60,
+      "kind": "flex"
+    },
+    {
+      "title": "荷造り",
+      "offsetMin": 120,
+      "durationMin": 40,
+      "kind": "flex"
+    }
+  ]
+}

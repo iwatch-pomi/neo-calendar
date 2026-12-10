@@ -24,7 +24,21 @@
 				<string>$(GOOGLE_REVERSED_CLIENT_ID)</string>
 			</array>
 		</dict>
+		<dict>
+			<!-- アドオンストア（Webサイト）からアプリを開くリンク：neocalendar://addon/<id>・neocalendar://pack/<id> -->
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>com.iwatchsan.neocalendar.store</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>neocalendar</string>
+			</array>
+		</dict>
 	</array>
+	<!-- リンクは app_links で受け取る（Flutter の既定の処理と重ならないように切る） -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<key>CFBundleDisplayName</key>
 	<string>NeoCalendar</string>
 	<key>CFBundleExecutable</key>

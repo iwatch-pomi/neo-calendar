@@ -1,0 +1,41 @@
+{
+  "name": "週末の大掃除",
+  "items": [
+    {
+      "title": "洗濯機を回す",
+      "offsetMin": 0,
+      "durationMin": 10,
+      "kind": "flex"
+    },
+    {
+      "title": "キッチン",
+      "offsetMin": 10,
+      "durationMin": 40,
+      "kind": "flex"
+    },
+    {
+      "title": "洗濯物を干す",
+      "offsetMin": 60,
+      "durationMin": 15,
+      "kind": "flex"
+    },
+    {
+      "title": "お風呂・トイレ",
+      "offsetMin": 75,
+      "durationMin": 40,
+      "kind": "flex"
+    },
+    {
+      "title": "掃除機",
+      "offsetMin": 120,
+      "durationMin": 30,
+      "kind": "flex"
+    },
+    {
+      "title": "ゴミをまとめる",
+      "offsetMin": 150,
+      "durationMin": 10,
+      "kind": "flex"
+    }
+  ]
+}

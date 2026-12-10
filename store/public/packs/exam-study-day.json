@@ -1,0 +1,47 @@
+{
+  "name": "試験前の勉強の日",
+  "items": [
+    {
+      "title": "今日やる範囲を決める",
+      "offsetMin": 0,
+      "durationMin": 15,
+      "kind": "flex"
+    },
+    {
+      "title": "集中して問題演習",
+      "offsetMin": 15,
+      "durationMin": 90,
+      "kind": "flex"
+    },
+    {
+      "title": "休憩",
+      "offsetMin": 105,
+      "durationMin": 15,
+      "kind": "flex"
+    },
+    {
+      "title": "間違えた問題の見直し",
+      "offsetMin": 120,
+      "durationMin": 60,
+      "kind": "flex"
+    },
+    {
+      "title": "昼休み",
+      "offsetMin": 180,
+      "durationMin": 60,
+      "kind": "fixed"
+    },
+    {
+      "title": "暗記の総まとめ",
+      "offsetMin": 240,
+      "durationMin": 60,
+      "kind": "flex"
+    },
+    {
+      "title": "過去問を時間を計って解く",
+      "offsetMin": 315,
+      "durationMin": 90,
+      "kind": "flex"
+    }
+  ]
+}

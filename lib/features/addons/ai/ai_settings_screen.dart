@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/env.dart';
+import '../../../core/open_url.dart';
 import '../../../core/theme.dart';
 import '../../../core/undo.dart';
 import '../../../core/widgets.dart';

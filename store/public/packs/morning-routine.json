@@ -1,0 +1,35 @@
+{
+  "name": "朝のルーティン",
+  "items": [
+    {
+      "title": "起床・水を飲む",
+      "offsetMin": 0,
+      "durationMin": 5,
+      "kind": "flex"
+    },
+    {
+      "title": "ストレッチ",
+      "offsetMin": 5,
+      "durationMin": 10,
+      "kind": "flex"
+    },
+    {
+      "title": "朝食",
+      "offsetMin": 15,
+      "durationMin": 20,
+      "kind": "flex"
+    },
+    {
+      "title": "身支度",
+      "offsetMin": 35,
+      "durationMin": 20,
+      "kind": "flex"
+    },
+    {
+      "title": "今日の予定を確認",
+      "offsetMin": 55,
+      "durationMin": 5,
+      "kind": "flex"
+    }
+  ]
+}

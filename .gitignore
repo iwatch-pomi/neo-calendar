@@ -52,3 +52,6 @@ ios/Runner/GoogleService-Info.plist
 android/app/google-services.json
 lib/firebase_options.dart
 firebase_app_id_file.json
+
+# アドオンストア：プレビュー画像はデプロイ前に assets/ からコピーする
+store/public/img/

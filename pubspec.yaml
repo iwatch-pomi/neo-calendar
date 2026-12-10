@@ -47,6 +47,7 @@ dependencies:
   cloud_functions: ^7.1.0
   purchases_flutter: ^12.1.0
   url_launcher: ^6.3.3
+  app_links: ^7.2.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -74,6 +75,8 @@ flutter:
   # アドオン一覧のプレビュー画像（tool/preview_main.dart で撮る）
   assets:
     - assets/addon_previews/
+    # アドオンストアの予定パック（デモモード・ストアの URL が無いときの見本。サイトと同じファイル）
+    - store/public/packs/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

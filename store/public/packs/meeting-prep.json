@@ -1,0 +1,35 @@
+{
+  "name": "会議の準備と振り返り",
+  "items": [
+    {
+      "title": "資料の確認",
+      "offsetMin": 0,
+      "durationMin": 20,
+      "kind": "flex"
+    },
+    {
+      "title": "論点のメモ",
+      "offsetMin": 20,
+      "durationMin": 15,
+      "kind": "flex"
+    },
+    {
+      "title": "会議",
+      "offsetMin": 40,
+      "durationMin": 60,
+      "kind": "fixed"
+    },
+    {
+      "title": "議事録の整理",
+      "offsetMin": 105,
+      "durationMin": 20,
+      "kind": "flex"
+    },
+    {
+      "title": "ToDo の共有",
+      "offsetMin": 125,
+      "durationMin": 10,
+      "kind": "flex"
+    }
+  ]
+}

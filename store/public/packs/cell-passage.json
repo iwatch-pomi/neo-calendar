@@ -1,0 +1,41 @@
+{
+  "name": "細胞の継代（接着細胞）",
+  "items": [
+    {
+      "title": "培地・PBS を温める",
+      "offsetMin": 0,
+      "durationMin": 20,
+      "kind": "flex"
+    },
+    {
+      "title": "顕微鏡で観察",
+      "offsetMin": 20,
+      "durationMin": 10,
+      "kind": "flex"
+    },
+    {
+      "title": "トリプシン処理",
+      "offsetMin": 30,
+      "durationMin": 10,
+      "kind": "fixed"
+    },
+    {
+      "title": "細胞数を数える",
+      "offsetMin": 40,
+      "durationMin": 15,
+      "kind": "flex"
+    },
+    {
+      "title": "播種",
+      "offsetMin": 55,
+      "durationMin": 15,
+      "kind": "flex"
+    },
+    {
+      "title": "片付け・記録",
+      "offsetMin": 70,
+      "durationMin": 15,
+      "kind": "flex"
+    }
+  ]
+}

@@ -5,6 +5,8 @@
 //
 //   flutter build web -t tool/preview_main.dart --no-web-resources-cdn \
 //     --dart-define=DEMO_NOW=2026-12-01T10:40:00
+//
+// `?link=neocalendar://pack/<パックID>` を付けて開くと、ストアのリンクから開いたときの画面を撮れる。
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +20,8 @@ import 'package:neo_calendar/features/addons/ai/ai_providers.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_controller.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_remote.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_sync.dart';
+import 'package:neo_calendar/features/addons/store/store_links.dart';
+import 'package:neo_calendar/features/addons/store/store_pack_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
@@ -54,6 +58,8 @@ Future<void> main() async {
       ),
       googleCalendarSupportedProvider.overrideWithValue(true),
       googleCalendarRemoteProvider.overrideWithValue(_SampleRemote(fixedNow)),
+      addonStoreUrlProvider.overrideWithValue('https://store.example'),
+      storeLinkStreamProvider.overrideWithValue(_linkFromQuery()),
     ],
   );
   container.read(demoAiServiceProvider).plan = AiPlan.plus;
@@ -64,6 +70,15 @@ Future<void> main() async {
       child: const NeoCalendarApp(),
     ),
   );
+}
+
+/// `?link=` で渡されたストアのリンク（ホームが出てから届ける）。
+Stream<Uri> _linkFromQuery() {
+  final link = Uri.base.queryParameters['link'];
+  if (link == null) return const Stream.empty();
+  return Stream.fromFuture(
+    Future.delayed(const Duration(seconds: 1), () => Uri.parse(link)),
+  ).asBroadcastStream();
 }
 
 /// 見本の Googleカレンダー。

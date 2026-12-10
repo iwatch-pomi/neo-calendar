@@ -18,6 +18,10 @@ iPhone 版を先行して開発し、同じコード（Flutter）で Android 版
 |---|---|---|---|---|
 | ![](docs/screenshots/07_plan_pack.png) | ![](docs/screenshots/08_culture.png) | ![](docs/screenshots/09_settings.png) | ![](docs/screenshots/14_ai_chat.png) | ![](docs/screenshots/15_ai_plans.png) |
 
+| アドオンストア（サイト） | 予定パック（サイト） | ストアから追加（アプリ） | 他のアドオンを探す |
+|---|---|---|---|
+| ![](docs/screenshots/16_store.png) | ![](docs/screenshots/17_store_pack.png) | ![](docs/screenshots/18_store_pack_import.png) | ![](docs/screenshots/19_addon_more.png) |
+
 ## デザイン
 白をメインに、色ではなく **情報の配置と文字のメリハリ** で見せるデザインです。iOS標準アプリのような自然さを目指しています。
 - 背景は純白、メインカラーは落ち着いたグリーン（`#18A783`）、文字はチャコール（`#202124`）
@@ -60,6 +64,10 @@ iPhone 版を先行して開発し、同じコード（Flutter）で Android 版
 各アドオンには使い方の分かるプレビュー画像があり、押すと大きく見られます。
 一覧の下の「他のアドオンを探す」からは、ほしいアドオンを開発者に送れます（下の「アドオンの要望を読む」）。
 
+**アドオンストア**：アドオンと予定パックを、LINE のスタンプショップのような Web サイトで見せ、そこからアプリに追加できます。
+予定パック（データだけ）はサイトに置くだけで、アプリを更新せずに配れます。新しい機能のアドオンはアプリの更新で届けます。
+公開の仕方とパックの足し方は [docs/addon-store.md](docs/addon-store.md)。
+
 | アドオン | 内容 |
 |---|---|
 | **予定の自動調整** | 上記の一括ずらし。表示方法（画面下のバー／＋ボタンの横に収納）を設定できます。 |
@@ -95,6 +103,7 @@ test/                             単体テスト・ウィジェットテスト
 assets/addon_previews/            アドオン一覧のプレビュー画像
 tool/preview_main.dart            プレビュー画像を撮るための起動ファイル（Googleカレンダー接続済み・ライト加入済みのデモ）
 functions/                        AIアシスタントのサーバー（Cloud Functions。`npm test` でテスト）
+store/public/                     アドオンストア（Webサイト。Firebase Hosting。予定パックは packs/）
 firestore.rules                   セキュリティルール（本人のデータのみ読み書き可。AI の利用量・プランはサーバーだけが書く。アドオンの要望は送るだけ）
 ```
 
@@ -105,7 +114,8 @@ firestore.rules                   セキュリティルール（本人のデー�
 2. `lib/features/addons/addon_registry.dart` の `addonRegistry` に追加する。
 3. アドオン一覧に出すプレビュー画像を `assets/addon_previews/<アドオンID>_<番号>.webp` に置き、`previews` に説明と一緒に書く
    （`flutter build web -t tool/preview_main.dart --no-web-resources-cdn` で起動して撮り、使うところだけを切り抜く）。
-4. 複数の予定をまとめて作る場合は `expandTemplate`（`features/scheduler/template_expander.dart`）を使い、
+4. アドオンストアの `store/public/catalog.json` にも同じ紹介を足す（[docs/addon-store.md](docs/addon-store.md)）。
+5. 複数の予定をまとめて作る場合は `expandTemplate`（`features/scheduler/template_expander.dart`）を使い、
    `groupId` を付けると「まとめて移動・削除」が使えます。
 
 ## 開発

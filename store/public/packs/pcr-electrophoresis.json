@@ -1,0 +1,41 @@
+{
+  "name": "実験の日（PCR → 電気泳動）",
+  "items": [
+    {
+      "title": "試薬・器具の準備",
+      "offsetMin": 0,
+      "durationMin": 20,
+      "kind": "flex"
+    },
+    {
+      "title": "PCR セットアップ",
+      "offsetMin": 20,
+      "durationMin": 25,
+      "kind": "flex"
+    },
+    {
+      "title": "サーマルサイクラー稼働",
+      "offsetMin": 45,
+      "durationMin": 90,
+      "kind": "fixed"
+    },
+    {
+      "title": "ゲル作製",
+      "offsetMin": 60,
+      "durationMin": 30,
+      "kind": "flex"
+    },
+    {
+      "title": "電気泳動",
+      "offsetMin": 140,
+      "durationMin": 40,
+      "kind": "flex"
+    },
+    {
+      "title": "撮影・記録",
+      "offsetMin": 185,
+      "durationMin": 20,
+      "kind": "flex"
+    }
+  ]
+}

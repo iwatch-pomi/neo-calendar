@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/open_url.dart';
 import '../../../core/theme.dart';
 import '../../../core/time_utils.dart';
 import '../../../core/undo.dart';
@@ -8,6 +9,7 @@ import '../../../data/models.dart';
 import '../../../data/providers.dart';
 import '../../calendar/calendar_actions.dart';
 import '../addon.dart';
+import '../store/store_pack_service.dart';
 import 'plan_pack_editor.dart';
 
 /// 予定パック：複数の予定を事前にまとめておき、ボタン一つで
@@ -122,8 +124,20 @@ class PlanPackHomeScreen extends ConsumerWidget {
     final neo = context.neo;
     final packs = ref.watch(planPacksProvider).value ?? const <PlanPack>[];
     final now = ref.watch(clockProvider)();
+    final storeUrl = ref.watch(addonStoreUrlProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('複数予定の一括登録')),
+      appBar: AppBar(
+        title: const Text('複数予定の一括登録'),
+        actions: [
+          if (storeUrl.isNotEmpty)
+            TextButton.icon(
+              key: const ValueKey('plan-pack-store'),
+              onPressed: () => openUrl(context, '$storeUrl/#packs'),
+              icon: const Icon(Icons.storefront_rounded, size: 18),
+              label: const Text('ストアで探す'),
+            ),
+        ],
+      ),
       body: packs.isEmpty
           ? Center(
               child: Text('まだ予定パックがありません', style: TextStyle(color: neo.subtle)),

@@ -13,6 +13,9 @@ import 'package:firebase_core/firebase_core.dart';
 /// AIアシスタント（有料アドオン）：
 /// - `REVENUECAT_IOS_API_KEY` … RevenueCat の iOS 用の公開 API キー（appl_ で始まる。秘密の鍵ではない）
 /// - `PRIVACY_POLICY_URL`     … プライバシーポリシーを公開した URL
+///
+/// アドオンストア（Webサイト。store/ を Firebase Hosting に公開したもの）：
+/// - `ADDON_STORE_URL` … ストアの URL。省くと `https://<FIREBASE_PROJECT_ID>.web.app` を使う
 class Env {
   const Env._();
 
@@ -37,6 +40,18 @@ class Env {
     'REVENUECAT_IOS_API_KEY',
   );
   static const privacyPolicyUrl = String.fromEnvironment('PRIVACY_POLICY_URL');
+
+  static const _addonStoreUrl = String.fromEnvironment('ADDON_STORE_URL');
+
+  /// アドオンストアの URL（末尾の / なし）。分からなければ空。
+  static String get addonStoreUrl {
+    final url = _addonStoreUrl.isNotEmpty
+        ? _addonStoreUrl
+        : firebaseProjectId.isNotEmpty
+        ? 'https://$firebaseProjectId.web.app'
+        : '';
+    return url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+  }
 
   /// 利用規約（Apple の標準の使用許諾契約）。
   static const termsUrl =

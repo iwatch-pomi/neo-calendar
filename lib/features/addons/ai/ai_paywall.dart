@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/env.dart';
+import '../../../core/open_url.dart';
 import '../../../core/theme.dart';
 import '../../../core/undo.dart';
 import '../../../core/widgets.dart';
@@ -50,12 +50,6 @@ Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref) async {
 Future<void> openPaywall(BuildContext context) =>
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const AiPaywallScreen()));
-
-Future<void> openUrl(BuildContext context, String url) async {
-  if (url.isEmpty || !await launchUrl(Uri.parse(url))) {
-    if (context.mounted) showMessage(context, 'ページを開けませんでした');
-  }
-}
 
 final _offersProvider = FutureProvider.autoDispose<List<PlanOffer>>(
   (ref) => ref.read(billingServiceProvider).offers(),

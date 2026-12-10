@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/open_url.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import 'addon_request.dart';
+import 'store/store_pack_service.dart';
 
 /// 「他のアドオンを探す」：ほしいアドオンを開発者に伝える。
 class AddonRequestScreen extends ConsumerStatefulWidget {
@@ -75,6 +77,8 @@ class _AddonRequestScreenState extends ConsumerState<AddonRequestScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
+          if (ref.watch(addonStoreUrlProvider).isNotEmpty)
+            const AddonStoreCard(),
           NeoCard(
             color: neo.primarySoft,
             child: Row(
@@ -193,5 +197,56 @@ class _AddonRequestScreenState extends ConsumerState<AddonRequestScreen> {
         style: TextStyle(color: neo.subtle, fontSize: 12, height: 1.6),
       ),
     ];
+  }
+}
+
+/// アドオンストア（外部サイト）への入口。
+class AddonStoreCard extends ConsumerWidget {
+  const AddonStoreCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final neo = context.neo;
+    final url = ref.watch(addonStoreUrlProvider);
+    return NeoCard(
+      key: const ValueKey('addon-store-open'),
+      margin: const EdgeInsets.only(bottom: 14),
+      onTap: () => openUrl(context, url),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: neo.primary,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.storefront_rounded, color: Colors.white),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'アドオンストアを見る',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: neo.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'アドオンや予定パックを見て、そのまま追加できます',
+                  style: TextStyle(color: neo.subtle, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.open_in_new_rounded, color: neo.subtle, size: 20),
+        ],
+      ),
+    );
   }
 }
