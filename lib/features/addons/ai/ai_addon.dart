@@ -25,6 +25,17 @@ class AiAssistantAddon extends CalendarAddon {
   IconData get icon => Icons.auto_awesome_rounded;
   @override
   Color get color => const Color(0xFF7C5CDB);
+  @override
+  List<AddonPreview> get previews => const [
+    AddonPreview(
+      'assets/addon_previews/ai_assistant_1.webp',
+      '話しかけるだけで、AIが空き時間に予定を入れます。元に戻すこともできます',
+    ),
+    AddonPreview(
+      'assets/addon_previews/ai_assistant_2.webp',
+      'ホームに今日のおすすめ。「AIで更新」でAIが考え直します',
+    ),
+  ];
 
   @override
   Widget buildHome(BuildContext context) => const AiChatScreen();

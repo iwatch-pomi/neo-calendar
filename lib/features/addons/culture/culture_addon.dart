@@ -32,6 +32,13 @@ class CultureAddon extends CalendarAddon {
   IconData get icon => Icons.science_outlined;
   @override
   Color get color => NeoColors.light.primary;
+  @override
+  List<AddonPreview> get previews => const [
+    AddonPreview(
+      'assets/addon_previews/culture_1.webp',
+      '継代の系統をツリーで管理。次回の継代はずらせない予定として入ります',
+    ),
+  ];
 
   @override
   Widget buildHome(BuildContext context) => const CultureHomeScreen();

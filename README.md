@@ -90,6 +90,8 @@ lib/
     auth/                         サインイン
     addons/                       アドオン基盤、予定の自動調整、Googleカレンダー連携、予定パック、継代培養管理、AIアシスタント
 test/                             単体テスト・ウィジェットテスト
+assets/addon_previews/            アドオン一覧のプレビュー画像
+tool/preview_main.dart            プレビュー画像を撮るための起動ファイル（Googleカレンダー接続済み・ライト加入済みのデモ）
 functions/                        AIアシスタントのサーバー（Cloud Functions。`npm test` でテスト）
 firestore.rules                   セキュリティルール（本人のデータのみ読み書き可。AI の利用量・プランはサーバーだけが書く）
 ```
@@ -99,7 +101,9 @@ firestore.rules                   セキュリティルール（本人のデー�
    （`buildHome` に専用画面、`quickActions` にタイムラインの「＋」メニューの項目、`defaultEnabled` で最初から有効にするか）。
    アドオン固有の設定は `CalendarRepository.setAddonConfig` で保存し、`addonConfigProvider` で読めます。
 2. `lib/features/addons/addon_registry.dart` の `addonRegistry` に追加する。
-3. 複数の予定をまとめて作る場合は `expandTemplate`（`features/scheduler/template_expander.dart`）を使い、
+3. アドオン一覧に出すプレビュー画像を `assets/addon_previews/<アドオンID>_<番号>.webp` に置き、`previews` に説明と一緒に書く
+   （`flutter build web -t tool/preview_main.dart --no-web-resources-cdn` で起動して撮り、使うところだけを切り抜く）。
+4. 複数の予定をまとめて作る場合は `expandTemplate`（`features/scheduler/template_expander.dart`）を使い、
    `groupId` を付けると「まとめて移動・削除」が使えます。
 
 ## 開発

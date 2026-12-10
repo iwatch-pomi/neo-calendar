@@ -36,6 +36,21 @@ class GoogleCalendarAddon extends CalendarAddon {
   IconData get icon => Icons.event_note_rounded;
   @override
   Color get color => NeoColors.light.primary;
+  @override
+  List<AddonPreview> get previews => const [
+    AddonPreview(
+      'assets/addon_previews/google_calendar_1.webp',
+      'Googleの予定が「ずらせない予定」として並びます',
+    ),
+    AddonPreview(
+      'assets/addon_previews/google_calendar_2.webp',
+      '時間やタイトルを変えると、Googleにも反映されます',
+    ),
+    AddonPreview(
+      'assets/addon_previews/google_calendar_3.webp',
+      '取り込むカレンダーを選べます。アプリを開くたびに自動で同期',
+    ),
+  ];
 
   @override
   Widget buildHome(BuildContext context) => const GoogleCalendarScreen();

@@ -7,6 +7,8 @@ import 'package:neo_calendar/data/demo_seed.dart';
 import 'package:neo_calendar/data/memory_repository.dart';
 import 'package:neo_calendar/data/models.dart';
 import 'package:neo_calendar/data/providers.dart';
+import 'package:neo_calendar/features/addons/addon_registry.dart';
+import 'package:neo_calendar/features/addons/addons_screen.dart';
 import 'package:neo_calendar/features/addons/shift/shift_addon.dart';
 import 'package:neo_calendar/features/calendar/widgets/day_agenda.dart';
 import 'package:neo_calendar/features/calendar/widgets/day_timeline.dart';
@@ -216,17 +218,65 @@ void main() {
     await tester.tap(find.text('アドオン'));
     await tester.pumpAndSettle();
     expect(find.text('複数予定の一括登録'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('微生物実験の培養管理'),
+      200,
+      scrollable: _addonList,
+    );
     expect(find.text('微生物実験の培養管理'), findsOneWidget);
 
+    await tester.scrollUntilVisible(
+      find.text('複数予定の一括登録'),
+      -200,
+      scrollable: _addonList,
+    );
     await tester.tap(find.text('複数予定の一括登録'));
     await tester.pumpAndSettle();
     expect(find.text('実験の日（PCR → 電気泳動）'), findsOneWidget);
+  });
+
+  testWidgets('アドオン一覧のプレビュー画像を大きく見られ、そこからオンにできる', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('アドオン'));
+    await tester.pumpAndSettle();
+    // すべてのアドオンに、使い方の分かる画像がある
+    for (final addon in addonRegistry) {
+      expect(addon.previews, isNotEmpty, reason: addon.id);
+    }
+    expect(
+      find.byKey(const ValueKey('addon-preview-auto_shift-0')),
+      findsOneWidget,
+    );
+
+    // オフのアドオン（Googleカレンダー連携）の2枚目を開く
+    await tester.tap(
+      find.byKey(const ValueKey('addon-preview-google_calendar-1')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('時間やタイトルを変えると、Googleにも反映されます'), findsOneWidget);
+    // めくると次の説明になる
+    await tester.drag(find.byType(PageView), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('取り込むカレンダーを選べます。アプリを開くたびに自動で同期'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('addon-preview-enable')));
+    await tester.pumpAndSettle();
+    expect(
+      await repo.watchAddonEnabled().first,
+      containsPair('google_calendar', true),
+    );
+    expect(find.text('開く'), findsOneWidget);
   });
 
   testWidgets('培養管理：系統ツリーから継代すると、次回継代がずらせない予定になる', (tester) async {
     await pumpApp(tester);
     await tester.tap(find.text('アドオン'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('微生物実験の培養管理'),
+      200,
+      scrollable: _addonList,
+    );
     await tester.tap(find.text('微生物実験の培養管理'));
     await tester.pumpAndSettle();
     expect(find.text('E. coli BL21'), findsOneWidget);
@@ -266,3 +316,11 @@ void main() {
     expect(p5.start, DateTime(2026, 12, 3, 10, 40));
   });
 }
+
+/// アドオン一覧の縦のスクロール（プレビュー画像の横のスクロールと区別する）。
+final _addonList = find.descendant(
+  of: find.byType(AddonsScreen),
+  matching: find.byWidgetPredicate(
+    (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+  ),
+);

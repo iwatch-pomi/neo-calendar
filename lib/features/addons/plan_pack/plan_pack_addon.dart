@@ -31,6 +31,17 @@ class PlanPackAddon extends CalendarAddon {
   IconData get icon => Icons.dashboard_customize_rounded;
   @override
   Color get color => NeoColors.light.primary;
+  @override
+  List<AddonPreview> get previews => const [
+    AddonPreview(
+      'assets/addon_previews/plan_pack_1.webp',
+      '実験の手順など、いつも一緒に入れる予定をパックにしておけます',
+    ),
+    AddonPreview(
+      'assets/addon_previews/plan_pack_2.webp',
+      '開始の日時を選ぶだけで、まとめてカレンダーに登録',
+    ),
+  ];
 
   @override
   Widget buildHome(BuildContext context) => const PlanPackHomeScreen();

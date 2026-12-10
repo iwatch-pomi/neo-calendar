@@ -42,6 +42,17 @@ class ShiftAddon extends CalendarAddon {
   IconData get icon => Icons.more_time_rounded;
   @override
   Color get color => NeoColors.light.primary;
+  @override
+  List<AddonPreview> get previews => const [
+    AddonPreview(
+      'assets/addon_previews/auto_shift_1.webp',
+      '遅れたら、画面の下の「+15分」などを押すだけ',
+    ),
+    AddonPreview(
+      'assets/addon_previews/auto_shift_2.webp',
+      'ずらせる予定がまとめて後ろへ。ずらせない予定はそのまま。元に戻すこともできます',
+    ),
+  ];
 
   /// アプリの中心機能なので、最初から有効にしておく。
   @override

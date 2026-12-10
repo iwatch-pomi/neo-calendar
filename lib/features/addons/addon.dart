@@ -17,6 +17,17 @@ class QuickAction {
   run;
 }
 
+/// アドオン一覧に出す、使っているところの画像。
+class AddonPreview {
+  const AddonPreview(this.asset, this.caption);
+
+  /// assets/addon_previews/ の画像。
+  final String asset;
+
+  /// 画像の下に出す説明。
+  final String caption;
+}
+
 /// カレンダーを自分向けにカスタムする「アドオン」。
 ///
 /// 現在はアプリに組み込まれたアドオンのみ（[addonRegistry] に登録）。
@@ -34,6 +45,9 @@ abstract class CalendarAddon {
   String get description;
   IconData get icon;
   Color get color;
+
+  /// アドオン一覧に出す、使い方の分かる画像（左から順に）。
+  List<AddonPreview> get previews => const [];
 
   /// まだユーザーが有効／無効を選んでいないときに有効とみなすか。
   bool get defaultEnabled => false;

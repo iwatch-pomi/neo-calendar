@@ -68,6 +68,7 @@ class _AddonRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final neo = context.neo;
+    final previews = addon.previews;
     return NeoCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       onTap: enabled
@@ -75,36 +76,240 @@ class _AddonRow extends ConsumerWidget {
                 Navigator.of(context)
                     .push(MaterialPageRoute<void>(builder: addon.buildHome))
           : () => showMessage(context, 'スイッチをオンにすると使えます'),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          IconBadge(icon: addon.icon, color: addon.color, size: 28),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  addon.name,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                    color: neo.ink,
+          Row(
+            children: [
+              IconBadge(icon: addon.icon, color: addon.color, size: 28),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      addon.name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: neo.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      addon.tagline,
+                      style: TextStyle(color: neo.subtle, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: enabled,
+                onChanged: (v) =>
+                    ref.read(repositoryProvider).setAddonEnabled(addon.id, v),
+              ),
+            ],
+          ),
+          if (previews.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: _thumbHeight,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.only(right: 6),
+                itemCount: previews.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, i) => _Thumbnail(
+                  key: ValueKey('addon-preview-${addon.id}-$i'),
+                  preview: previews[i],
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      fullscreenDialog: true,
+                      builder: (_) =>
+                          AddonPreviewScreen(addon: addon, initialIndex: i),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  addon.tagline,
-                  style: TextStyle(color: neo.subtle, fontSize: 12),
-                ),
-              ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+const _thumbHeight = 132.0;
+
+class _Thumbnail extends StatelessWidget {
+  const _Thumbnail({super.key, required this.preview, required this.onTap});
+  final AddonPreview preview;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return Semantics(
+      button: true,
+      label: '画像を大きく見る：${preview.caption}',
+      child: GestureDetector(
+        onTap: onTap,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: neo.grid),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(9),
+            child: Image.asset(
+              preview.asset,
+              height: _thumbHeight,
+              cacheHeight: (_thumbHeight * dpr).round(),
+              fit: BoxFit.contain,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => SizedBox(
+                width: _thumbHeight,
+                child: Icon(Icons.image_outlined, color: neo.subtle),
+              ),
             ),
           ),
-          Switch(
-            value: enabled,
-            onChanged: (v) =>
-                ref.read(repositoryProvider).setAddonEnabled(addon.id, v),
-          ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+/// アドオンのプレビュー画像を大きく見る画面。左右にめくれる。
+class AddonPreviewScreen extends ConsumerStatefulWidget {
+  const AddonPreviewScreen({
+    super.key,
+    required this.addon,
+    this.initialIndex = 0,
+  });
+
+  final CalendarAddon addon;
+  final int initialIndex;
+
+  @override
+  ConsumerState<AddonPreviewScreen> createState() => _AddonPreviewScreenState();
+}
+
+class _AddonPreviewScreenState extends ConsumerState<AddonPreviewScreen> {
+  late final _pages = PageController(initialPage: widget.initialIndex);
+  late int _index = widget.initialIndex;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    final addon = widget.addon;
+    final previews = addon.previews;
+    final enabledMap = ref.watch(addonEnabledProvider).value ?? const {};
+    final enabled = enabledMap[addon.id] ?? addon.defaultEnabled;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(addon.name),
+        leading: IconButton(
+          tooltip: '閉じる',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: PageView.builder(
+                controller: _pages,
+                itemCount: previews.length,
+                onPageChanged: (i) => setState(() => _index = i),
+                itemBuilder: (context, i) => Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                  child: Center(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: neo.grid),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(13),
+                        child: Image.asset(
+                          previews[i].asset,
+                          fit: BoxFit.contain,
+                          semanticLabel: previews[i].caption,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (previews.length > 1)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < previews.length; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: i == _index ? 18 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i == _index ? neo.primary : neo.grid,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                ],
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
+              child: Text(
+                previews.isEmpty ? '' : previews[_index].caption,
+                key: const ValueKey('addon-preview-caption'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: neo.ink, fontSize: 14, height: 1.6),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: enabled
+                  ? OutlinedButton(
+                      onPressed: () => Navigator.of(context)
+                        ..pop()
+                        ..push(
+                          MaterialPageRoute<void>(builder: addon.buildHome),
+                        ),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      child: const Text('開く'),
+                    )
+                  : FilledButton(
+                      key: const ValueKey('addon-preview-enable'),
+                      onPressed: () async {
+                        await ref
+                            .read(repositoryProvider)
+                            .setAddonEnabled(addon.id, true);
+                        if (context.mounted) {
+                          showMessage(context, '${addon.name}をオンにしました');
+                        }
+                      },
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      child: const Text('オンにする'),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
