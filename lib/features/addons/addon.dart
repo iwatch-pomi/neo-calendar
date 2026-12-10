@@ -35,6 +35,9 @@ abstract class CalendarAddon {
   IconData get icon;
   Color get color;
 
+  /// まだユーザーが有効／無効を選んでいないときに有効とみなすか。
+  bool get defaultEnabled => false;
+
   /// アドオンの専用画面。
   Widget buildHome(BuildContext context);
 

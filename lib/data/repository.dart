@@ -19,6 +19,12 @@ abstract class CalendarRepository {
   Stream<Map<String, bool>> watchAddonEnabled();
   Future<void> setAddonEnabled(String addonId, bool enabled);
 
+  /// アドオンごとの設定（アドオンID → 設定値のMap）。
+  Stream<Map<String, Map<String, Object?>>> watchAddonConfigs();
+
+  /// アドオンの設定を更新する（渡したキーだけ上書き）。
+  Future<void> setAddonConfig(String addonId, Map<String, Object?> config);
+
   Stream<List<PlanPack>> watchPlanPacks();
   Future<void> savePlanPack(PlanPack pack);
   Future<void> deletePlanPack(String id);

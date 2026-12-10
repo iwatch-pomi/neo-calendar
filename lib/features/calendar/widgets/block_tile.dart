@@ -50,8 +50,7 @@ class BlockTile extends StatelessWidget {
       fontSize: tiny ? 10.5 : (compact ? 12 : 13.5),
       fontWeight: FontWeight.w600,
       height: 1.2,
-      color: neo.ink,
-      decoration: done ? TextDecoration.lineThrough : null,
+      color: done ? neo.subtle : neo.ink,
     );
     final subStyle = TextStyle(
       fontSize: tiny ? 10 : 11,
@@ -125,16 +124,17 @@ class BlockTile extends StatelessWidget {
     }
 
     return Opacity(
-      opacity: done ? 0.5 : 1,
+      opacity: done ? 0.75 : 1,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         height: height,
         decoration: BoxDecoration(
-          // 色は塗りだけ。進行中・ドラッグ中のときだけ細いグレーの線で囲む
-          color: neo.blockFill(fixed),
-          borderRadius: BorderRadius.circular(6),
+          // 固定＝白＋薄い枠、ずらせる＝薄いグリーン、完了＝薄い水色。
+          // 進行中・ドラッグ中は緑の線で囲む
+          color: neo.eventFill(block),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: lifted || isCurrent ? neo.subtle : Colors.transparent,
+            color: lifted || isCurrent ? neo.primary : neo.eventBorder(block),
             width: lifted ? 1.5 : 1,
           ),
         ),

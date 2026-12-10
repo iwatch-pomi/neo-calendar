@@ -131,13 +131,29 @@ class FirestoreRepository implements CalendarRepository {
   @override
   Stream<Map<String, bool>> watchAddonEnabled() => _addons.snapshots().map(
     (s) => {
-      for (final d in s.docs) d.id: (d.data()['enabled'] as bool?) ?? false,
+      // 設定だけ保存されていて有効／無効が未設定のアドオンは含めない
+      for (final d in s.docs)
+        if (d.data()['enabled'] is bool) d.id: d.data()['enabled'] as bool,
     },
   );
 
   @override
   Future<void> setAddonEnabled(String addonId, bool enabled) =>
       _addons.doc(addonId).set({'enabled': enabled}, SetOptions(merge: true));
+
+  @override
+  Stream<Map<String, Map<String, Object?>>> watchAddonConfigs() =>
+      _addons.snapshots().map(
+        (s) => {
+          for (final d in s.docs)
+            if (d.data()['config'] is Map)
+              d.id: Map<String, Object?>.from(d.data()['config'] as Map),
+        },
+      );
+
+  @override
+  Future<void> setAddonConfig(String addonId, Map<String, Object?> config) =>
+      _addons.doc(addonId).set({'config': config}, SetOptions(merge: true));
 
   @override
   Stream<List<PlanPack>> watchPlanPacks() => _packs.snapshots().map(

@@ -363,7 +363,7 @@ class _CultureCard extends ConsumerWidget {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: neo.fixedFill,
-                  border: Border.all(color: neo.fixed, width: 1.5),
+                  border: Border.all(color: neo.fixedBorder),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(

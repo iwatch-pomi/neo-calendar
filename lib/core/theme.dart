@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/models.dart';
+
 /// NeoCalendar独自の色トークン。
 ///
-/// 余白と文字で見せるシンプルなデザイン：
-/// - ごく薄いグレーの背景に白いカード。部品は薄い線で区切る（影は使わない）
-/// - 選択中は黒いピル、補足は小さなグレーの文字
-/// - 色が付くのは予定だけ：
-///   - ずらせない予定（fixed）＝ 薄めの赤
-///   - ずらせる予定（flex）　＝ 薄めの水色
+/// 白をメインに、余白と文字のメリハリで見せるデザイン：
+/// - 背景は純白、アクセントは落ち着いたグリーン、文字はチャコール
+/// - 部品は薄いグレーの線で区切る（影は使わない）
+/// - 予定：固定＝白＋薄いグレーの枠、ずらせる予定＝ごく薄いグリーン、完了＝ごく薄い水色
 @immutable
 class NeoColors extends ThemeExtension<NeoColors> {
   const NeoColors({
@@ -15,8 +15,10 @@ class NeoColors extends ThemeExtension<NeoColors> {
     required this.primarySoft,
     required this.fixed,
     required this.fixedFill,
+    required this.fixedBorder,
     required this.flex,
     required this.flexFill,
+    required this.doneFill,
     required this.nowLine,
     required this.line,
     required this.grid,
@@ -26,23 +28,29 @@ class NeoColors extends ThemeExtension<NeoColors> {
     required this.subtle,
   });
 
-  /// 強調色（黒）。選択中・主要ボタンなど。
+  /// メインカラー（落ち着いたグリーン）。選択中・主要ボタンなど。
   final Color primary;
 
-  /// 選択中の背景などに使うごく薄いグレー。
+  /// ごく薄いグリーン（ピルの背景など）。
   final Color primarySoft;
 
-  /// ずらせない予定のアイコン・文字の色。
+  /// ずらせない予定のアイコン・補足の色（グレー）。
   final Color fixed;
 
-  /// ずらせない予定の塗り（薄めの赤）。
+  /// ずらせない予定の塗り（白）。
   final Color fixedFill;
 
-  /// ずらせる予定のアイコン・文字の色。
+  /// ずらせない予定の枠（薄いグレー）。
+  final Color fixedBorder;
+
+  /// ずらせる予定のアイコンの色（グリーン）。
   final Color flex;
 
-  /// ずらせる予定の塗り（薄めの水色）。
+  /// ずらせる予定の塗り（ごく薄いグリーン）。
   final Color flexFill;
+
+  /// 完了した予定の塗り（ごく薄い水色）。
+  final Color doneFill;
   final Color nowLine;
 
   /// 部品の輪郭線（薄いグレーの細い線）。
@@ -51,7 +59,7 @@ class NeoColors extends ThemeExtension<NeoColors> {
   /// 時刻の罫線・区切り線（さらに薄い線）。
   final Color grid;
 
-  /// 画面の背景（ごく薄いグレー）。
+  /// 画面の背景（純白）。
   final Color timelineBg;
 
   /// カードの背景（白）。
@@ -60,30 +68,38 @@ class NeoColors extends ThemeExtension<NeoColors> {
   final Color subtle;
 
   static const light = NeoColors(
-    primary: Color(0xFF1D1D1F),
-    primarySoft: Color(0xFFEDEDEA),
-    fixed: Color(0xFF1D1D1F),
-    fixedFill: Color(0xFFFBE3E1),
-    flex: Color(0xFF1D1D1F),
-    flexFill: Color(0xFFDFEEFB),
-    nowLine: Color(0xFF1D1D1F),
-    line: Color(0xFFE6E5E0),
-    grid: Color(0xFFEAE9E4),
-    timelineBg: Color(0xFFF6F6F3),
+    primary: Color(0xFF18A783),
+    primarySoft: Color(0xFFE8F6F1),
+    fixed: Color(0xFF80868B),
+    fixedFill: Color(0xFFFFFFFF),
+    fixedBorder: Color(0xFFE3E5E8),
+    flex: Color(0xFF18A783),
+    flexFill: Color(0xFFEAF6F1),
+    doneFill: Color(0xFFEEF4FB),
+    nowLine: Color(0xFF18A783),
+    line: Color(0xFFE3E5E8),
+    grid: Color(0xFFF1F3F4),
+    timelineBg: Color(0xFFFFFFFF),
     card: Color(0xFFFFFFFF),
-    ink: Color(0xFF1D1D1F),
-    subtle: Color(0xFF8A8A8E),
+    ink: Color(0xFF202124),
+    subtle: Color(0xFF80868B),
   );
 
-  /// 予定のアイコン・文字の色。
+  /// 予定の種類ごとのアイコンの色。
   Color blockColor(bool fixed) => fixed ? this.fixed : flex;
 
-  /// 予定の塗り（ずらせない＝薄めの赤、ずらせる＝薄めの水色）。
+  /// 予定の種類ごとの塗り（固定＝白、ずらせる＝ごく薄いグリーン）。
   Color blockFill(bool fixed) => fixed ? fixedFill : flexFill;
 
-  /// 月表示の小さな点など、塗りでは見えにくい場所に使う少し濃い赤・水色。
-  Color blockMark(bool fixed) =>
-      fixed ? const Color(0xFFF28B82) : const Color(0xFF8AB4F8);
+  /// 予定1件の塗り（完了なら水色）。
+  Color eventFill(Block b) => b.isDone ? doneFill : blockFill(b.isFixed);
+
+  /// 予定1件の枠（固定だけ薄いグレーの枠、ほかは塗りだけ）。
+  Color eventBorder(Block b) =>
+      b.isFixed && !b.isDone ? fixedBorder : Colors.transparent;
+
+  /// 月表示の小さな点（固定＝グレー、ずらせる＝グリーン）。
+  Color blockMark(bool fixed) => fixed ? const Color(0xFFBDC1C6) : primary;
 
   /// 薄いグレーの細い枠。
   Border get outline => Border.all(color: line);
@@ -103,11 +119,11 @@ extension NeoThemeX on BuildContext {
 ThemeData buildTheme() {
   const neo = NeoColors.light;
   final scheme = ColorScheme.fromSeed(seedColor: neo.primary).copyWith(
-    // 予定以外はモノクロ（白・黒・グレー）に揃える
+    // 副次色もメインのグリーンに揃える
     primary: neo.primary,
     onPrimary: Colors.white,
     primaryContainer: neo.primarySoft,
-    onPrimaryContainer: neo.ink,
+    onPrimaryContainer: neo.primary,
     secondary: neo.primary,
     onSecondary: Colors.white,
     secondaryContainer: neo.primarySoft,
@@ -125,7 +141,7 @@ ThemeData buildTheme() {
     surfaceContainerLow: neo.card,
     surfaceContainer: neo.card,
     surfaceContainerHigh: neo.card,
-    surfaceContainerHighest: neo.primarySoft,
+    surfaceContainerHighest: neo.grid,
     outline: neo.line,
     outlineVariant: neo.grid,
     error: neo.ink,
@@ -187,7 +203,7 @@ ThemeData buildTheme() {
       shape: shape,
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: Color(0xFF202124),
+      backgroundColor: Color(0xFF18A783),
       foregroundColor: Colors.white,
       // 通常のFABは丸、文字付きのFABは角丸の横長になる
       shape: StadiumBorder(),
@@ -213,7 +229,7 @@ ThemeData buildTheme() {
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: neo.ink),
+      style: TextButton.styleFrom(foregroundColor: neo.primary),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(foregroundColor: neo.ink),
@@ -246,13 +262,13 @@ ThemeData buildTheme() {
       ),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? Colors.white : neo.ink,
-      ),
+      thumbColor: WidgetStateProperty.all(Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? neo.primary : neo.card,
+        (s) => s.contains(WidgetState.selected) ? neo.primary : neo.grid,
       ),
-      trackOutlineColor: WidgetStateProperty.all(neo.line),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? neo.primary : neo.line,
+      ),
     ),
     checkboxTheme: CheckboxThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
@@ -272,7 +288,7 @@ ThemeData buildTheme() {
     snackBarTheme: SnackBarThemeData(
       backgroundColor: neo.ink,
       contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
-      actionTextColor: Colors.white,
+      actionTextColor: const Color(0xFF7DDBC0),
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
@@ -323,7 +339,7 @@ ThemeData buildTheme() {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: neo.ink, width: 1.5),
+        borderSide: BorderSide(color: neo.primary, width: 1.5),
       ),
     ),
   );

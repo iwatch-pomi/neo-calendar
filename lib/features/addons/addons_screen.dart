@@ -30,7 +30,10 @@ class AddonsScreen extends ConsumerWidget {
             ),
             SectionLabel('アドオン一覧', count: addonRegistry.length),
             for (final addon in addonRegistry)
-              _AddonRow(addon: addon, enabled: enabled[addon.id] ?? false),
+              _AddonRow(
+                addon: addon,
+                enabled: enabled[addon.id] ?? addon.defaultEnabled,
+              ),
             const SizedBox(height: 4),
             NeoCard(
               onTap: () => showMessage(context, '新しいアドオンは準備中です'),

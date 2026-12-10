@@ -22,13 +22,13 @@ class SettingsScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
+          padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
           children: [
-            const PageHeader(
-              padding: EdgeInsets.fromLTRB(6, 12, 0, 4),
-              title: '設定',
+            const PageHeader(title: '設定'),
+            const SectionLabel(
+              'アカウント',
+              padding: EdgeInsets.fromLTRB(20, 24, 20, 8),
             ),
-            const SectionLabel('アカウント'),
             _Group(
               children: [
                 _Row(
@@ -48,9 +48,25 @@ class SettingsScreen extends ConsumerWidget {
                   ),
               ],
             ),
-            const SectionLabel('表示'),
+            const SectionLabel(
+              '表示',
+              padding: EdgeInsets.fromLTRB(20, 24, 20, 8),
+            ),
             _Group(
               children: [
+                _Row(
+                  icon: Icons.view_agenda_outlined,
+                  title: 'ホームの表示',
+                  trailing: PillSelector<HomeView>(
+                    compact: true,
+                    options: const [
+                      (HomeView.list, 'リスト'),
+                      (HomeView.timeline, 'タイムライン'),
+                    ],
+                    selected: settings.homeView,
+                    onSelected: notifier.setHomeView,
+                  ),
+                ),
                 _Row(
                   icon: Icons.date_range_outlined,
                   title: '週の開始曜日',
@@ -63,7 +79,10 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            const SectionLabel('アプリについて'),
+            const SectionLabel(
+              'アプリについて',
+              padding: EdgeInsets.fromLTRB(20, 24, 20, 8),
+            ),
             _Group(
               children: [
                 _Row(
@@ -74,10 +93,13 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 16),
-            Text(
-              'ずらせない予定は薄い赤、ずらせる予定は薄い水色で表示します。',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: neo.subtle),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                'ずらせない予定は白い枠、ずらせる予定は薄いグリーンで表示します。',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: neo.subtle),
+              ),
             ),
           ],
         ),
@@ -86,7 +108,7 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// 白いカードに行をまとめ、間を薄い線で区切る。
+/// 行をまとめ、間を薄い線で区切る。
 class _Group extends StatelessWidget {
   const _Group({required this.children});
   final List<Widget> children;
@@ -94,9 +116,11 @@ class _Group extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
-    return NeoCard(
-      margin: EdgeInsets.zero,
-      padding: EdgeInsets.zero,
+    // iOSの設定画面のように、カードの枠は付けず上下の細い線だけで区切る
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.symmetric(horizontal: BorderSide(color: neo.line)),
+      ),
       child: Column(
         children: [
           for (final (i, c) in children.indexed) ...[

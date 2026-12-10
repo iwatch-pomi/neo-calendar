@@ -69,7 +69,7 @@ class IconBadge extends StatelessWidget {
   }
 }
 
-/// 薄いグレーの線で囲んだ小さなボタン（「今日 14:00」「今日へ」など）。
+/// 薄いグリーンの小さなボタン（「今日 14:00」「今日へ」など）。
 class Pill extends StatelessWidget {
   const Pill({
     super.key,
@@ -87,13 +87,10 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
-    final fg = color ?? neo.ink;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: neo.line),
-    );
+    final fg = color ?? neo.primary;
+    const shape = StadiumBorder();
     return Material(
-      color: neo.card,
+      color: color == null ? neo.primarySoft : fg.withValues(alpha: 0.1),
       shape: shape,
       child: InkWell(
         customBorder: shape,
@@ -133,7 +130,11 @@ class PageHeader extends StatelessWidget {
     this.actions = const [],
     this.titleTrailing,
     this.padding = const EdgeInsets.fromLTRB(20, 12, 8, 8),
+    this.onOverlineTap,
   });
+
+  /// 指定すると、上の小さな文字に「⌄」を付けてタップできるようにする。
+  final VoidCallback? onOverlineTap;
 
   final String title;
   final EdgeInsetsGeometry padding;
@@ -161,9 +162,24 @@ class PageHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (overline != null)
-                  Text(
-                    overline!,
-                    style: TextStyle(fontSize: 12, color: neo.subtle),
+                  GestureDetector(
+                    onTap: onOverlineTap,
+                    behavior: HitTestBehavior.opaque,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          overline!,
+                          style: TextStyle(fontSize: 13, color: neo.subtle),
+                        ),
+                        if (onOverlineTap != null)
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: neo.subtle,
+                          ),
+                      ],
+                    ),
                   ),
                 const SizedBox(height: 2),
                 Row(
@@ -206,8 +222,15 @@ class PageHeader extends StatelessWidget {
 
 /// 小さなグレーの見出し＋件数（「未配置 5」など）。
 class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.text, {super.key, this.count, this.trailing});
+  const SectionLabel(
+    this.text, {
+    super.key,
+    this.count,
+    this.trailing,
+    this.padding = const EdgeInsets.fromLTRB(6, 18, 6, 6),
+  });
   final String text;
+  final EdgeInsetsGeometry padding;
   final int? count;
   final Widget? trailing;
 
@@ -215,7 +238,7 @@ class SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final neo = context.neo;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 18, 6, 6),
+      padding: padding,
       child: Row(
         children: [
           Text(
@@ -304,7 +327,7 @@ class RoundCheck extends StatelessWidget {
       onPressed: () => onChanged(!value),
       icon: Icon(
         value ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-        color: value ? neo.ink : neo.subtle.withValues(alpha: 0.7),
+        color: value ? neo.primary : neo.subtle.withValues(alpha: 0.7),
         size: 24,
       ),
     );

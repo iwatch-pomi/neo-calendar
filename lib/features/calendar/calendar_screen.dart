@@ -11,7 +11,7 @@ import '../addons/addon_registry.dart';
 import '../home_shell.dart';
 import 'block_editor.dart';
 import 'week_view.dart';
-import 'widgets/block_tile.dart';
+import 'widgets/event_card.dart';
 
 enum CalendarMode { month, week }
 
@@ -117,8 +117,9 @@ class _MonthView extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
       children: [
-        NeoCard(
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+        // 月のグリッドは枠を付けず、白地に曜日の見出しだけ置く
+        Padding(
+          padding: const EdgeInsets.fromLTRB(0, 4, 0, 4),
           child: Column(
             children: [
               Row(
@@ -157,21 +158,20 @@ class _MonthView extends ConsumerWidget {
             ],
           ),
         ),
+        Divider(height: 1, color: neo.line),
         SectionLabel(
           formatDay(selected),
           count: dayBlocks.length,
           trailing: TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: neo.subtle,
-              visualDensity: VisualDensity.compact,
-            ),
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
             onPressed: () =>
                 ref.read(homeTabProvider.notifier).set(HomeTab.home),
             child: const Text('この日を開く ›'),
           ),
         ),
         if (dayBlocks.isEmpty)
-          NeoCard(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
             child: Text(
               '予定はありません',
               textAlign: TextAlign.center,
@@ -179,12 +179,37 @@ class _MonthView extends ConsumerWidget {
             ),
           )
         else
-          NeoCard(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              children: [for (final b in dayBlocks) _AgendaRow(block: b)],
+          for (final b in dayBlocks)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 52,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 14, left: 4),
+                      child: Text(
+                        hm(b.start),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: neo.subtle,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: EventCard(
+                      block: b,
+                      now: now,
+                      addonIcon: addonById(b.addonId)?.icon,
+                      onTap: () => showBlockEditor(context, block: b),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
       ],
     );
   }
@@ -269,74 +294,4 @@ class _MonthCell extends ConsumerWidget {
     margin: const EdgeInsets.symmetric(horizontal: 1),
     decoration: BoxDecoration(color: c, shape: BoxShape.circle),
   );
-}
-
-class _AgendaRow extends StatelessWidget {
-  const _AgendaRow({required this.block});
-  final Block block;
-
-  @override
-  Widget build(BuildContext context) {
-    final neo = context.neo;
-    final b = block;
-    final accent = neo.blockColor(b.isFixed);
-    final icon = blockIcon(b, addonIcon: addonById(b.addonId)?.icon);
-    return InkWell(
-      onTap: () => showBlockEditor(context, block: b),
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          color: neo.blockFill(b.isFixed),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 44,
-              child: Text(
-                hm(b.start),
-                style: TextStyle(
-                  color: neo.subtle,
-                  fontSize: 13,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-            IconBadge(icon: icon, color: accent, size: 22),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: b.title,
-                      style: TextStyle(
-                        color: b.isFixed ? neo.fixed : neo.ink,
-                        fontWeight: FontWeight.w600,
-                        decoration: b.isDone
-                            ? TextDecoration.lineThrough
-                            : null,
-                      ),
-                    ),
-                    if (b.isFixed)
-                      TextSpan(
-                        text: '（固定）',
-                        style: TextStyle(color: neo.fixed, fontSize: 12),
-                      ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Text(
-              formatDuration(b.duration),
-              style: TextStyle(color: neo.subtle, fontSize: 12),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

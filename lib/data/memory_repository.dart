@@ -13,6 +13,7 @@ class MemoryRepository implements CalendarRepository {
   final Map<String, PlanPack> _packs = {};
   final Map<String, Culture> _cultures = {};
   final Map<String, bool> _addons = {};
+  final Map<String, Map<String, Object?>> _addonConfigs = {};
   final _changes = StreamController<void>.broadcast();
 
   void _notify() => _changes.add(null);
@@ -93,6 +94,23 @@ class MemoryRepository implements CalendarRepository {
   @override
   Future<void> setAddonEnabled(String addonId, bool enabled) async {
     _addons[addonId] = enabled;
+    _notify();
+  }
+
+  @override
+  Stream<Map<String, Map<String, Object?>>> watchAddonConfigs() => _watch(
+    () => {
+      for (final e in _addonConfigs.entries)
+        e.key: Map<String, Object?>.of(e.value),
+    },
+  );
+
+  @override
+  Future<void> setAddonConfig(
+    String addonId,
+    Map<String, Object?> config,
+  ) async {
+    (_addonConfigs[addonId] ??= {}).addAll(config);
     _notify();
   }
 

@@ -7,6 +7,9 @@ import 'package:neo_calendar/data/demo_seed.dart';
 import 'package:neo_calendar/data/memory_repository.dart';
 import 'package:neo_calendar/data/models.dart';
 import 'package:neo_calendar/data/providers.dart';
+import 'package:neo_calendar/features/addons/shift/shift_addon.dart';
+import 'package:neo_calendar/features/calendar/widgets/day_agenda.dart';
+import 'package:neo_calendar/features/calendar/widgets/day_timeline.dart';
 
 void main() {
   final now = DateTime(2026, 12, 1, 10, 40);
@@ -15,13 +18,17 @@ void main() {
 
   setUpAll(() => initializeDateFormatting('ja'));
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    Future<void> Function(MemoryRepository repo)? setup,
+  }) async {
     tester.view.physicalSize = const Size(1179, 2556);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     repo = MemoryRepository();
     seq = 0;
     await seedDemoData(repo, now: now, newId: () => 'seed${seq++}');
+    await setup?.call(repo);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -38,13 +45,72 @@ void main() {
   Future<List<Block>> today() =>
       repo.getBlocks(DateTime(2026, 12, 1), DateTime(2026, 12, 2));
 
-  testWidgets('今日のタイムラインに固定・ずらせる予定とずらしバーが出る', (tester) async {
+  testWidgets('ホームは既定でリスト表示。固定・ずらせる予定とずらしバーが出る', (tester) async {
     await pumpApp(tester);
     expect(find.text('2026年12月'), findsOneWidget);
     expect(find.text('12月1日(火)'), findsOneWidget);
     expect(find.text('研究室ミーティング'), findsOneWidget);
     expect(find.text('+15分'), findsOneWidget);
     expect(find.textContaining('未配置 5件'), findsOneWidget);
+    expect(find.byType(DayAgenda), findsOneWidget);
+    // 予定の隙間には「空き」の行、今日なら「いま」の線が入る
+    expect(find.textContaining('空き '), findsWidgets);
+    expect(find.text('10:40'), findsOneWidget);
+  });
+
+  testWidgets('表示切替でタイムラインになり、もう一度押すとリストに戻る', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('home-view-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DayTimeline), findsOneWidget);
+    expect(find.byType(DayAgenda), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('home-view-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DayAgenda), findsOneWidget);
+  });
+
+  testWidgets('ずらしの表示を「収納」にすると、時計ボタンから +15分 を押せる', (tester) async {
+    await pumpApp(
+      tester,
+      setup: (repo) => repo.setAddonConfig(ShiftAddon.addonId, {
+        ShiftAddon.displayKey: ShiftDisplay.fab.name,
+      }),
+    );
+    expect(find.text('+15分'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('shift-fab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+15分'));
+    await tester.pumpAndSettle();
+    final report = (await today()).firstWhere(
+      (b) => b.title == 'レポート作成（第3章）続き',
+    );
+    expect(report.start, DateTime(2026, 12, 1, 13, 15));
+    // 押し終えたら収納に戻る
+    expect(find.text('+15分'), findsNothing);
+  });
+
+  testWidgets('アドオン「予定の自動調整」を無効にすると、ずらしの操作が消える', (tester) async {
+    await pumpApp(
+      tester,
+      setup: (repo) => repo.setAddonEnabled(ShiftAddon.addonId, false),
+    );
+    expect(find.text('+15分'), findsNothing);
+    expect(find.byKey(const ValueKey('shift-fab')), findsNothing);
+  });
+
+  testWidgets('検索で予定とタスクが見つかり、予定をタップするとその日を開く', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('検索'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '試薬');
+    await tester.pumpAndSettle();
+    expect(find.text('試薬の発注'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'ゼミ');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ゼミ発表'));
+    await tester.pumpAndSettle();
+    expect(find.text('12月2日(水)'), findsOneWidget);
   });
 
   testWidgets('+15分 を押すとずらせる予定だけが後ろへずれ、元に戻せる', (tester) async {

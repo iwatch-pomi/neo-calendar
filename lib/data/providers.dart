@@ -131,6 +131,10 @@ final addonEnabledProvider = StreamProvider<Map<String, bool>>(
   (ref) => ref.watch(repositoryProvider).watchAddonEnabled(),
 );
 
+final addonConfigProvider = StreamProvider<Map<String, Map<String, Object?>>>(
+  (ref) => ref.watch(repositoryProvider).watchAddonConfigs(),
+);
+
 final planPacksProvider = StreamProvider<List<PlanPack>>(
   (ref) => ref.watch(repositoryProvider).watchPlanPacks(),
 );

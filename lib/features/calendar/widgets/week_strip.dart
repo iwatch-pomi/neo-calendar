@@ -94,34 +94,36 @@ class _DayCell extends StatelessWidget {
             const SizedBox(height: 4),
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              width: 34,
-              height: 34,
+              width: 38,
+              height: 38,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                // 選択日＝黒い丸、今日＝薄い線の丸
+                // 選択日＝緑の丸、今日（未選択）＝緑の文字
                 color: selected ? neo.primary : Colors.transparent,
                 shape: BoxShape.circle,
-                border: today && !selected ? neo.outline : null,
               ),
               child: Text(
                 '${day.day}',
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 17,
                   fontWeight: selected || today
-                      ? FontWeight.w700
-                      : FontWeight.w500,
-                  color: selected ? Colors.white : neo.ink,
+                      ? FontWeight.w600
+                      : FontWeight.w400,
+                  color: selected
+                      ? Colors.white
+                      : (today ? neo.primary : neo.ink),
                 ),
               ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             Container(
-              width: 4,
-              height: 4,
+              width: 5,
+              height: 5,
               decoration: BoxDecoration(
-                color: hasEvents && !selected
-                    ? neo.primary.withValues(alpha: 0.5)
-                    : Colors.transparent,
+                // 予定のある日に点（選択日は緑、ほかはグレー）
+                color: !hasEvents
+                    ? Colors.transparent
+                    : (selected ? neo.primary : const Color(0xFFBDC1C6)),
                 shape: BoxShape.circle,
               ),
             ),

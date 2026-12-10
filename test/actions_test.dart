@@ -242,6 +242,13 @@ void main() {
     });
   });
 
+  test('アドオンの設定は保存したキーだけ上書きされる', () async {
+    final configs = repo.watchAddonConfigs();
+    await repo.setAddonConfig('a', {'display': 'bar', 'size': 1});
+    await repo.setAddonConfig('a', {'display': 'fab'});
+    expect((await configs.first)['a'], {'display': 'fab', 'size': 1});
+  });
+
   test('重なった予定はレーンに分かれる', () {
     final laid = layoutLanes([
       flex('a', t(9), t(10)),

@@ -34,11 +34,13 @@ class HomeShell extends ConsumerWidget {
     final index = ref.watch(homeTabProvider);
     final inboxCount = ref.watch(inboxProvider).length;
 
-    Widget badged(IconData icon) => Badge(
-      isLabelVisible: inboxCount > 0,
-      label: Text('$inboxCount'),
-      child: Icon(icon),
-    );
+    const tabs = [
+      (Icons.home_outlined, Icons.home_rounded, 'ホーム'),
+      (Icons.check_circle_outline_rounded, Icons.check_circle_rounded, 'タスク'),
+      (Icons.calendar_month_outlined, Icons.calendar_month_rounded, 'カレンダー'),
+      (Icons.extension_outlined, Icons.extension_rounded, 'アドオン'),
+      (Icons.settings_outlined, Icons.settings_rounded, '設定'),
+    ];
 
     return Scaffold(
       body: IndexedStack(
@@ -51,42 +53,104 @@ class HomeShell extends ConsumerWidget {
           SettingsScreen(),
         ],
       ),
+      // 白地に細い線。選択中のタブだけ緑のアイコン・文字・下線
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
+          color: neo.card,
           border: Border(top: BorderSide(color: neo.line)),
         ),
-        child: NavigationBar(
-          selectedIndex: index,
-          onDestinationSelected: ref.read(homeTabProvider.notifier).set,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'ホーム',
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 60,
+            child: Row(
+              children: [
+                for (final (i, (icon, selectedIcon, label)) in tabs.indexed)
+                  Expanded(
+                    child: _TabItem(
+                      icon: i == index ? selectedIcon : icon,
+                      label: label,
+                      selected: i == index,
+                      badge: i == HomeTab.tasks && inboxCount > 0,
+                      onTap: () => ref.read(homeTabProvider.notifier).set(i),
+                    ),
+                  ),
+              ],
             ),
-            NavigationDestination(
-              icon: badged(Icons.check_circle_outline_rounded),
-              selectedIcon: badged(Icons.check_circle_rounded),
-              label: 'タスク',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.calendar_month_outlined),
-              selectedIcon: Icon(Icons.calendar_month_rounded),
-              label: 'カレンダー',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.extension_outlined),
-              selectedIcon: Icon(Icons.extension_rounded),
-              label: 'アドオン',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings_rounded),
-              label: '設定',
-            ),
-          ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _TabItem extends StatelessWidget {
+  const _TabItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.badge,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+
+  /// 未配置のタスクがあることを示す小さな緑の丸。
+  final bool badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    final color = selected ? neo.primary : neo.subtle;
+    return InkResponse(
+      onTap: onTap,
+      highlightShape: BoxShape.rectangle,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(icon, color: color, size: 24),
+              if (badge)
+                Positioned(
+                  right: -3,
+                  top: -1,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: neo.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: neo.card, width: 1.5),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: color,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 4),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: selected ? 22 : 0,
+            height: 2.5,
+            decoration: BoxDecoration(
+              color: neo.primary,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
       ),
     );
   }

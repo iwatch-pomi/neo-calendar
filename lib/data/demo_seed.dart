@@ -2,6 +2,7 @@ import '../core/time_utils.dart';
 import '../features/addons/culture/culture_addon.dart';
 import '../features/addons/culture/culture_protocol.dart';
 import '../features/addons/plan_pack/plan_pack_addon.dart';
+import '../features/addons/shift/shift_addon.dart';
 import 'change_set.dart';
 import 'memory_repository.dart';
 import 'models.dart';
@@ -69,6 +70,7 @@ Future<void> seedDemoData(
 
   await repo.apply(ChangeSet(upsertBlocks: blocks, upsertTodos: todos));
 
+  await repo.setAddonEnabled(ShiftAddon.addonId, true);
   await repo.setAddonEnabled(PlanPackAddon.addonId, true);
   await repo.setAddonEnabled(CultureAddon.addonId, true);
 

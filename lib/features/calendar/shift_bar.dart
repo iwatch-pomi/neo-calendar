@@ -8,22 +8,85 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import 'calendar_actions.dart';
 
-ButtonStyle _pillButton(NeoColors neo, {bool strong = false}) =>
-    FilledButton.styleFrom(
-      backgroundColor: strong ? neo.primary : neo.card,
-      foregroundColor: strong ? Colors.white : neo.ink,
-      disabledBackgroundColor: neo.card,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      visualDensity: VisualDensity.compact,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: neo.line),
-      ),
-      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-      elevation: 0,
-    );
+/// 今以降に残っている、ずらせる予定の件数。
+int pendingFlexCount(List<Block> blocks, DateTime now) =>
+    blocks.where((b) => b.isFlex && !b.isDone && b.end.isAfter(now)).length;
 
-/// 画面下の「ずらしバー」。押すと、今以降のずらせる予定をまとめて後ろへずらす。
+/// 「+5分 / +15分 / +30分 / 指定」のボタン列。バーと収納の両方で使う。
+class ShiftChips extends ConsumerWidget {
+  const ShiftChips({super.key, required this.enabled, this.onDone});
+
+  final bool enabled;
+
+  /// ずらし終えた（または指定をキャンセルした）あとに呼ばれる。
+  final VoidCallback? onDone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final neo = context.neo;
+
+    Widget chip(
+      String label,
+      VoidCallback onTap, {
+      Key? key,
+      bool strong = false,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: Material(
+          key: key,
+          color: strong ? neo.primary : neo.primarySoft,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: enabled ? onTap : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: !enabled
+                      ? neo.subtle
+                      : (strong ? Colors.white : neo.primary),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Future<void> shift(Duration d) async {
+      await runShift(context, ref, d);
+      onDone?.call();
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final m in const [5, 15, 30])
+          chip(
+            '+$m分',
+            () => shift(Duration(minutes: m)),
+            key: ValueKey('shift-$m'),
+            strong: m == 15,
+          ),
+        chip('指定', () async {
+          final minutes = await pickCustomShift(context);
+          if (minutes != null && context.mounted) {
+            await shift(Duration(minutes: minutes));
+          } else {
+            onDone?.call();
+          }
+        }),
+      ],
+    );
+  }
+}
+
+/// 画面下の控えめな1行バー。押すと、今以降のずらせる予定をまとめて後ろへずらす。
 class ShiftBar extends ConsumerWidget {
   const ShiftBar({super.key, required this.blocks});
 
@@ -34,9 +97,7 @@ class ShiftBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final neo = context.neo;
     final now = ref.watch(nowTickerProvider).value ?? ref.read(clockProvider)();
-    final pending = blocks
-        .where((b) => b.isFlex && !b.isDone && b.end.isAfter(now))
-        .length;
+    final pending = pendingFlexCount(blocks, now);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -46,98 +107,43 @@ class ShiftBar extends ConsumerWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Icon(Icons.auto_fix_high_rounded, size: 16, color: neo.ink),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      pending == 0
-                          ? 'ずらせる予定はありません'
-                          : '遅れた？ ずらせる予定$pending件を自動で調整',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: neo.ink,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+              Expanded(
+                child: Text(
+                  pending == 0 ? 'ずらせる予定なし' : '遅れた？',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: neo.subtle,
+                    fontWeight: FontWeight.w500,
                   ),
-                  Icon(Icons.lock_rounded, size: 13, color: neo.fixed),
-                  const SizedBox(width: 2),
-                  Text(
-                    'は動きません',
-                    style: TextStyle(fontSize: 11.5, color: neo.subtle),
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  for (final m in const [5, 15, 30])
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: FilledButton(
-                          style: _pillButton(neo, strong: m == 15),
-                          key: ValueKey('shift-$m'),
-                          onPressed: pending == 0
-                              ? null
-                              : () => runShift(
-                                  context,
-                                  ref,
-                                  Duration(minutes: m),
-                                ),
-                          child: Text('+$m分'),
-                        ),
-                      ),
-                    ),
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        visualDensity: VisualDensity.compact,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                      ),
-                      onPressed: pending == 0
-                          ? null
-                          : () => _custom(context, ref),
-                      child: const Text('指定'),
-                    ),
-                  ),
-                ],
-              ),
+              ShiftChips(enabled: pending > 0),
             ],
           ),
         ),
       ),
     );
   }
+}
 
-  Future<void> _custom(BuildContext context, WidgetRef ref) async {
-    final minutes = await showDialog<int>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('どれだけずらす？'),
-        children: [
-          for (final m in const [10, 20, 45, 60, 90, 120])
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, m),
-              child: Text('+${formatDuration(Duration(minutes: m))}'),
-            ),
-        ],
-      ),
-    );
-    if (minutes != null && context.mounted) {
-      await runShift(context, ref, Duration(minutes: minutes));
-    }
-  }
+/// 「指定」で何分ずらすかを選ぶ。
+Future<int?> pickCustomShift(BuildContext context) {
+  return showDialog<int>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('どれだけずらす？'),
+      children: [
+        for (final m in const [10, 20, 45, 60, 90, 120])
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, m),
+            child: Text('+${formatDuration(Duration(minutes: m))}'),
+          ),
+      ],
+    ),
+  );
 }
 
 /// 一括ずらしを実行する（溢れた予定があれば扱いを聞く）。
