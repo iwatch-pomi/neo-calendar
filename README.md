@@ -166,6 +166,7 @@ flutter run -d chrome --dart-define=DEMO=true --dart-define=DEMO_NOW=2026-12-01T
 
 ## App Store への提出
 - **Bundle ID**：`com.iwatchsan.neocalendar`（Android のアプリIDも同じ）
+- **対応端末**：iPhone のみ（iPad 向けのスクリーンショットは不要）
 - **アイコン**：`assets/icon/app_icon.png`。変えたら次のコマンドで各サイズを作り直します。
 
   ```bash
