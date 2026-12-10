@@ -139,6 +139,6 @@ final planPacksProvider = StreamProvider<List<PlanPack>>(
   (ref) => ref.watch(repositoryProvider).watchPlanPacks(),
 );
 
-final culturesProvider = StreamProvider<List<Culture>>(
+final culturesProvider = StreamProvider<List<CultureLine>>(
   (ref) => ref.watch(repositoryProvider).watchCultures(),
 );

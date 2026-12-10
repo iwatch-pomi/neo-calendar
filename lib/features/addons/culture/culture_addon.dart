@@ -4,35 +4,32 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme.dart';
 import '../../../core/time_utils.dart';
 import '../../../core/undo.dart';
-import '../../../data/change_set.dart';
+import '../../../core/widgets.dart';
 import '../../../data/models.dart';
 import '../../../data/providers.dart';
 import '../../calendar/calendar_actions.dart';
-import '../../scheduler/template_expander.dart';
 import '../addon.dart';
-import 'culture_protocol.dart';
+import 'culture_logic.dart';
 
-/// 微生物の培養管理アドオン。
-///
-/// 培養を開始すると、プロトコルに沿った植え継ぎ・観察・回収の予定を
-/// ずらせない予定として一括登録し、進行中の培養と「次の作業」を一覧できる。
+/// 微生物実験の培養管理：継代の系統（ツリー）と、次回継代の予定を管理する。
 class CultureAddon extends CalendarAddon {
   const CultureAddon();
 
-  static const addonId = 'culture';
+  static const addonId = cultureAddonId;
 
   @override
   String get id => addonId;
   @override
   String get name => '微生物実験の培養管理';
   @override
-  String get tagline => '培養スケジュールを一括登録';
+  String get tagline => '継代の系統と次回継代を管理';
   @override
   String get description =>
-      '菌種とプロトコルを選んで培養を開始すると、植え継ぎ・観察・回収の時刻を'
-      '自動でカレンダーに登録。進行中の培養と次の作業をひと目で確認できます。';
+      '元株から継代した培養をツリーで記録します。'
+      '培養中の培養は「開始日＋継代間隔」で次回継代予定を出し、'
+      'カレンダーに「ずらせない予定」として自動で入れます。';
   @override
-  IconData get icon => Icons.biotech_rounded;
+  IconData get icon => Icons.science_outlined;
   @override
   Color get color => NeoColors.light.primary;
 
@@ -44,83 +41,1021 @@ class CultureAddon extends CalendarAddon {
     QuickAction(
       label: '培養を開始',
       icon: icon,
-      run: (context, ref, at) => startCulture(context, ref, at),
+      run: (context, ref, at) => startCultureLine(context, ref, at),
     ),
   ];
 }
 
-/// 培養を開始し、プロトコルの作業を予定として登録する。
-Future<void> startCulture(
+/// 系統を保存し、カレンダーの継代予定を合わせる。
+Future<void> saveCultureLine(WidgetRef ref, CultureLine line) async {
+  final repo = ref.read(repositoryProvider);
+  await repo.saveCulture(line);
+  final existing = await repo.getGroup(line.groupId);
+  final changes = syncPassageBlocks(line, existing);
+  if (!changes.isEmpty) await ref.read(calendarActionsProvider).apply(changes);
+}
+
+Future<void> deleteCultureLine(WidgetRef ref, CultureLine line) async {
+  final repo = ref.read(repositoryProvider);
+  final existing = await repo.getGroup(line.groupId);
+  final changes = syncPassageBlocks(null, existing);
+  if (!changes.isEmpty) await ref.read(calendarActionsProvider).apply(changes);
+  await repo.deleteCulture(line.id);
+}
+
+/// 新しい系統を作る。
+Future<void> startCultureLine(
   BuildContext context,
   WidgetRef ref,
   DateTime initial,
 ) async {
-  final input = await showModalBottomSheet<_StartInput>(
+  final input = await showModalBottomSheet<_NewLineInput>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
-    builder: (_) => _StartSheet(initial: initial),
+    builder: (_) => _NewLineSheet(initial: initial),
   );
   if (input == null || !context.mounted) return;
-  final actions = ref.read(calendarActionsProvider);
-  final culture = Culture(
-    id: actions.newId(),
-    organism: input.organism,
-    protocolId: input.protocol.id,
+  final newId = ref.read(idGeneratorProvider);
+  final line = newCultureLine(
+    id: newId(),
+    nodeId: newId(),
+    name: input.name,
+    firstNodeName: input.firstNodeName,
+    vessel: input.vessel,
     startedAt: input.start,
+    intervalDays: input.intervalDays,
   );
-  final changes = ChangeSet(
-    upsertBlocks: buildCultureBlocks(culture, input.protocol, actions.newId),
-  );
-  // 予定の登録を取り消しても培養の記録は残す（一覧から終了できる）。
-  await ref.read(repositoryProvider).saveCulture(culture);
-  if (!context.mounted) return;
-  await applyWithUndo(
-    context,
-    ref,
-    changes,
-    '「${culture.organism}」の作業${changes.upsertBlocks.length}件を登録しました',
-  );
+  await saveCultureLine(ref, line);
+  if (context.mounted) {
+    showMessage(context, '「${line.name}」を始めました。次回継代をカレンダーに入れました');
+  }
 }
 
-/// 培養1件分の予定（すべてずらせない）を作る。
-List<Block> buildCultureBlocks(
-  Culture culture,
-  CultureProtocol protocol,
-  String Function() newId,
-) => expandTemplate(
-  protocol.steps,
-  anchor: culture.startedAt,
-  groupId: culture.groupId,
-  newId: newId,
-  addonId: CultureAddon.addonId,
-  titlePrefix: '${culture.organism}：',
-);
+String _date(DateTime d) => '${d.month}/${d.day}（${formatWeekday(d)}）';
+String _dateTime(DateTime d) => '${_date(d)} ${hm(d)}';
 
-class _StartInput {
-  const _StartInput(this.organism, this.protocol, this.start);
-  final String organism;
-  final CultureProtocol protocol;
+// ───────────────────────── 系統の一覧 ─────────────────────────
+
+class CultureHomeScreen extends ConsumerWidget {
+  const CultureHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final neo = context.neo;
+    final lines = [...?ref.watch(culturesProvider).value]
+      ..sort((a, b) {
+        if (a.finished != b.finished) return a.finished ? 1 : -1;
+        return b.createdAt.compareTo(a.createdAt);
+      });
+    final now = ref.watch(clockProvider)();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('継代培養')),
+      body: lines.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(
+                  'まだ培養がありません。\n右下の「新しい培養」から元株を登録してください。',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: neo.subtle, height: 1.6),
+                ),
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+              children: [
+                for (final line in lines)
+                  NeoCard(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CultureLineScreen(lineId: line.id),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.science_outlined,
+                          size: 30,
+                          color: line.finished ? neo.subtle : neo.primary,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                line.name,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: neo.ink,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                line.finished
+                                    ? '終了 · 培養 ${line.nodes.length}本'
+                                    : '培養中 ${line.activeNodes.length}本'
+                                          '${line.nextPassageAt == null ? '' : ' · 次回継代 ${_dateTime(line.nextPassageAt!)}'}',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color:
+                                      line.nextPassageAt != null &&
+                                          line.nextPassageAt!.isBefore(now)
+                                      ? const Color(0xFFD93025)
+                                      : neo.subtle,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: neo.subtle),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: null,
+        onPressed: () =>
+            startCultureLine(context, ref, ceilTo(now, minutes: 15)),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('新しい培養'),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── 系統の画面（ツリー） ─────────────────────────
+
+class CultureLineScreen extends ConsumerStatefulWidget {
+  const CultureLineScreen({super.key, required this.lineId});
+  final String lineId;
+
+  @override
+  ConsumerState<CultureLineScreen> createState() => _CultureLineScreenState();
+}
+
+class _CultureLineScreenState extends ConsumerState<CultureLineScreen> {
+  String? _selectedId;
+
+  CultureNode? _defaultSelection(CultureLine line) {
+    final active = line.activeNodes
+      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    return active.firstOrNull ?? line.roots.firstOrNull;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    final line = ref
+        .watch(culturesProvider)
+        .value
+        ?.where((l) => l.id == widget.lineId)
+        .firstOrNull;
+    if (line == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: Text('この培養は削除されました', style: TextStyle(color: neo.subtle)),
+        ),
+      );
+    }
+    final selected = line.node(_selectedId) ?? _defaultSelection(line);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(line.name),
+        actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_horiz_rounded),
+            onSelected: (v) => _menu(v, line),
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'rename', child: Text('名前を変更')),
+              const PopupMenuItem(value: 'root', child: Text('元株を追加')),
+              PopupMenuItem(
+                value: 'finish',
+                child: Text(line.finished ? '系統を再開' : '系統を終了'),
+              ),
+              const PopupMenuItem(value: 'delete', child: Text('系統を削除')),
+            ],
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+        children: [
+          if (selected != null) _SummaryCard(node: selected, line: line),
+          if (line.finished)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'この系統は終了しています（継代予定はカレンダーに入りません）',
+                style: TextStyle(color: neo.subtle, fontSize: 12),
+              ),
+            ),
+          const SizedBox(height: 20),
+          CultureTree(
+            line: line,
+            selectedId: selected?.id,
+            onSelect: (n) => setState(() => _selectedId = n.id),
+          ),
+          const SizedBox(height: 24),
+          if (selected != null)
+            _DetailCard(
+              node: selected,
+              onPassage: () => _passage(line, selected),
+              onChange: (n) => saveCultureLine(ref, updateNode(line, n)),
+              onDelete: () => _deleteNode(line, selected),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _passage(CultureLine line, CultureNode parent) async {
+    final now = ref.read(clockProvider)();
+    final input = await showModalBottomSheet<_PassageInput>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => _PassageSheet(
+        line: line,
+        parent: parent,
+        initial: ceilTo(now, minutes: 5),
+      ),
+    );
+    if (input == null || !mounted) return;
+    final next = passage(
+      line,
+      parent.id,
+      children: input.children,
+      at: input.at,
+      newId: ref.read(idGeneratorProvider),
+    );
+    await saveCultureLine(ref, next);
+    if (!mounted) return;
+    final firstChild = next.children(parent.id).lastOrNull;
+    setState(() => _selectedId = firstChild?.id);
+    showMessage(
+      context,
+      '${parent.name}を${input.children.length}本に継代しました。次回継代をカレンダーに入れました',
+    );
+  }
+
+  Future<void> _deleteNode(CultureLine line, CultureNode node) async {
+    final descendants =
+        line.nodes.length - removeNode(line, node.id).nodes.length - 1;
+    final ok = await _confirm(
+      '「${node.name}」を削除しますか？',
+      descendants > 0
+          ? 'この培養から継代した$descendants本の培養も一緒に削除されます。'
+          : 'この培養の記録と継代予定が削除されます。',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _selectedId = node.parentId);
+    await saveCultureLine(ref, removeNode(line, node.id));
+  }
+
+  Future<bool> _confirm(String title, String body) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('キャンセル'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFD93025),
+            ),
+            child: const Text('削除する'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _menu(String action, CultureLine line) async {
+    switch (action) {
+      case 'rename':
+        final name = await _askText('系統の名前', line.name);
+        if (name != null && name.isNotEmpty) {
+          await saveCultureLine(ref, line.copyWith(name: name));
+        }
+      case 'root':
+        final now = ref.read(clockProvider)();
+        final newId = ref.read(idGeneratorProvider);
+        final first = line.nodes.isEmpty ? null : line.nodes.first;
+        final node = CultureNode(
+          id: newId(),
+          name: '培養${line.roots.length + 1}',
+          vessel: first?.vessel ?? CultureVessel.dish,
+          startedAt: ceilTo(now, minutes: 5),
+          intervalDays: first?.intervalDays ?? 2,
+        );
+        await saveCultureLine(ref, line.copyWith(nodes: [...line.nodes, node]));
+        setState(() => _selectedId = node.id);
+      case 'finish':
+        await saveCultureLine(ref, line.copyWith(finished: !line.finished));
+      case 'delete':
+        final ok = await _confirm(
+          '「${line.name}」を削除しますか？',
+          'すべての培養の記録と、カレンダーの継代予定が削除されます。',
+        );
+        if (!ok || !mounted) return;
+        await deleteCultureLine(ref, line);
+        if (mounted) Navigator.of(context).pop();
+    }
+  }
+
+  Future<String?> _askText(String title, String initial) {
+    final controller = TextEditingController(text: initial);
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: TextField(controller: controller, autofocus: true),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('キャンセル'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 上部のカード：選んでいる培養の名前・最終継代・状態。
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.node, required this.line});
+  final CultureNode node;
+  final CultureLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    final lastPassage = [
+      for (final n in line.nodes)
+        if (n.parentId != null) n.startedAt,
+    ]..sort();
+    final active = node.isActive;
+    return NeoCard(
+      margin: EdgeInsets.zero,
+      padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+      child: Row(
+        children: [
+          Icon(
+            Icons.science_outlined,
+            size: 40,
+            color: active ? neo.primary : neo.subtle,
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  node.name,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: neo.ink,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  lastPassage.isEmpty
+                      ? '開始：${_date(node.startedAt)}'
+                      : '最終継代：${_date(lastPassage.last)}',
+                  style: TextStyle(fontSize: 13, color: neo.subtle),
+                ),
+              ],
+            ),
+          ),
+          _StatusChip(status: node.status),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.status});
+  final CultureNodeStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    final active = status == CultureNodeStatus.active;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: active ? neo.primarySoft : neo.grid,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: active ? neo.primary : neo.subtle,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            status.label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: active ? neo.primary : neo.subtle,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 継代の系統図。元株を上に、継代先を下に枝分かれさせて描く。
+class CultureTree extends StatelessWidget {
+  const CultureTree({
+    super.key,
+    required this.line,
+    required this.selectedId,
+    required this.onSelect,
+  });
+
+  final CultureLine line;
+  final String? selectedId;
+  final ValueChanged<CultureNode> onSelect;
+
+  static const maxNodeWidth = 132.0;
+  static const minNodeWidth = 80.0;
+  static const nodeHeight = 116.0;
+  static const hGap = 10.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return LayoutBuilder(
+      builder: (context, c) {
+        // 画面に収まるならカードを少し細くして全体を見せる。収まらなければ横スクロール
+        final leaves = line.nodes
+            .where((n) => !line.nodes.any((k) => k.parentId == n.id))
+            .length;
+        final fit = leaves == 0
+            ? maxNodeWidth
+            : (c.maxWidth - (leaves - 1) * hGap) / leaves;
+        final nodeWidth = fit.clamp(minNodeWidth, maxNodeWidth).toDouble();
+        final layout = layoutCultureTree(
+          line,
+          nodeWidth: nodeWidth,
+          nodeHeight: nodeHeight,
+          hGap: hGap,
+        );
+        final tree = SizedBox(
+          width: layout.width,
+          height: layout.height,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _EdgePainter(
+                    layout: layout,
+                    color: neo.line,
+                    nodeWidth: nodeWidth,
+                  ),
+                ),
+              ),
+              for (final n in line.nodes)
+                if (layout.positions[n.id] != null)
+                  Positioned(
+                    left: layout.positions[n.id]!.$1,
+                    top: layout.positions[n.id]!.$2,
+                    width: nodeWidth,
+                    height: nodeHeight,
+                    child: _NodeCard(
+                      key: ValueKey('culture-node-${n.id}'),
+                      node: n,
+                      selected: n.id == selectedId,
+                      onTap: () => onSelect(n),
+                    ),
+                  ),
+            ],
+          ),
+        );
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: c.maxWidth),
+            child: Center(child: tree),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _EdgePainter extends CustomPainter {
+  _EdgePainter({
+    required this.layout,
+    required this.color,
+    required this.nodeWidth,
+  });
+  final TreeLayout layout;
+  final Color color;
+  final double nodeWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    final w = nodeWidth;
+    const h = CultureTree.nodeHeight;
+    for (final (parent, child) in layout.edges) {
+      final p = layout.positions[parent];
+      final c = layout.positions[child];
+      if (p == null || c == null) continue;
+      final start = Offset(p.$1 + w / 2, p.$2 + h);
+      final end = Offset(c.$1 + w / 2, c.$2);
+      final midY = (start.dy + end.dy) / 2;
+      canvas.drawPath(
+        Path()
+          ..moveTo(start.dx, start.dy)
+          ..cubicTo(start.dx, midY, end.dx, midY, end.dx, end.dy),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_EdgePainter old) =>
+      old.layout != layout || old.color != color || old.nodeWidth != nodeWidth;
+}
+
+/// ツリーの1つの培養。
+class _NodeCard extends StatelessWidget {
+  const _NodeCard({
+    super.key,
+    required this.node,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final CultureNode node;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    final passaged = node.status == CultureNodeStatus.passaged;
+    final footer = switch (node.status) {
+      CultureNodeStatus.passaged => '継代しました',
+      CultureNodeStatus.active => '次回 ${_date(node.nextPassageAt!)}',
+      CultureNodeStatus.stored => '保存中',
+      CultureNodeStatus.discarded => '廃棄',
+    };
+    final faded = node.status == CultureNodeStatus.discarded;
+
+    return Opacity(
+      opacity: faded ? 0.55 : 1,
+      child: Material(
+        color: selected ? neo.primarySoft : neo.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: selected ? neo.primary.withValues(alpha: 0.35) : neo.line,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          customBorder: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 26,
+                  child: passaged
+                      ? Icon(
+                          Icons.check_circle_rounded,
+                          color: neo.primary,
+                          size: 24,
+                        )
+                      : VesselIcon(
+                          vessel: node.vessel,
+                          color: node.isActive ? neo.primary : neo.subtle,
+                        ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  node.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: neo.ink,
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _date(node.startedAt),
+                    style: TextStyle(fontSize: 12, color: neo.subtle),
+                  ),
+                ),
+                const Spacer(),
+                Divider(height: 1, color: neo.grid),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    footer,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: passaged || node.isActive
+                          ? neo.primary
+                          : neo.subtle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 容器のアイコン（シャーレは楕円2つで描く）。
+class VesselIcon extends StatelessWidget {
+  const VesselIcon({super.key, required this.vessel, required this.color});
+  final CultureVessel vessel;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return switch (vessel) {
+      CultureVessel.flask => Icon(
+        Icons.science_outlined,
+        color: color,
+        size: 26,
+      ),
+      CultureVessel.tube => CustomPaint(
+        size: const Size(14, 26),
+        painter: _TubePainter(color),
+      ),
+      CultureVessel.dish => CustomPaint(
+        size: const Size(34, 22),
+        painter: _DishPainter(color),
+      ),
+    };
+  }
+}
+
+class _DishPainter extends CustomPainter {
+  _DishPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    final w = size.width;
+    final h = size.height;
+    // ふた（上の楕円）と、側面＋底
+    canvas.drawOval(Rect.fromLTWH(1, 1, w - 2, h * 0.55), paint);
+    final body = Path()
+      ..moveTo(1, h * 0.28)
+      ..lineTo(1, h * 0.62)
+      ..arcTo(
+        Rect.fromLTWH(1, h * 0.35, w - 2, h * 0.55),
+        3.1416,
+        -3.1416,
+        false,
+      )
+      ..lineTo(w - 1, h * 0.28);
+    canvas.drawPath(body, paint);
+  }
+
+  @override
+  bool shouldRepaint(_DishPainter old) => old.color != color;
+}
+
+class _TubePainter extends CustomPainter {
+  _TubePainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    final w = size.width;
+    final h = size.height;
+    // ふち、まっすぐな胴、丸い底。中身の線を1本
+    canvas.drawLine(const Offset(0, 1), Offset(w, 1), paint);
+    final r = (w - 4) / 2;
+    canvas.drawPath(
+      Path()
+        ..moveTo(2, 1)
+        ..lineTo(2, h - 1 - r)
+        ..arcToPoint(
+          Offset(w - 2, h - 1 - r),
+          radius: Radius.circular(r),
+          clockwise: false,
+        )
+        ..lineTo(w - 2, 1),
+      paint,
+    );
+    canvas.drawLine(Offset(2, h * 0.55), Offset(w - 2, h * 0.55), paint);
+  }
+
+  @override
+  bool shouldRepaint(_TubePainter old) => old.color != color;
+}
+
+/// 下部のカード：選んでいる培養の詳細と操作。
+class _DetailCard extends StatelessWidget {
+  const _DetailCard({
+    required this.node,
+    required this.onPassage,
+    required this.onChange,
+    required this.onDelete,
+  });
+
+  final CultureNode node;
+  final VoidCallback onPassage;
+  final ValueChanged<CultureNode> onChange;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    Widget row(
+      IconData icon,
+      String label,
+      Widget value, {
+      VoidCallback? onTap,
+    }) => InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: neo.subtle),
+            const SizedBox(width: 14),
+            SizedBox(
+              width: 110,
+              child: Text(label, style: TextStyle(color: neo.ink)),
+            ),
+            Expanded(child: value),
+            if (onTap != null)
+              Icon(Icons.chevron_right_rounded, color: neo.subtle),
+          ],
+        ),
+      ),
+    );
+    TextStyle valueStyle([Color? c]) => TextStyle(
+      fontSize: 15,
+      color: c ?? neo.ink,
+      fontWeight: FontWeight.w500,
+    );
+
+    return NeoCard(
+      margin: EdgeInsets.zero,
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Row(
+              children: [
+                Icon(Icons.calendar_month_outlined, color: neo.ink),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    '${node.name} の詳細',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: neo.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: neo.grid),
+          row(
+            Icons.schedule_rounded,
+            '開始日',
+            Text(_dateTime(node.startedAt), style: valueStyle()),
+            onTap: () async {
+              final d = await showDatePicker(
+                context: context,
+                initialDate: node.startedAt,
+                firstDate: DateTime(2020),
+                lastDate: DateTime(2100),
+              );
+              if (d == null || !context.mounted) return;
+              final t = await showTimePicker(
+                context: context,
+                initialTime: TimeOfDay.fromDateTime(node.startedAt),
+              );
+              if (t == null) return;
+              onChange(
+                node.copyWith(
+                  startedAt: DateTime(d.year, d.month, d.day, t.hour, t.minute),
+                ),
+              );
+            },
+          ),
+          Divider(height: 1, indent: 52, color: neo.grid),
+          row(
+            Icons.autorenew_rounded,
+            '継代間隔',
+            Text('${node.intervalDays} 日', style: valueStyle()),
+            onTap: () async {
+              final days = await showDialog<int>(
+                context: context,
+                builder: (context) => SimpleDialog(
+                  title: const Text('継代間隔'),
+                  children: [
+                    for (final d in const [1, 2, 3, 4, 5, 6, 7, 10, 14])
+                      SimpleDialogOption(
+                        onPressed: () => Navigator.pop(context, d),
+                        child: Text(d == node.intervalDays ? '✓ $d 日' : '$d 日'),
+                      ),
+                  ],
+                ),
+              );
+              if (days != null) onChange(node.copyWith(intervalDays: days));
+            },
+          ),
+          Divider(height: 1, indent: 52, color: neo.grid),
+          if (node.isActive)
+            row(
+              Icons.science_outlined,
+              '次回継代予定',
+              Text(
+                _dateTime(node.nextPassageAt!),
+                style: valueStyle(neo.primary),
+              ),
+            )
+          else
+            row(
+              Icons.science_outlined,
+              node.status == CultureNodeStatus.passaged ? '継代日' : '状態',
+              Text(
+                node.status == CultureNodeStatus.passaged &&
+                        node.passagedAt != null
+                    ? _dateTime(node.passagedAt!)
+                    : node.status.label,
+                style: valueStyle(),
+              ),
+            ),
+          Divider(height: 1, indent: 52, color: neo.grid),
+          row(
+            Icons.inventory_2_outlined,
+            '容器',
+            Text(node.vessel.label, style: valueStyle()),
+            onTap: () async {
+              final v = await showDialog<CultureVessel>(
+                context: context,
+                builder: (context) => SimpleDialog(
+                  title: const Text('容器'),
+                  children: [
+                    for (final v in CultureVessel.values)
+                      SimpleDialogOption(
+                        onPressed: () => Navigator.pop(context, v),
+                        child: Text(v.label),
+                      ),
+                  ],
+                ),
+              );
+              if (v != null) onChange(node.copyWith(vessel: v));
+            },
+          ),
+          Divider(height: 1, color: neo.grid),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                PopupMenuButton<CultureNodeStatus>(
+                  onSelected: (s) => onChange(node.copyWith(status: s)),
+                  itemBuilder: (_) => [
+                    for (final s in CultureNodeStatus.values)
+                      if (s != CultureNodeStatus.passaged)
+                        PopupMenuItem(value: s, child: Text(s.label)),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      '状態を変更',
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(color: neo.primary),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: onDelete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFD93025),
+                  ),
+                  child: const Text('削除'),
+                ),
+                if (node.isActive)
+                  FilledButton.icon(
+                    onPressed: onPassage,
+                    icon: const Icon(Icons.call_split_rounded, size: 18),
+                    label: const Text('継代する'),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ───────────────────────── 入力シート ─────────────────────────
+
+class _NewLineInput {
+  const _NewLineInput(
+    this.name,
+    this.firstNodeName,
+    this.vessel,
+    this.start,
+    this.intervalDays,
+  );
+  final String name;
+  final String firstNodeName;
+  final CultureVessel vessel;
   final DateTime start;
+  final int intervalDays;
 }
 
-class _StartSheet extends StatefulWidget {
-  const _StartSheet({required this.initial});
+class _NewLineSheet extends StatefulWidget {
+  const _NewLineSheet({required this.initial});
   final DateTime initial;
 
   @override
-  State<_StartSheet> createState() => _StartSheetState();
+  State<_NewLineSheet> createState() => _NewLineSheetState();
 }
 
-class _StartSheetState extends State<_StartSheet> {
-  final _organism = TextEditingController();
-  CultureProtocol _protocol = builtinProtocols.first;
+class _NewLineSheetState extends State<_NewLineSheet> {
+  final _name = TextEditingController();
+  final _first = TextEditingController(text: '元株');
+  CultureVessel _vessel = CultureVessel.dish;
   late DateTime _start = widget.initial;
+  int _interval = 2;
 
   @override
   void dispose() {
-    _organism.dispose();
+    _name.dispose();
+    _first.dispose();
     super.dispose();
   }
 
@@ -139,35 +1074,41 @@ class _StartSheetState extends State<_StartSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('培養を開始', style: Theme.of(context).textTheme.titleMedium),
+            Text('新しい培養', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),
             TextField(
-              controller: _organism,
+              controller: _name,
+              autofocus: true,
               decoration: const InputDecoration(
-                labelText: '菌種・株名',
-                hintText: '例：E. coli BL21(DE3) pET-GFP',
+                labelText: '系統の名前（菌種・株名など）',
+                hintText: '例：E. coli BL21',
               ),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<CultureProtocol>(
-              initialValue: _protocol,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'プロトコル'),
-              items: [
-                for (final p in builtinProtocols)
-                  DropdownMenuItem(value: p, child: Text(p.name)),
-              ],
-              onChanged: (p) => setState(() => _protocol = p ?? _protocol),
+            TextField(
+              controller: _first,
+              decoration: const InputDecoration(labelText: '最初の培養（元株）の名前'),
             ),
-            const SizedBox(height: 4),
-            Text(
-              _protocol.description,
-              style: TextStyle(fontSize: 12, color: neo.subtle),
+            const SectionLabel('容器'),
+            PillSelector<CultureVessel>(
+              compact: true,
+              options: [for (final v in CultureVessel.values) (v, v.label)],
+              selected: _vessel,
+              onSelected: (v) => setState(() => _vessel = v),
+            ),
+            const SectionLabel('継代間隔'),
+            PillSelector<int>(
+              compact: true,
+              options: [
+                for (final d in const [1, 2, 3, 4, 5, 7]) (d, '$d日'),
+              ],
+              selected: _interval,
+              onSelected: (d) => setState(() => _interval = d),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               icon: const Icon(Icons.schedule_rounded),
-              label: Text('開始：${formatDateTime(_start)}'),
+              label: Text('開始：${_dateTime(_start)}'),
               onPressed: () async {
                 final d = await showDatePicker(
                   context: context,
@@ -192,44 +1133,28 @@ class _StartSheetState extends State<_StartSheet> {
                 );
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Text(
-              '登録される作業（すべて ずらせない予定）',
-              style: Theme.of(context).textTheme.labelLarge,
+              '次回継代予定：${_dateTime(DateTime(_start.year, _start.month, _start.day + _interval, _start.hour, _start.minute))}（カレンダーに固定予定として入ります）',
+              style: TextStyle(fontSize: 12, color: neo.subtle),
             ),
-            const SizedBox(height: 4),
-            for (final s in _protocol.steps)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  children: [
-                    Icon(Icons.lock_rounded, size: 14, color: neo.fixed),
-                    const SizedBox(width: 6),
-                    SizedBox(
-                      width: 110,
-                      child: Text(
-                        formatDateTime(
-                          _start.add(Duration(minutes: s.offsetMin)),
-                        ),
-                        style: const TextStyle(
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                    Expanded(child: Text(s.title)),
-                  ],
-                ),
-              ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () {
-                final name = _organism.text.trim();
+                final name = _name.text.trim();
+                final first = _first.text.trim();
                 Navigator.pop(
                   context,
-                  _StartInput(name.isEmpty ? '培養' : name, _protocol, _start),
+                  _NewLineInput(
+                    name.isEmpty ? '培養' : name,
+                    first.isEmpty ? '元株' : first,
+                    _vessel,
+                    _start,
+                    _interval,
+                  ),
                 );
               },
-              child: Text('開始して${_protocol.steps.length}件を登録'),
+              child: const Text('始める'),
             ),
           ],
         ),
@@ -238,212 +1163,100 @@ class _StartSheetState extends State<_StartSheet> {
   }
 }
 
-class CultureHomeScreen extends ConsumerWidget {
-  const CultureHomeScreen({super.key});
+class _PassageInput {
+  const _PassageInput(this.children, this.at);
+  final List<(String, CultureVessel)> children;
+  final DateTime at;
+}
+
+class _PassageSheet extends StatefulWidget {
+  const _PassageSheet({
+    required this.line,
+    required this.parent,
+    required this.initial,
+  });
+  final CultureLine line;
+  final CultureNode parent;
+  final DateTime initial;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final neo = context.neo;
-    final cultures = [...?ref.watch(culturesProvider).value]
-      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    final active = cultures.where((c) => c.status == CultureStatus.active);
-    final finished = cultures.where((c) => c.status == CultureStatus.finished);
-    final now = ref.watch(clockProvider)();
+  State<_PassageSheet> createState() => _PassageSheetState();
+}
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('微生物実験の培養管理')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 100),
+class _PassageSheetState extends State<_PassageSheet> {
+  int _count = 1;
+  late CultureVessel _vessel = widget.parent.vessel;
+  late DateTime _at = widget.initial;
+
+  List<String> get _names => [
+    for (var i = 0; i < _count; i++) nextPassageName(widget.line, i),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (active.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(40),
-              child: Text(
-                '進行中の培養はありません',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: neo.subtle),
-              ),
-            ),
-          for (final c in active) _CultureCard(culture: c),
-          if (finished.isNotEmpty)
-            ExpansionTile(
-              title: Text('終了した培養 ${finished.length}件'),
-              children: [
-                for (final c in finished)
-                  ListTile(
-                    title: Text(c.organism),
-                    subtitle: Text(
-                      '${protocolById(c.protocolId)?.name ?? c.protocolId} · '
-                      '${formatDateTime(c.startedAt)} 開始',
-                    ),
-                  ),
-              ],
-            ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        onPressed: () => startCulture(context, ref, ceilTo(now, minutes: 15)),
-        icon: const Icon(Icons.biotech_rounded),
-        label: const Text('培養を開始'),
-      ),
-    );
-  }
-}
-
-class _CultureCard extends ConsumerWidget {
-  const _CultureCard({required this.culture});
-  final Culture culture;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final neo = context.neo;
-    final protocol = protocolById(culture.protocolId);
-    final blocks =
-        ref.watch(groupBlocksProvider(culture.groupId)).value ??
-        const <Block>[];
-    final now = ref.watch(nowTickerProvider).value ?? ref.read(clockProvider)();
-    final done = blocks.where((b) => b.isDone || b.end.isBefore(now)).length;
-    final next = blocks
-        .where((b) => !b.isDone && b.end.isAfter(now))
-        .firstOrNull;
-    final elapsed = now.difference(culture.startedAt);
-
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.biotech_rounded, color: neo.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    culture.organism,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-                Text(
-                  elapsed.isNegative ? '開始前' : '経過 ${elapsed.inHours}時間',
-                  style: TextStyle(color: neo.subtle, fontSize: 12),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 32, top: 2),
-              child: Text(
-                protocol?.name ?? culture.protocolId,
-                style: TextStyle(color: neo.subtle, fontSize: 12.5),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: blocks.isEmpty ? 0 : done / blocks.length,
-                  minHeight: 6,
-                  color: neo.primary,
-                  backgroundColor: neo.grid,
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (next != null)
-              Container(
-                margin: const EdgeInsets.only(right: 8),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: neo.fixedFill,
-                  border: Border.all(color: neo.fixedBorder),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.lock_rounded, size: 16, color: neo.fixed),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '次：${next.title.split('：').last}\n'
-                        '${formatDateTime(next.start)}',
-                        style: const TextStyle(height: 1.35),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Text('すべての作業が終わりました', style: TextStyle(color: neo.subtle)),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => _finish(context, ref, blocks, now),
-                  child: const Text('培養を終了'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _finish(
-    BuildContext context,
-    WidgetRef ref,
-    List<Block> blocks,
-    DateTime now,
-  ) async {
-    final future = blocks.where((b) => b.start.isAfter(now)).toList();
-    final removeFuture = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('「${culture.organism}」を終了'),
-        content: Text(
-          future.isEmpty
-              ? '培養を終了にします。'
-              : 'この先の作業予定が${future.length}件あります。カレンダーから削除しますか？',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('キャンセル'),
+          Text(
+            '${widget.parent.name} を継代',
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-          if (future.isNotEmpty)
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('予定は残す'),
-            ),
+          const SectionLabel('何本に分けますか？'),
+          PillSelector<int>(
+            compact: true,
+            options: const [(1, '1本'), (2, '2本'), (3, '3本'), (4, '4本')],
+            selected: _count,
+            onSelected: (c) => setState(() => _count = c),
+          ),
+          const SectionLabel('容器'),
+          PillSelector<CultureVessel>(
+            compact: true,
+            options: [for (final v in CultureVessel.values) (v, v.label)],
+            selected: _vessel,
+            onSelected: (v) => setState(() => _vessel = v),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.schedule_rounded),
+            label: Text('継代した日時：${_dateTime(_at)}'),
+            onPressed: () async {
+              final d = await showDatePicker(
+                context: context,
+                initialDate: _at,
+                firstDate: DateTime(2020),
+                lastDate: DateTime(2100),
+              );
+              if (d == null || !context.mounted) return;
+              final t = await showTimePicker(
+                context: context,
+                initialTime: TimeOfDay.fromDateTime(_at),
+              );
+              if (t == null) return;
+              setState(
+                () => _at = DateTime(d.year, d.month, d.day, t.hour, t.minute),
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'できる培養：${_names.join('、')}\n'
+            '継代間隔 ${widget.parent.intervalDays}日を引き継ぎ、次回継代予定をカレンダーに入れます。',
+            style: TextStyle(fontSize: 12, color: neo.subtle, height: 1.6),
+          ),
+          const SizedBox(height: 16),
           FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(future.isEmpty ? '終了' : '削除して終了'),
+            onPressed: () => Navigator.pop(
+              context,
+              _PassageInput([for (final n in _names) (n, _vessel)], _at),
+            ),
+            child: const Text('継代する'),
           ),
         ],
       ),
     );
-    if (removeFuture == null || !context.mounted) return;
-    await ref
-        .read(repositoryProvider)
-        .saveCulture(culture.copyWith(status: CultureStatus.finished));
-    if (!context.mounted) return;
-    if (removeFuture && future.isNotEmpty) {
-      await applyWithUndo(
-        context,
-        ref,
-        ChangeSet(deleteBlockIds: future.map((b) => b.id).toList()),
-        'この先の作業${future.length}件を削除しました',
-      );
-    } else {
-      showMessage(context, '培養を終了しました');
-    }
   }
 }

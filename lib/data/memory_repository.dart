@@ -11,7 +11,7 @@ class MemoryRepository implements CalendarRepository {
   final Map<String, Block> _blocks = {};
   final Map<String, Todo> _todos = {};
   final Map<String, PlanPack> _packs = {};
-  final Map<String, Culture> _cultures = {};
+  final Map<String, CultureLine> _cultures = {};
   final Map<String, bool> _addons = {};
   final Map<String, Map<String, Object?>> _addonConfigs = {};
   final _changes = StreamController<void>.broadcast();
@@ -142,12 +142,18 @@ class MemoryRepository implements CalendarRepository {
   }
 
   @override
-  Stream<List<Culture>> watchCultures() =>
+  Stream<List<CultureLine>> watchCultures() =>
       _watch(() => _cultures.values.toList());
 
   @override
-  Future<void> saveCulture(Culture culture) async {
-    _cultures[culture.id] = culture;
+  Future<void> saveCulture(CultureLine line) async {
+    _cultures[line.id] = line;
+    _notify();
+  }
+
+  @override
+  Future<void> deleteCulture(String id) async {
+    _cultures.remove(id);
     _notify();
   }
 }

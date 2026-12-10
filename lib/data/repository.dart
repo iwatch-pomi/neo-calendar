@@ -32,8 +32,9 @@ abstract class CalendarRepository {
   Future<void> savePlanPack(PlanPack pack);
   Future<void> deletePlanPack(String id);
 
-  Stream<List<Culture>> watchCultures();
-  Future<void> saveCulture(Culture culture);
+  Stream<List<CultureLine>> watchCultures();
+  Future<void> saveCulture(CultureLine line);
+  Future<void> deleteCulture(String id);
 }
 
 List<Block> sortBlocks(Iterable<Block> blocks) => blocks.toList()

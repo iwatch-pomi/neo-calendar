@@ -85,7 +85,7 @@ void main() {
     final report = (await today()).firstWhere(
       (b) => b.title == 'レポート作成（第3章）続き',
     );
-    expect(report.start, DateTime(2026, 12, 1, 13, 15));
+    expect(report.start, DateTime(2026, 12, 1, 13));
     // 押し終えたら収納に戻る
     expect(find.text('+15分'), findsNothing);
   });
@@ -129,9 +129,9 @@ void main() {
       }
     }
     final report = after.values.firstWhere((b) => b.title == 'レポート作成（第3章）続き');
-    // 11:15 → 11:30 に行きたいが、培養のOD測定(12:00)・昼休み(12:15)・
-    // 誘導(13:00) という ずらせない予定 を避けて 13:15 へ回り込む
-    expect(report.start, DateTime(2026, 12, 1, 13, 15));
+    // 11:15 → 11:30 に行きたいが、試料の受け取り(12:00)・昼休み(12:15) という
+    // ずらせない予定 を避けて 13:00 へ回り込む
+    expect(report.start, DateTime(2026, 12, 1, 13));
     // 進行中の「レポート作成（第3章）」は終了が15分延びる
     final current = after.values.firstWhere((b) => b.title == 'レポート作成（第3章）');
     expect(current.end, DateTime(2026, 12, 1, 11, 10));
@@ -221,5 +221,48 @@ void main() {
     await tester.tap(find.text('複数予定の一括登録'));
     await tester.pumpAndSettle();
     expect(find.text('実験の日（PCR → 電気泳動）'), findsOneWidget);
+  });
+
+  testWidgets('培養管理：系統ツリーから継代すると、次回継代がずらせない予定になる', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('アドオン'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('微生物実験の培養管理'));
+    await tester.pumpAndSettle();
+    expect(find.text('E. coli BL21'), findsOneWidget);
+
+    await tester.tap(find.text('E. coli BL21'));
+    await tester.pumpAndSettle();
+    final line = (await repo.watchCultures().first).single;
+    for (final n in line.nodes) {
+      expect(find.byKey(ValueKey('culture-node-${n.id}')), findsOneWidget);
+    }
+
+    final p4 = line.nodes.firstWhere((n) => n.name == '継代4');
+    await tester.tap(find.byKey(ValueKey('culture-node-${p4.id}')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(FilledButton, '継代する'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '継代する'));
+    await tester.pumpAndSettle();
+    expect(find.text('継代4 を継代'), findsOneWidget);
+    await tester.tap(find.text('2本'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '継代する').last);
+    await tester.pumpAndSettle();
+
+    final blocks = await repo.getBlocks(
+      DateTime(2026, 12, 1),
+      DateTime(2026, 12, 5),
+    );
+    final passages = blocks.where((b) => b.title.startsWith('継代：')).toList();
+    expect(passages.map((b) => b.title).toSet(), {
+      '継代：E. coli BL21／継代3',
+      '継代：E. coli BL21／継代5',
+      '継代：E. coli BL21／継代6',
+    });
+    expect(passages.every((b) => b.isFixed), isTrue);
+    final p5 = passages.firstWhere((b) => b.title.endsWith('継代5'));
+    expect(p5.start, DateTime(2026, 12, 3, 10, 40));
   });
 }

@@ -185,11 +185,16 @@ class FirestoreRepository implements CalendarRepository {
   Future<void> deletePlanPack(String id) => _packs.doc(id).delete();
 
   @override
-  Stream<List<Culture>> watchCultures() => _cultures.snapshots().map(
-    (s) => s.docs.map((d) => Culture.fromMap(d.id, _decode(d.data()))).toList(),
+  Stream<List<CultureLine>> watchCultures() => _cultures.snapshots().map(
+    (s) => s.docs
+        .map((d) => CultureLine.fromMap(d.id, _decode(d.data())))
+        .toList(),
   );
 
   @override
-  Future<void> saveCulture(Culture culture) =>
-      _cultures.doc(culture.id).set(culture.toMap());
+  Future<void> saveCulture(CultureLine line) =>
+      _cultures.doc(line.id).set(line.toMap());
+
+  @override
+  Future<void> deleteCulture(String id) => _cultures.doc(id).delete();
 }

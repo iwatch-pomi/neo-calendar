@@ -351,52 +351,207 @@ class PlanPack {
   );
 }
 
-enum CultureStatus { active, finished }
+/// 培養に使う容器。
+enum CultureVessel {
+  dish('シャーレ'),
+  flask('フラスコ'),
+  tube('チューブ');
 
-/// 微生物培養の1ロット。
-class Culture {
-  const Culture({
+  const CultureVessel(this.label);
+  final String label;
+}
+
+/// 1つの培養（ツリーの1つの節）の状態。
+enum CultureNodeStatus {
+  active('培養中'),
+  passaged('継代済み'),
+  stored('保存'),
+  discarded('廃棄');
+
+  const CultureNodeStatus(this.label);
+  final String label;
+}
+
+DateTime _parseDate(Object? v) => v is DateTime
+    ? v
+    : v is String
+    ? DateTime.parse(v)
+    : DateTime.fromMillisecondsSinceEpoch(0);
+
+/// 系統の中の1つの培養。継代すると子の培養ができる。
+class CultureNode {
+  const CultureNode({
     required this.id,
-    required this.organism,
-    required this.protocolId,
+    required this.name,
     required this.startedAt,
-    this.status = CultureStatus.active,
-    this.note = '',
+    this.parentId,
+    this.vessel = CultureVessel.dish,
+    this.intervalDays = 2,
+    this.status = CultureNodeStatus.active,
+    this.passagedAt,
+    this.memo = '',
   });
 
   final String id;
-  final String organism;
-  final String protocolId;
-  final DateTime startedAt;
-  final CultureStatus status;
-  final String note;
 
-  /// この培養が生成したブロックの groupId（= 培養ID）。
+  /// 継代元の培養。元株（ツリーの一番上）なら null。
+  final String? parentId;
+  final String name;
+  final CultureVessel vessel;
+  final DateTime startedAt;
+
+  /// 継代の間隔（日）。
+  final int intervalDays;
+  final CultureNodeStatus status;
+
+  /// 継代した日時（継代済みのとき）。
+  final DateTime? passagedAt;
+  final String memo;
+
+  bool get isActive => status == CultureNodeStatus.active;
+
+  /// 次に継代する予定の日時（培養中のときだけ）。開始と同じ時刻にする。
+  DateTime? get nextPassageAt => isActive
+      ? DateTime(
+          startedAt.year,
+          startedAt.month,
+          startedAt.day + intervalDays,
+          startedAt.hour,
+          startedAt.minute,
+        )
+      : null;
+
+  CultureNode copyWith({
+    String? name,
+    CultureVessel? vessel,
+    DateTime? startedAt,
+    int? intervalDays,
+    CultureNodeStatus? status,
+    DateTime? passagedAt,
+    String? memo,
+  }) => CultureNode(
+    id: id,
+    parentId: parentId,
+    name: name ?? this.name,
+    vessel: vessel ?? this.vessel,
+    startedAt: startedAt ?? this.startedAt,
+    intervalDays: intervalDays ?? this.intervalDays,
+    status: status ?? this.status,
+    passagedAt: passagedAt ?? this.passagedAt,
+    memo: memo ?? this.memo,
+  );
+
+  // 入れ子のデータなので、日時は文字列で保存する
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'parentId': parentId,
+    'name': name,
+    'vessel': vessel.name,
+    'startedAt': startedAt.toIso8601String(),
+    'intervalDays': intervalDays,
+    'status': status.name,
+    'passagedAt': passagedAt?.toIso8601String(),
+    'memo': memo,
+  };
+
+  factory CultureNode.fromMap(Map<String, Object?> m) => CultureNode(
+    id: m['id']! as String,
+    parentId: m['parentId'] as String?,
+    name: (m['name'] as String?) ?? '',
+    vessel:
+        CultureVessel.values.where((v) => v.name == m['vessel']).firstOrNull ??
+        CultureVessel.dish,
+    startedAt: _parseDate(m['startedAt']),
+    intervalDays: (m['intervalDays'] as num?)?.toInt() ?? 2,
+    status:
+        CultureNodeStatus.values
+            .where((v) => v.name == m['status'])
+            .firstOrNull ??
+        CultureNodeStatus.active,
+    passagedAt: m['passagedAt'] == null ? null : _parseDate(m['passagedAt']),
+    memo: (m['memo'] as String?) ?? '',
+  );
+}
+
+/// 継代培養の系統（元株から継代してできた培養のツリー）。
+class CultureLine {
+  const CultureLine({
+    required this.id,
+    required this.name,
+    required this.createdAt,
+    this.nodes = const [],
+    this.finished = false,
+  });
+
+  final String id;
+
+  /// 系統の名前（菌種・株名など）。
+  final String name;
+  final DateTime createdAt;
+  final List<CultureNode> nodes;
+
+  /// 系統ごと終了したか（終了すると継代予定をカレンダーから外す）。
+  final bool finished;
+
+  /// この系統の継代予定の予定に付ける groupId。
   String get groupId => 'culture:$id';
 
-  Culture copyWith({CultureStatus? status, String? note}) => Culture(
+  CultureNode? node(String? id) => nodes.where((n) => n.id == id).firstOrNull;
+
+  List<CultureNode> get roots => [
+    for (final n in nodes)
+      if (n.parentId == null || node(n.parentId) == null) n,
+  ];
+
+  List<CultureNode> children(String id) => [
+    for (final n in nodes)
+      if (n.parentId == id) n,
+  ];
+
+  List<CultureNode> get activeNodes => [
+    for (final n in nodes)
+      if (n.isActive) n,
+  ];
+
+  /// 一番近い次回継代予定。
+  DateTime? get nextPassageAt {
+    if (finished) return null;
+    final times = [for (final n in nodes) ?n.nextPassageAt]..sort();
+    return times.firstOrNull;
+  }
+
+  CultureLine copyWith({
+    String? name,
+    List<CultureNode>? nodes,
+    bool? finished,
+  }) => CultureLine(
     id: id,
-    organism: organism,
-    protocolId: protocolId,
-    startedAt: startedAt,
-    status: status ?? this.status,
-    note: note ?? this.note,
+    name: name ?? this.name,
+    createdAt: createdAt,
+    nodes: nodes ?? this.nodes,
+    finished: finished ?? this.finished,
   );
 
   Map<String, Object?> toMap() => {
-    'organism': organism,
-    'protocolId': protocolId,
-    'startedAt': startedAt,
-    'status': status.name,
-    'note': note,
+    'name': name,
+    'createdAt': createdAt,
+    'finished': finished,
+    'nodes': [for (final n in nodes) n.toMap()],
   };
 
-  factory Culture.fromMap(String id, Map<String, Object?> m) => Culture(
+  factory CultureLine.fromMap(String id, Map<String, Object?> m) => CultureLine(
     id: id,
-    organism: (m['organism'] as String?) ?? '',
-    protocolId: (m['protocolId'] as String?) ?? '',
-    startedAt: m['startedAt']! as DateTime,
-    status: CultureStatus.values.byName((m['status'] as String?) ?? 'active'),
-    note: (m['note'] as String?) ?? '',
+    // 以前の形式（organism）のデータも名前だけは読めるようにする
+    name: (m['name'] ?? m['organism'] ?? '培養') as String,
+    createdAt: m['createdAt'] is DateTime
+        ? m['createdAt']! as DateTime
+        : (m['startedAt'] is DateTime
+              ? m['startedAt']! as DateTime
+              : DateTime.fromMillisecondsSinceEpoch(0)),
+    nodes: [
+      for (final e in (m['nodes'] as List?) ?? const [])
+        CultureNode.fromMap(Map<String, Object?>.from(e as Map)),
+    ],
+    finished: (m['finished'] as bool?) ?? m['status'] == 'finished',
   );
 }

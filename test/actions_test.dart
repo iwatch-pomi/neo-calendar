@@ -4,8 +4,7 @@ import 'package:neo_calendar/data/change_set.dart';
 import 'package:neo_calendar/data/memory_repository.dart';
 import 'package:neo_calendar/data/models.dart';
 import 'package:neo_calendar/data/providers.dart';
-import 'package:neo_calendar/features/addons/culture/culture_addon.dart';
-import 'package:neo_calendar/features/addons/culture/culture_protocol.dart';
+import 'package:neo_calendar/features/addons/culture/culture_logic.dart';
 import 'package:neo_calendar/features/calendar/calendar_actions.dart';
 import 'package:neo_calendar/features/calendar/widgets/timeline_layout.dart';
 import 'package:neo_calendar/features/scheduler/template_expander.dart';
@@ -223,22 +222,128 @@ void main() {
       await repo.apply(await actions.deleteGroup('g'));
       expect(await repo.getGroup('g'), isEmpty);
     });
+  });
 
-    test('培養を始めるとプロトコル通りのずらせない予定ができる', () {
-      final protocol = protocolById('ecoli_overnight')!;
-      final culture = Culture(
-        id: 'c1',
-        organism: 'E. coli',
-        protocolId: protocol.id,
-        startedAt: t(17),
+  group('継代培養', () {
+    CultureLine start() => newCultureLine(
+      id: 'c1',
+      nodeId: 'root',
+      name: 'E. coli',
+      firstNodeName: '元株',
+      vessel: CultureVessel.dish,
+      startedAt: t(17),
+      intervalDays: 2,
+    );
+
+    test('元株の次回継代予定がずらせない予定になる', () {
+      final line = start();
+      final blocks = passageBlocks(line);
+      expect(blocks.length, 1);
+      final b = blocks.single;
+      expect(b.id, passageBlockId('root'));
+      expect(b.isFixed, isTrue);
+      expect(b.groupId, 'culture:c1');
+      expect(b.title, '継代：E. coli／元株');
+      expect(b.start, t(17, 0, 3));
+      expect(b.end, t(17, 30, 3));
+    });
+
+    test('継代すると親は継代済みになり、子の数だけ次回予定ができる', () {
+      final line = passage(
+        start(),
+        'root',
+        children: const [
+          ('継代1', CultureVessel.dish),
+          ('継代2', CultureVessel.flask),
+        ],
+        at: t(18, 0, 3),
+        newId: () => 'id${seq++}',
       );
-      final blocks = buildCultureBlocks(culture, protocol, () => 'id${seq++}');
-      expect(blocks.length, protocol.steps.length);
-      expect(blocks.every((b) => b.isFixed), isTrue);
-      expect(blocks.every((b) => b.groupId == 'culture:c1'), isTrue);
-      expect(blocks[1].title, 'E. coli：本培養へ植え継ぎ');
-      expect(blocks[1].start, t(9, 0, 2)); // 16時間後
-      expect(blocks.last.start, t(17, 0, 2)); // 24時間後
+      expect(line.node('root')!.status, CultureNodeStatus.passaged);
+      expect(line.node('root')!.passagedAt, t(18, 0, 3));
+      expect(line.children('root').map((n) => n.name), ['継代1', '継代2']);
+      expect(line.children('root').every((n) => n.intervalDays == 2), isTrue);
+      expect(nextPassageName(line), '継代3');
+      final blocks = passageBlocks(line);
+      expect(blocks.length, 2);
+      expect(blocks.every((b) => b.start == t(18, 0, 5)), isTrue);
+    });
+
+    test('培養を削除すると、そこから継代した培養も消える', () {
+      var line = passage(
+        start(),
+        'root',
+        children: const [('a', CultureVessel.dish), ('b', CultureVessel.dish)],
+        at: t(17, 0, 3),
+        newId: () => 'id${seq++}',
+      );
+      final a = line.children('root').first.id;
+      line = passage(
+        line,
+        a,
+        children: const [('a1', CultureVessel.tube)],
+        at: t(17, 0, 5),
+        newId: () => 'id${seq++}',
+      );
+      expect(line.nodes.length, 4);
+      line = removeNode(line, a);
+      expect(line.nodes.map((n) => n.name), ['元株', 'b']);
+    });
+
+    test('予定の同期は変わったものだけ更新し、不要な継代予定だけ消す', () {
+      final line = start();
+      final old = Block(
+        id: 'legacy',
+        title: '以前の形式の予定',
+        start: t(9),
+        end: t(10),
+        kind: BlockKind.fixed,
+        groupId: line.groupId,
+      );
+      final current = passageBlocks(line).single
+          .copyWith(status: BlockStatus.done);
+      expect(syncPassageBlocks(line, [current, old]).isEmpty, isTrue);
+
+      final moved = updateNode(
+        line,
+        line.node('root')!.copyWith(intervalDays: 1),
+      );
+      final changes = syncPassageBlocks(moved, [current, old]);
+      expect(changes.upsertBlocks.single.start, t(17, 0, 2));
+      expect(changes.upsertBlocks.single.status, BlockStatus.done);
+      expect(changes.deleteBlockIds, isEmpty);
+
+      final gone = syncPassageBlocks(null, [current, old]);
+      expect(gone.deleteBlockIds, [passageBlockId('root')]);
+
+      final finished = syncPassageBlocks(line.copyWith(finished: true), [
+        current,
+      ]);
+      expect(finished.deleteBlockIds, [passageBlockId('root')]);
+    });
+
+    test('ツリーは元株が上、継代先が下で、親は子の真ん中に来る', () {
+      final line = passage(
+        start(),
+        'root',
+        children: const [('a', CultureVessel.dish), ('b', CultureVessel.dish)],
+        at: t(17, 0, 3),
+        newId: () => 'id${seq++}',
+      );
+      final layout = layoutCultureTree(
+        line,
+        nodeWidth: 100,
+        nodeHeight: 50,
+        hGap: 20,
+        vGap: 40,
+      );
+      final kids = line.children('root');
+      expect(layout.positions[kids[0].id], (0.0, 90.0));
+      expect(layout.positions[kids[1].id], (120.0, 90.0));
+      expect(layout.positions['root'], (60.0, 0.0));
+      expect(layout.width, 220);
+      expect(layout.height, 140);
+      expect(layout.edges.length, 2);
     });
   });
 

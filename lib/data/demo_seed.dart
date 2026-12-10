@@ -1,6 +1,6 @@
 import '../core/time_utils.dart';
 import '../features/addons/culture/culture_addon.dart';
-import '../features/addons/culture/culture_protocol.dart';
+import '../features/addons/culture/culture_logic.dart';
 import '../features/addons/plan_pack/plan_pack_addon.dart';
 import '../features/addons/shift/shift_addon.dart';
 import 'change_set.dart';
@@ -33,11 +33,12 @@ Future<void> seedDemoData(
   );
 
   final blocks = [
-    // 9:00 / 11:00 / 12:00 / 13:00 / 17:00 には培養アドオンの作業（ずらせない）が入る
+    // 17:00 には培養アドオンの継代予定（ずらせない）が入る
     block('メール返信', at(8, 30), 25, status: BlockStatus.done),
     block('研究室ミーティング', at(9, 30), 60, kind: BlockKind.fixed),
     block('レポート作成（第3章）', at(10, 35), 20),
     block('レポート作成（第3章）続き', at(11, 15), 45),
+    block('試料の受け取り', at(12), 15, kind: BlockKind.fixed),
     block('昼休み', at(12, 15), 45, kind: BlockKind.fixed),
     block('PCR 実験', at(13, 20), 90),
     block('講義：分子生物学', at(15), 90, kind: BlockKind.fixed),
@@ -105,16 +106,33 @@ Future<void> seedDemoData(
     ),
   );
 
-  // 進行中の培養：昨日の夕方に前培養を始めた大腸菌
-  final protocol = builtinProtocols.first;
-  final culture = Culture(
+  // 継代中の大腸菌：6日前に元株を起こし、2日おきに継代している
+  var line = newCultureLine(
     id: newId(),
-    organism: 'E. coli BL21',
-    protocolId: protocol.id,
-    startedAt: at(17, 0, -1),
+    nodeId: newId(),
+    name: 'E. coli BL21',
+    firstNodeName: '元株',
+    vessel: CultureVessel.dish,
+    startedAt: at(17, 0, -6),
+    intervalDays: 2,
   );
-  await repo.saveCulture(culture);
-  await repo.apply(
-    ChangeSet(upsertBlocks: buildCultureBlocks(culture, protocol, newId)),
+  line = passage(
+    line,
+    line.roots.first.id,
+    children: const [('継代1', CultureVessel.dish), ('継代2', CultureVessel.tube)],
+    at: at(17, 0, -4),
+    newId: newId,
   );
+  final p1 = line.nodes.firstWhere((n) => n.name == '継代1');
+  final p2 = line.nodes.firstWhere((n) => n.name == '継代2');
+  line = updateNode(line, p2.copyWith(status: CultureNodeStatus.stored));
+  line = passage(
+    line,
+    p1.id,
+    children: const [('継代3', CultureVessel.dish), ('継代4', CultureVessel.flask)],
+    at: at(17, 0, -2),
+    newId: newId,
+  );
+  await repo.saveCulture(line);
+  await repo.apply(syncPassageBlocks(line, const []));
 }
