@@ -4,7 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
-import '../../core/env.dart';
+import '../../core/google_sign_in_init.dart';
 
 class AppUser {
   const AppUser({required this.uid, this.displayName, this.email});
@@ -43,16 +43,6 @@ class FirebaseAuthService implements AuthService {
     : _auth = auth ?? FirebaseAuth.instance;
 
   final FirebaseAuth _auth;
-  Future<void>? _googleInit;
-
-  /// iOS ではビルド時に渡した Google のクライアントIDを使う。
-  Future<void> _initGoogle(GoogleSignIn google) => google.initialize(
-    clientId:
-        defaultTargetPlatform == TargetPlatform.iOS &&
-            Env.googleIosClientId.isNotEmpty
-        ? Env.googleIosClientId
-        : null,
-  );
 
   @override
   Stream<AppUser?> authStateChanges() => _auth.authStateChanges().map(
@@ -81,7 +71,7 @@ class FirebaseAuthService implements AuthService {
       return;
     }
     final google = GoogleSignIn.instance;
-    await (_googleInit ??= _initGoogle(google));
+    await ensureGoogleSignInInitialized();
     final account = await google.authenticate();
     final idToken = account.authentication.idToken;
     if (idToken == null) {
@@ -150,7 +140,7 @@ class FirebaseAuthService implements AuthService {
         await user.reauthenticateWithPopup(GoogleAuthProvider());
       } else {
         final google = GoogleSignIn.instance;
-        await (_googleInit ??= _initGoogle(google));
+        await ensureGoogleSignInInitialized();
         final account = await google.authenticate();
         final idToken = account.authentication.idToken;
         await user.reauthenticateWithCredential(

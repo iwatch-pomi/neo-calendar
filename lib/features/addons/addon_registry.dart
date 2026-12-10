@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import 'addon.dart';
 import 'culture/culture_addon.dart';
+import 'google_calendar/google_calendar_addon.dart';
 import 'plan_pack/plan_pack_addon.dart';
 import 'shift/shift_addon.dart';
 
 /// アプリに組み込まれているアドオンの一覧。新しいアドオンはここに追加する。
 const List<CalendarAddon> addonRegistry = [
   ShiftAddon(),
+  GoogleCalendarAddon(),
   PlanPackAddon(),
   CultureAddon(),
 ];

@@ -28,6 +28,8 @@ class Block {
     this.todoId,
     this.addonId,
     this.groupId,
+    this.externalId,
+    this.externalCalendarId,
     this.colorValue,
     this.note = '',
     this.updatedAt,
@@ -48,6 +50,15 @@ class Block {
 
   /// 予定パック・培養などで一括登録されたブロック群の識別子。
   final String? groupId;
+
+  /// 外部カレンダー（Googleカレンダー）から取り込んだ予定のイベントID。
+  final String? externalId;
+
+  /// 取り込み元のカレンダーID。
+  final String? externalCalendarId;
+
+  /// Googleカレンダーなど外部から取り込んだ予定か。
+  bool get isExternal => externalId != null;
   final int? colorValue;
   final String note;
   final DateTime? updatedAt;
@@ -84,6 +95,8 @@ class Block {
       todoId: clearTodoId ? null : (todoId ?? this.todoId),
       addonId: addonId ?? this.addonId,
       groupId: clearGroupId ? null : (groupId ?? this.groupId),
+      externalId: externalId,
+      externalCalendarId: externalCalendarId,
       colorValue: colorValue ?? this.colorValue,
       note: note ?? this.note,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -107,6 +120,8 @@ class Block {
     'todoId': todoId,
     'addonId': addonId,
     'groupId': groupId,
+    'externalId': externalId,
+    'externalCalendarId': externalCalendarId,
     'colorValue': colorValue,
     'note': note,
     'updatedAt': updatedAt,
@@ -122,6 +137,8 @@ class Block {
     todoId: m['todoId'] as String?,
     addonId: m['addonId'] as String?,
     groupId: m['groupId'] as String?,
+    externalId: m['externalId'] as String?,
+    externalCalendarId: m['externalCalendarId'] as String?,
     colorValue: (m['colorValue'] as num?)?.toInt(),
     note: (m['note'] as String?) ?? '',
     updatedAt: m['updatedAt'] as DateTime?,
@@ -139,6 +156,8 @@ class Block {
       other.todoId == todoId &&
       other.addonId == addonId &&
       other.groupId == groupId &&
+      other.externalId == externalId &&
+      other.externalCalendarId == externalCalendarId &&
       other.colorValue == colorValue &&
       other.note == note;
 
@@ -153,6 +172,8 @@ class Block {
     todoId,
     addonId,
     groupId,
+    externalId,
+    externalCalendarId,
     colorValue,
     note,
   );

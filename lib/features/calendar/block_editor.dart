@@ -6,6 +6,7 @@ import '../../core/time_utils.dart';
 import '../../core/undo.dart';
 import '../../data/change_set.dart';
 import '../../data/models.dart';
+import '../addons/google_calendar/google_calendar_controller.dart';
 import 'calendar_actions.dart';
 
 /// 予定の作成・編集シート。[block] が null なら新規作成。
@@ -142,6 +143,27 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
     await done;
   }
 
+  Future<bool> _confirmGoogleDelete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('予定を削除しますか？'),
+        content: const Text(googleDeleteWarning),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('キャンセル'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('削除する'),
+          ),
+        ],
+      ),
+    );
+    return ok == true && mounted;
+  }
+
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
@@ -166,29 +188,34 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
               textInputAction: TextInputAction.done,
             ),
             const SizedBox(height: 16),
-            SegmentedButton<BlockKind>(
-              segments: const [
-                ButtonSegment(
-                  value: BlockKind.fixed,
-                  icon: Icon(Icons.lock_rounded),
-                  label: Text('ずらせない'),
-                ),
-                ButtonSegment(
-                  value: BlockKind.flex,
-                  icon: Icon(Icons.waves_rounded),
-                  label: Text('ずらせる'),
-                ),
-              ],
-              selected: {_kind},
-              onSelectionChanged: (s) => setState(() => _kind = s.first),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _kind == BlockKind.fixed
-                  ? '会議・授業など。一括ずらしでも動かず、赤枠で表示されます。'
-                  : 'メール返信・レポート・実験など。押したときにまとめて後ろへずらせます。',
-              style: TextStyle(fontSize: 12, color: neo.subtle),
-            ),
+            // Googleカレンダーの予定は「ずらせない予定」のまま（種類は変えない）
+            if (b?.isExternal ?? false)
+              const GoogleEventLabel()
+            else ...[
+              SegmentedButton<BlockKind>(
+                segments: const [
+                  ButtonSegment(
+                    value: BlockKind.fixed,
+                    icon: Icon(Icons.lock_rounded),
+                    label: Text('ずらせない'),
+                  ),
+                  ButtonSegment(
+                    value: BlockKind.flex,
+                    icon: Icon(Icons.waves_rounded),
+                    label: Text('ずらせる'),
+                  ),
+                ],
+                selected: {_kind},
+                onSelectionChanged: (s) => setState(() => _kind = s.first),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _kind == BlockKind.fixed
+                    ? '会議・授業など。一括ずらしでも動かず、白い枠で表示されます。'
+                    : 'メール返信・レポート・実験など。押したときにまとめて後ろへずらせます。',
+                style: TextStyle(fontSize: 12, color: neo.subtle),
+              ),
+            ],
             const SizedBox(height: 16),
             Row(
               children: [
@@ -249,10 +276,13 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
                       label: const Text('タスクに戻す'),
                     ),
                   TextButton.icon(
-                    onPressed: () => _run(
-                      () => actions.deleteBlock(b),
-                      '「${b.title}」を削除しました',
-                    ),
+                    onPressed: () async {
+                      if (b.isExternal && !await _confirmGoogleDelete()) return;
+                      await _run(
+                        () => actions.deleteBlock(b),
+                        '「${b.title}」を削除しました',
+                      );
+                    },
                     icon: const Icon(Icons.delete_outline_rounded),
                     label: const Text('削除'),
                     style: TextButton.styleFrom(foregroundColor: neo.fixed),

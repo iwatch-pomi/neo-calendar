@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/messenger.dart';
 import 'core/theme.dart';
 import 'data/providers.dart';
 import 'features/auth/sign_in_screen.dart';
@@ -12,6 +13,7 @@ class NeoCalendarApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      scaffoldMessengerKey: rootMessengerKey,
       title: 'NeoCalendar',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),

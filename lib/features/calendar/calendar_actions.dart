@@ -5,6 +5,7 @@ import '../../data/change_set.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
+import '../addons/google_calendar/google_calendar_controller.dart';
 import '../scheduler/shift_engine.dart';
 import '../scheduler/template_expander.dart';
 
@@ -31,7 +32,13 @@ class CalendarActions {
   DateTime _now() => ref.read(clockProvider)();
   String _id() => ref.read(idGeneratorProvider)();
 
-  Future<ChangeSet> apply(ChangeSet changes) => _repo.apply(changes);
+  /// 差分を反映する。Googleカレンダーから取り込んだ予定の変更・削除は、
+  /// アドオン「Googleカレンダー連携」がGoogleにも反映する。
+  Future<ChangeSet> apply(ChangeSet changes) async {
+    final inverse = await _repo.apply(changes);
+    ref.read(googleCalendarControllerProvider).onApplied(changes, inverse);
+    return inverse;
+  }
 
   Future<List<Block>> _dayBlocks(DateTime day) {
     final d = dateOnly(day);
