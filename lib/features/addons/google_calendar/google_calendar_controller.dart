@@ -10,17 +10,28 @@ import '../../../core/google_sign_in_init.dart';
 import '../../../core/messenger.dart';
 import '../../../core/time_utils.dart';
 import '../../../data/change_set.dart';
+import '../../../data/models.dart';
 import '../../../data/providers.dart';
 import '../addon_registry.dart';
 import '../ai/ai_providers.dart';
 import 'google_calendar_remote.dart';
 import 'google_calendar_sync.dart';
 
-/// Googleカレンダーの予定の読み書きに必要な権限。
+/// Googleカレンダーの予定を読むだけの権限（「見るだけ」）。
+const googleCalendarViewScopes = [
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+  'https://www.googleapis.com/auth/calendar.events.readonly',
+];
+
+/// Googleカレンダーの予定の読み書きに必要な権限（「編集する」）。
 const googleCalendarScopes = [
   'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
   'https://www.googleapis.com/auth/calendar.events',
 ];
+
+List<String> googleScopesFor(GoogleSyncMode mode) => mode == GoogleSyncMode.edit
+    ? googleCalendarScopes
+    : googleCalendarViewScopes;
 
 /// 同期する期間（今日を基準に）。
 const _syncPastDays = 7;
@@ -32,6 +43,9 @@ class GoogleCalendarConfig {
     this.account,
     this.calendars = const [],
     this.lastSync,
+    this.mode,
+    this.addFilter = GoogleAddFilter.none,
+    this.writeCalendar,
   });
 
   /// 接続しているGoogleアカウントのメールアドレス。未接続なら null。
@@ -41,7 +55,23 @@ class GoogleCalendarConfig {
   final List<String> calendars;
   final DateTime? lastSync;
 
+  /// 見るだけか、編集するか。まだ選んでいなければ null（そのあいだは見るだけと同じ）。
+  final GoogleSyncMode? mode;
+
+  /// 「編集する」のとき、NeoCalendar で作った予定のどれを Google に追加するか。
+  final GoogleAddFilter addFilter;
+
+  /// 予定を追加する Google のカレンダー（null ならメインのカレンダー）。
+  final String? writeCalendar;
+
   bool get connected => account != null;
+
+  /// Google の予定を NeoCalendar から変えてよいか。
+  bool get canEdit => mode == GoogleSyncMode.edit;
+
+  /// 実際に使う「追加する予定」の設定（見るだけなら追加しない）。
+  GoogleAddFilter get effectiveAddFilter =>
+      canEdit ? addFilter : GoogleAddFilter.none;
 
   factory GoogleCalendarConfig.fromMap(Map<String, Object?>? m) {
     if (m == null) return const GoogleCalendarConfig();
@@ -50,6 +80,9 @@ class GoogleCalendarConfig {
       account: m['account'] as String?,
       calendars: [...?(m['calendars'] as List?)?.whereType<String>()],
       lastSync: last is String ? DateTime.tryParse(last) : null,
+      mode: GoogleSyncMode.byName(m['mode']),
+      addFilter: GoogleAddFilter.byName(m['addFilter']) ?? GoogleAddFilter.none,
+      writeCalendar: m['writeCalendar'] as String?,
     );
   }
 }
@@ -96,23 +129,29 @@ class GoogleCalendarAuthorizer {
   GoogleSignIn get _google => GoogleSignIn.instance;
 
   /// 権限を確認・要求して接続する。接続したアカウントのメールアドレスを返す。
-  Future<String> connect() async {
+  /// 「見るだけ」なら読む権限だけを求める。
+  Future<String> connect(GoogleSyncMode mode) async {
     await ensureGoogleSignInInitialized();
+    final scopes = googleScopesFor(mode);
     final account =
         await _google.attemptLightweightAuthentication() ??
-        await _google.authenticate(scopeHint: googleCalendarScopes);
-    await account.authorizationClient.authorizeScopes(googleCalendarScopes);
+        await _google.authenticate(scopeHint: scopes);
+    await account.authorizationClient.authorizeScopes(scopes);
     return account.email;
   }
 
   /// 画面を出さずにアクセストークンを得る。得られなければ null。
-  Future<String?> token() async {
+  /// 「見るだけ」でも、前に書き込みの権限をもらっていればそれを使う。
+  Future<String?> token(GoogleSyncMode mode) async {
     await ensureGoogleSignInInitialized();
     final account = await _google.attemptLightweightAuthentication();
     if (account == null) return null;
-    final authz = await account.authorizationClient.authorizationForScopes(
-      googleCalendarScopes,
-    );
+    final client = account.authorizationClient;
+    final authz =
+        await client.authorizationForScopes(googleScopesFor(mode)) ??
+        (mode == GoogleSyncMode.edit
+            ? null
+            : await client.authorizationForScopes(googleCalendarScopes));
     return authz?.accessToken;
   }
 
@@ -130,7 +169,11 @@ final googleCalendarAuthorizerProvider = Provider<GoogleCalendarAuthorizer>(
 
 final googleCalendarRemoteProvider = Provider<GoogleCalendarRemote>((ref) {
   final auth = ref.watch(googleCalendarAuthorizerProvider);
-  return HttpGoogleCalendarRemote(accessToken: auth.token);
+  return HttpGoogleCalendarRemote(
+    accessToken: () => auth.token(
+      ref.read(googleCalendarConfigProvider).mode ?? GoogleSyncMode.view,
+    ),
+  );
 });
 
 /// Googleカレンダー連携の操作をまとめたもの。
@@ -157,25 +200,73 @@ class GoogleCalendarController {
       .read(repositoryProvider)
       .setAddonConfig(googleCalendarAddonId, values);
 
+  /// 見るだけか、編集するかを選ぶ。接続済みで「編集する」にするときは、書き込みの権限を求める。
+  /// 「見るだけ」にすると、NeoCalendar から追加した予定とのつながりを外す（Googleには残る）。
+  Future<void> setMode(GoogleSyncMode mode) async {
+    final current = config;
+    if (current.connected && mode == GoogleSyncMode.edit && !current.canEdit) {
+      _requirePlan();
+      await ref.read(googleCalendarAuthorizerProvider).connect(mode);
+    }
+    if (mode == GoogleSyncMode.view) await _unlinkAdded();
+    await _saveConfig({'mode': mode.name});
+  }
+
   /// Googleアカウントを接続し、メインのカレンダーを取り込む設定にして同期する。
+  /// 先に [setMode] で見るだけか編集するかを選んでおく。
   Future<void> connect() async {
     _requirePlan();
-    final email = await ref.read(googleCalendarAuthorizerProvider).connect();
+    final mode = config.mode ?? GoogleSyncMode.view;
+    final email = await ref
+        .read(googleCalendarAuthorizerProvider)
+        .connect(mode);
     final calendars = await _remote.listCalendars();
     final primary = calendars.where((c) => c.primary).map((c) => c.id);
     final next = GoogleCalendarConfig(
       account: email,
       calendars: config.calendars.isEmpty ? primary.toList() : config.calendars,
+      mode: mode,
+      addFilter: config.addFilter,
+      writeCalendar: config.writeCalendar,
     );
-    await _saveConfig({'account': next.account, 'calendars': next.calendars});
+    await _saveConfig({
+      'account': next.account,
+      'calendars': next.calendars,
+      'mode': mode.name,
+    });
     await syncNow(using: next);
   }
 
   /// 接続を解除し、取り込んだ予定を NeoCalendar から消す（Googleには残る）。
+  /// NeoCalendar で作って Google に追加した予定は、つながりを外して残す。
   Future<void> disconnect() async {
     await ref.read(googleCalendarAuthorizerProvider).disconnect();
     await _removeImported();
+    await _unlinkAdded();
     await _saveConfig({'account': null, 'lastSync': null});
+  }
+
+  /// NeoCalendar で作った予定のどれを Google に追加するかを変える。
+  Future<void> setAddFilter(GoogleAddFilter filter) =>
+      _saveConfig({'addFilter': filter.name});
+
+  /// 予定を追加する Google のカレンダーを変える。
+  Future<void> setWriteCalendar(String calendarId) =>
+      _saveConfig({'writeCalendar': calendarId});
+
+  /// 今日以降の、まだ Google に入っていない予定のうち、[filter] で追加するもの。
+  Future<List<Block>> pendingAdditions(GoogleAddFilter filter) async {
+    final today = dateOnly(ref.read(clockProvider)());
+    final blocks = await ref
+        .read(repositoryProvider)
+        .getBlocks(today, addDays(today, _syncFutureDays));
+    return blocks.where(filter.accepts).toList();
+  }
+
+  /// 前からある予定を Google に追加する（設定を変えたときに、確かめてから呼ぶ）。
+  Future<void> addExisting(List<Block> blocks) async {
+    if (!active || !config.canEdit) return;
+    await _push(GooglePush(inserts: blocks), rethrowErrors: true);
   }
 
   Future<void> setCalendarSelected(String calendarId, bool selected) async {
@@ -225,19 +316,23 @@ class GoogleCalendarController {
     final from = addDays(today, -_syncPastDays);
     final to = addDays(today, _syncFutureDays);
     final selected = config.calendars.toSet();
+    final existing = await repo.getBlocks(from, to);
 
+    // 取り込むカレンダーに加えて、NeoCalendar から予定を追加したカレンダーも読む
+    final fetch = {
+      ...selected,
+      for (final b in existing)
+        if (b.isExternal && !isImportedFromGoogle(b)) ?b.externalCalendarId,
+    };
     final events = <String, List<GEvent>>{};
-    for (final id in selected) {
+    for (final id in fetch) {
       events[id] = await _remote.listEvents(id, from, to);
     }
-    final existing = (await repo.getBlocks(
-      from,
-      to,
-    )).where((b) => b.addonId == googleCalendarAddonId).toList();
     final changes = planGoogleSync(
       existing: existing,
       events: events,
       selected: selected,
+      relink: config.canEdit,
     );
     // 取り込みは Google への書き戻しが起きないよう、リポジトリに直接反映する
     if (!changes.isEmpty) await repo.apply(changes);
@@ -247,30 +342,76 @@ class GoogleCalendarController {
     return changes.upsertBlocks.length + changes.deleteBlockIds.length;
   }
 
-  Future<void> _removeImported() async {
-    final repo = ref.read(repositoryProvider);
+  Future<List<Block>> _allBlocks() {
     final today = dateOnly(ref.read(clockProvider)());
-    final blocks = await repo.getBlocks(
-      addDays(today, -365),
-      addDays(today, 366),
-    );
+    return ref
+        .read(repositoryProvider)
+        .getBlocks(addDays(today, -365), addDays(today, 366));
+  }
+
+  Future<void> _removeImported() async {
     final ids = [
-      for (final b in blocks)
+      for (final b in await _allBlocks())
         if (b.addonId == googleCalendarAddonId) b.id,
     ];
-    if (ids.isNotEmpty) await repo.apply(ChangeSet(deleteBlockIds: ids));
+    if (ids.isNotEmpty) {
+      await ref.read(repositoryProvider).apply(ChangeSet(deleteBlockIds: ids));
+    }
+  }
+
+  /// NeoCalendar から Google に追加した予定とのつながりを外す（どちらの予定も残る）。
+  Future<void> _unlinkAdded() async {
+    final unlinked = [
+      for (final b in await _allBlocks())
+        if (b.isExternal && !isImportedFromGoogle(b))
+          b.withExternal(null, null),
+    ];
+    if (unlinked.isNotEmpty) {
+      await ref
+          .read(repositoryProvider)
+          .apply(ChangeSet(upsertBlocks: unlinked));
+    }
+  }
+
+  /// 「見るだけ」のとき、Google の予定を変える操作を取り消す。
+  /// 取り消したら true（画面にはそのことを知らせる）。
+  Future<bool> revertIfViewOnly(ChangeSet applied, ChangeSet inverse) async {
+    final c = config;
+    if (!c.connected || c.canEdit) return false;
+    final push = planGooglePush(applied, inverse);
+    if (push.updates.isEmpty && push.deletes.isEmpty) return false;
+    final before = {for (final b in inverse.upsertBlocks) b.id: b};
+    final restore = [
+      for (final b in push.updates) ?before[b.id],
+      ...push.deletes,
+    ];
+    final created = [
+      for (final b in push.updates)
+        if (before[b.id] == null) b.id,
+    ];
+    await ref
+        .read(repositoryProvider)
+        .apply(ChangeSet(upsertBlocks: restore, deleteBlockIds: created));
+    showGlobalMessage(googleViewOnlyMessage);
+    return true;
   }
 
   /// NeoCalendar で予定を変えたあとに呼ばれ、Googleの予定にも反映する。
   void onApplied(ChangeSet applied, ChangeSet inverse) {
-    if (!active) return;
-    final push = planGooglePush(applied, inverse);
+    final c = config;
+    if (!active || !c.canEdit) return;
+    final push = planGooglePush(
+      applied,
+      inverse,
+      addFilter: c.effectiveAddFilter,
+    );
     if (push.isEmpty) return;
     unawaited(_push(push));
   }
 
-  Future<void> _push(GooglePush push) async {
+  Future<void> _push(GooglePush push, {bool rethrowErrors = false}) async {
     try {
+      if (push.inserts.isNotEmpty) await _insert(push.inserts);
       for (final b in push.updates) {
         await _remote.updateEvent(
           b.externalCalendarId!,
@@ -294,11 +435,66 @@ class GoogleCalendarController {
       );
       // Google側の状態に戻す
       unawaited(syncNow().catchError((_) => 0));
+      if (rethrowErrors) rethrow;
     } catch (e) {
+      if (rethrowErrors) rethrow;
       showGlobalMessage('Googleカレンダーに反映できませんでした');
     }
   }
+
+  /// 予定を Google に追加し、NeoCalendar の予定とつなぐ。
+  Future<void> _insert(List<Block> blocks) async {
+    final calendarId = await _writeCalendarId();
+    final repo = ref.read(repositoryProvider);
+    for (final b in blocks) {
+      final eventId = await _remote.insertEvent(
+        calendarId,
+        title: b.title,
+        start: b.start,
+        end: b.end,
+        description: b.note,
+        neoBlockId: b.id,
+      );
+      // 追加しているあいだに変わっていたら、今の内容でつなぎ、Google も合わせる
+      final day = dateOnly(b.start);
+      final current = (await repo.getBlocks(
+        addDays(day, -1),
+        addDays(day, 2),
+      )).where((x) => x.id == b.id).firstOrNull;
+      if (current == null || current.isExternal) continue;
+      await repo.apply(
+        ChangeSet(upsertBlocks: [current.withExternal(calendarId, eventId)]),
+      );
+      if (current.title != b.title ||
+          current.start != b.start ||
+          current.end != b.end ||
+          current.note != b.note) {
+        await _remote.updateEvent(
+          calendarId,
+          eventId,
+          title: current.title,
+          start: current.start,
+          end: current.end,
+          description: current.note,
+        );
+      }
+    }
+  }
+
+  /// 予定を追加するカレンダー（設定がなければ、メインのカレンダー）。
+  Future<String> _writeCalendarId() async {
+    final chosen = config.writeCalendar;
+    if (chosen != null) return chosen;
+    final calendars = await _remote.listCalendars();
+    return (calendars.where((c) => c.primary).firstOrNull ??
+            calendars.where((c) => c.writable).first)
+        .id;
+  }
 }
+
+/// 「見るだけ」のときに Google の予定を変えようとしたときの文言。
+const googleViewOnlyMessage =
+    'Googleカレンダーの予定は「見るだけ」の設定です。変えるには、アドオンの設定で「編集する」を選んでください';
 
 final googleCalendarControllerProvider = Provider<GoogleCalendarController>(
   GoogleCalendarController.new,
@@ -307,15 +503,23 @@ final googleCalendarControllerProvider = Provider<GoogleCalendarController>(
 /// Googleの予定を消すときの確認の文言。
 const googleDeleteWarning = 'この予定はGoogleカレンダーからも削除されます。';
 
-/// 予定がGoogleカレンダーから取り込んだものかを示す小さな表示。
-class GoogleEventLabel extends StatelessWidget {
-  const GoogleEventLabel({super.key});
+/// 予定がGoogleカレンダーの予定（取り込んだもの・追加したもの）であることを示す小さな表示。
+class GoogleEventLabel extends ConsumerWidget {
+  const GoogleEventLabel({super.key, this.added = false});
+
+  /// NeoCalendar で作って Google に追加した予定か。
+  final bool added;
 
   @override
-  Widget build(BuildContext context) {
-    return const Text(
-      'Googleカレンダーの予定です。変更するとGoogleカレンダーにも反映されます。',
-      style: TextStyle(fontSize: 12, color: Color(0xFF80868B)),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final canEdit = ref.watch(googleCalendarConfigProvider).canEdit;
+    return Text(
+      added
+          ? 'Googleカレンダーにも追加した予定です。変更するとGoogleカレンダーにも反映されます。'
+          : canEdit
+          ? 'Googleカレンダーの予定です。変更するとGoogleカレンダーにも反映されます。'
+          : 'Googleカレンダーの予定です（見るだけ）。変えるには、アドオンの設定で「編集する」を選んでください。',
+      style: const TextStyle(fontSize: 12, color: Color(0xFF80868B)),
     );
   }
 }

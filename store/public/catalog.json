@@ -23,7 +23,7 @@
       "id": "google_calendar",
       "name": "Googleカレンダー連携",
       "tagline": "Googleの予定を取り込んで同期（有料）",
-      "description": "Googleカレンダーの予定を「ずらせない予定」として取り込みます。NeoCalendar で時間やタイトルを変えるとGoogleカレンダーにも反映され、削除するとGoogleカレンダーからも削除されます。NeoCalendar で作った予定はGoogleには書き込みません。有料プラン（ミニ 月150円から）で使えます。",
+      "description": "Googleカレンダーの予定を「ずらせない予定」として取り込みます。最初に「見るだけ」か「編集する」かを選べます。「編集する」なら、NeoCalendar で変えた時間やタイトル・削除がGoogleカレンダーにも反映され、NeoCalendar で作った予定をGoogleに追加することもできます（ずらせない予定だけ／ずらせる予定も）。有料プラン（ミニ 月150円から）で使えます。",
       "previews": [
         {
           "img": "img/google_calendar_1.webp",
@@ -31,7 +31,7 @@
         },
         {
           "img": "img/google_calendar_2.webp",
-          "caption": "時間やタイトルを変えると、Googleにも反映されます"
+          "caption": "「編集する」なら、時間やタイトルの変更がGoogleにも反映されます"
         },
         {
           "img": "img/google_calendar_3.webp",

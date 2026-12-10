@@ -14,8 +14,9 @@ import 'google_calendar_controller.dart';
 import 'google_calendar_remote.dart';
 import 'google_calendar_sync.dart';
 
-/// Googleカレンダー連携：Googleの予定を「ずらせない予定」として取り込み、
-/// NeoCalendar での編集・削除をGoogleにも反映する。
+/// Googleカレンダー連携：Googleの予定を「ずらせない予定」として取り込む。
+/// 「編集する」を選ぶと、NeoCalendar での編集・削除をGoogleにも反映し、
+/// NeoCalendar で作った予定をGoogleに追加することもできる。
 class GoogleCalendarAddon extends CalendarAddon {
   const GoogleCalendarAddon();
 
@@ -28,9 +29,9 @@ class GoogleCalendarAddon extends CalendarAddon {
   @override
   String get description =>
       'Googleカレンダーの予定を「ずらせない予定」として取り込みます。'
-      'NeoCalendar で時間やタイトルを変えるとGoogleカレンダーにも反映され、'
-      '削除するとGoogleカレンダーからも削除されます。'
-      'NeoCalendar で作った予定はGoogleには書き込みません。'
+      '最初に「見るだけ」か「編集する」かを選べます。'
+      '「編集する」なら、NeoCalendar で変えた時間やタイトル・削除がGoogleカレンダーにも反映され、'
+      'NeoCalendar で作った予定をGoogleに追加することもできます（ずらせない予定だけ／ずらせる予定も）。'
       '有料プラン（ミニ 月150円から）で使えます。';
   @override
   IconData get icon => Icons.event_note_rounded;
@@ -44,7 +45,7 @@ class GoogleCalendarAddon extends CalendarAddon {
     ),
     AddonPreview(
       'assets/addon_previews/google_calendar_2.webp',
-      '時間やタイトルを変えると、Googleにも反映されます',
+      '「編集する」なら、時間やタイトルの変更がGoogleにも反映されます',
     ),
     AddonPreview(
       'assets/addon_previews/google_calendar_3.webp',
@@ -132,23 +133,39 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
         ),
       );
     } else if (!config.connected) {
-      children.addAll([
-        const SizedBox(height: 20),
-        FilledButton.icon(
-          onPressed: _busy
-              ? null
-              : () => _run(controller.connect, done: 'Googleカレンダーの予定を取り込みました'),
-          icon: const Icon(Icons.link_rounded),
-          label: const Text('Googleアカウントを接続'),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'NeoCalendar のサインイン方法（Apple・メールなど）に関係なく、'
-          '予定を取り込みたいGoogleアカウントを選べます。',
-          style: TextStyle(color: neo.subtle, fontSize: 12),
-        ),
-      ]);
+      children.add(_modeSection(config, controller));
+      if (config.mode == null) {
+        children.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              '選ぶと、Googleアカウントの接続に進めます。あとから変えることもできます。',
+              style: TextStyle(color: neo.subtle, fontSize: 12),
+            ),
+          ),
+        );
+      } else {
+        children.addAll([
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: _busy
+                ? null
+                : () =>
+                      _run(controller.connect, done: 'Googleカレンダーの予定を取り込みました'),
+            icon: const Icon(Icons.link_rounded),
+            label: const Text('Googleアカウントを接続'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'NeoCalendar のサインイン方法（Apple・メールなど）に関係なく、'
+            '予定を取り込みたいGoogleアカウントを選べます。',
+            style: TextStyle(color: neo.subtle, fontSize: 12),
+          ),
+        ]);
+      }
     } else {
       final calendars = ref.watch(_calendarListProvider);
       children.addAll([
@@ -173,6 +190,8 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
             ],
           ),
         ),
+        _modeSection(config, controller),
+        if (config.canEdit) ..._editSettings(config, controller, calendars),
         SectionLabel(
           '取り込むカレンダー',
           trailing: _busy
@@ -260,13 +279,198 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
     );
   }
 
+  /// 見るだけか、編集するかを選ぶところ。
+  Widget _modeSection(
+    GoogleCalendarConfig config,
+    GoogleCalendarController controller,
+  ) {
+    final neo = context.neo;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionLabel('Googleの予定の使い方'),
+        if (config.mode == null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              config.connected
+                  ? 'まず、Googleの予定をこのアプリで編集するか、見るだけにするかを選んでください。'
+                        '選ぶまでは「見るだけ」として動きます。'
+                  : 'まず、Googleの予定をこのアプリで編集するか、見るだけにするかを選んでください。',
+              style: TextStyle(color: neo.ink, fontSize: 13, height: 1.6),
+            ),
+          ),
+        for (final m in GoogleSyncMode.values)
+          _ChoiceCard(
+            key: ValueKey('gcal-mode-${m.name}'),
+            icon: m == GoogleSyncMode.view
+                ? Icons.visibility_outlined
+                : Icons.edit_calendar_outlined,
+            title: m.label,
+            subtitle: m.description,
+            selected: config.mode == m,
+            onTap: _busy ? null : () => _chooseMode(config, controller, m),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _chooseMode(
+    GoogleCalendarConfig config,
+    GoogleCalendarController controller,
+    GoogleSyncMode mode,
+  ) async {
+    if (config.mode == mode) return;
+    if (config.connected && config.canEdit && mode == GoogleSyncMode.view) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('「見るだけ」にしますか？'),
+          content: const Text(
+            'NeoCalendar での変更は、Googleカレンダーに反映されなくなります。'
+            'NeoCalendar から追加した予定は、Googleカレンダーにも NeoCalendar にもそのまま残ります'
+            '（このあとは、別々の予定として扱います）。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('キャンセル'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('見るだけにする'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    await _run(
+      () => controller.setMode(mode),
+      done: config.connected ? '「${mode.label}」にしました' : null,
+    );
+  }
+
+  /// 「編集する」のときの設定：Google に追加する予定と、追加先のカレンダー。
+  List<Widget> _editSettings(
+    GoogleCalendarConfig config,
+    GoogleCalendarController controller,
+    AsyncValue<List<GCalendar>> calendars,
+  ) {
+    final neo = context.neo;
+    final writable = [...?calendars.value?.where((c) => c.writable)];
+    final primary = writable.where((c) => c.primary).firstOrNull;
+    final target =
+        writable.where((c) => c.id == config.writeCalendar).firstOrNull ??
+        primary ??
+        writable.firstOrNull;
+    return [
+      const SectionLabel('NeoCalendar で作った予定をGoogleに追加'),
+      for (final f in GoogleAddFilter.values)
+        _ChoiceCard(
+          key: ValueKey('gcal-add-${f.name}'),
+          title: f.label,
+          subtitle: f.description,
+          selected: config.addFilter == f,
+          onTap: _busy ? null : () => _chooseFilter(config, controller, f),
+        ),
+      if (config.addFilter != GoogleAddFilter.none) ...[
+        const SizedBox(height: 4),
+        NeoCard(
+          margin: EdgeInsets.zero,
+          padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text('追加先のカレンダー', style: TextStyle(color: neo.ink)),
+              ),
+              if (target == null)
+                Text('読み込み中…', style: TextStyle(color: neo.subtle))
+              else
+                Flexible(
+                  child: DropdownButton<String>(
+                    key: const ValueKey('gcal-write-calendar'),
+                    value: target.id,
+                    isExpanded: true,
+                    underline: const SizedBox.shrink(),
+                    items: [
+                      for (final c in writable)
+                        DropdownMenuItem(
+                          value: c.id,
+                          child: Text(c.name, overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (id) {
+                            if (id != null && id != target.id) {
+                              _run(() => controller.setWriteCalendar(id));
+                            }
+                          },
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '新しく作った予定を追加します。追加した予定を NeoCalendar で変えたり消したりすると、'
+          'Googleカレンダーにも反映されます。',
+          style: TextStyle(color: neo.subtle, fontSize: 12, height: 1.6),
+        ),
+      ],
+    ];
+  }
+
+  Future<void> _chooseFilter(
+    GoogleCalendarConfig config,
+    GoogleCalendarController controller,
+    GoogleAddFilter filter,
+  ) async {
+    if (config.addFilter == filter) return;
+    final wider = filter.widerThan(config.addFilter);
+    await _run(() => controller.setAddFilter(filter));
+    if (!wider || !mounted) return;
+
+    // 前からある今日以降の予定も追加するか確かめる
+    final pending = await controller.pendingAdditions(filter);
+    if (pending.isEmpty || !mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('今ある予定も追加しますか？'),
+        content: Text(
+          '今日以降の予定のうち、まだGoogleカレンダーに入っていない'
+          '${pending.length}件を追加できます。追加しない場合は、これから作る予定だけを追加します。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('追加しない'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('${pending.length}件を追加'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      await _run(
+        () => controller.addExisting(pending),
+        done: '${pending.length}件の予定をGoogleカレンダーに追加しました',
+      );
+    }
+  }
+
   Future<void> _confirmDisconnect(GoogleCalendarController controller) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('接続を解除しますか？'),
         content: const Text(
-          '取り込んだ予定は NeoCalendar から消えます。Googleカレンダーの予定はそのまま残ります。',
+          '取り込んだ予定は NeoCalendar から消えます。Googleカレンダーの予定はそのまま残ります。'
+          'NeoCalendar から追加した予定は、どちらにも残ります。',
         ),
         actions: [
           TextButton(
@@ -283,6 +487,88 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
     if (ok == true) {
       await _run(controller.disconnect, done: '接続を解除しました');
     }
+  }
+}
+
+/// 選択肢のカード（選んでいるものに印が付く）。
+class _ChoiceCard extends StatelessWidget {
+  const _ChoiceCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  final IconData? icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: selected ? neo.primarySoft : neo.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(neo.r(14)),
+          side: BorderSide(
+            color: selected ? neo.primary : neo.grid,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            child: Row(
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, color: selected ? neo.primary : neo.subtle),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          color: neo.ink,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          color: neo.subtle,
+                          fontSize: 12,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: selected ? neo.primary : neo.subtle,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

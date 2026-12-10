@@ -50,6 +50,8 @@ Future<void> main() async {
   await memory.setAddonConfig(googleCalendarAddonId, {
     'account': 'sample@gmail.com',
     'calendars': ['main', 'job'],
+    'mode': Uri.base.queryParameters['gmode'] ?? 'edit',
+    'addFilter': 'fixed',
   });
   await memory.setAddonConfig(aiAddonId, {'consent': true});
   await memory.setAddonEnabled(themeAddonId, true);
@@ -152,4 +154,14 @@ class _SampleRemote implements GoogleCalendarRemote {
 
   @override
   Future<void> deleteEvent(String calendarId, String eventId) async {}
+
+  @override
+  Future<String> insertEvent(
+    String calendarId, {
+    required String title,
+    required DateTime start,
+    required DateTime end,
+    required String description,
+    required String neoBlockId,
+  }) async => 'sample-$neoBlockId';
 }

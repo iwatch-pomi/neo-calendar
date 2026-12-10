@@ -32,11 +32,15 @@ class CalendarActions {
   DateTime _now() => ref.read(clockProvider)();
   String _id() => ref.read(idGeneratorProvider)();
 
-  /// 差分を反映する。Googleカレンダーから取り込んだ予定の変更・削除は、
-  /// アドオン「Googleカレンダー連携」がGoogleにも反映する。
+  /// 差分を反映する。Googleカレンダーの予定の変更・削除は、アドオン
+  /// 「Googleカレンダー連携」が「編集する」の設定ならGoogleにも反映し、
+  /// 「見るだけ」なら元に戻す。
   Future<ChangeSet> apply(ChangeSet changes) async {
     final inverse = await _repo.apply(changes);
-    ref.read(googleCalendarControllerProvider).onApplied(changes, inverse);
+    final google = ref.read(googleCalendarControllerProvider);
+    if (!await google.revertIfViewOnly(changes, inverse)) {
+      google.onApplied(changes, inverse);
+    }
     return inverse;
   }
 

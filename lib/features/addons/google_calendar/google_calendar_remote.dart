@@ -28,6 +28,7 @@ class GEvent {
     required this.start,
     required this.end,
     this.description = '',
+    this.neoBlockId,
   });
 
   final String id;
@@ -36,7 +37,13 @@ class GEvent {
   final DateTime start;
   final DateTime end;
   final String description;
+
+  /// NeoCalendar から追加した予定なら、元の予定（ブロック）の ID。
+  final String? neoBlockId;
 }
+
+/// Google の予定に、NeoCalendar の予定の ID を残しておく項目（extendedProperties.private）。
+const neoBlockIdProperty = 'neocalendarBlockId';
 
 class GoogleCalendarException implements Exception {
   const GoogleCalendarException(this.statusCode, this.message);
@@ -75,6 +82,16 @@ abstract class GoogleCalendarRemote {
   });
 
   Future<void> deleteEvent(String calendarId, String eventId);
+
+  /// 予定を追加し、Google の予定の ID を返す。[neoBlockId] は元の予定の ID。
+  Future<String> insertEvent(
+    String calendarId, {
+    required String title,
+    required DateTime start,
+    required DateTime end,
+    required String description,
+    required String neoBlockId,
+  });
 }
 
 /// Google Calendar API v3 を HTTP で呼ぶ実装。
@@ -179,6 +196,7 @@ class HttpGoogleCalendarRemote implements GoogleCalendarRemote {
     final start = (m['start'] as Map?)?['dateTime'] as String?;
     final end = (m['end'] as Map?)?['dateTime'] as String?;
     if (start == null || end == null) return null; // 終日の予定
+    final private = (m['extendedProperties'] as Map?)?['private'] as Map?;
     return GEvent(
       id: m['id'] as String,
       calendarId: calendarId,
@@ -186,6 +204,7 @@ class HttpGoogleCalendarRemote implements GoogleCalendarRemote {
       description: (m['description'] as String?) ?? '',
       start: DateTime.parse(start).toLocal(),
       end: DateTime.parse(end).toLocal(),
+      neoBlockId: private?[neoBlockIdProperty] as String?,
     );
   }
 
@@ -215,6 +234,32 @@ class HttpGoogleCalendarRemote implements GoogleCalendarRemote {
       }),
     );
     if (r.statusCode != 200) _fail(r);
+  }
+
+  @override
+  Future<String> insertEvent(
+    String calendarId, {
+    required String title,
+    required DateTime start,
+    required DateTime end,
+    required String description,
+    required String neoBlockId,
+  }) async {
+    final r = await _client.post(
+      Uri.parse('$_base/calendars/${Uri.encodeComponent(calendarId)}/events'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'summary': title,
+        'description': description,
+        'start': {'dateTime': start.toUtc().toIso8601String()},
+        'end': {'dateTime': end.toUtc().toIso8601String()},
+        'extendedProperties': {
+          'private': {neoBlockIdProperty: neoBlockId},
+        },
+      }),
+    );
+    if (r.statusCode != 200) _fail(r);
+    return (jsonDecode(r.body) as Map<String, dynamic>)['id'] as String;
   }
 
   @override

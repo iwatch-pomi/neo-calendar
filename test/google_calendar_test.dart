@@ -54,15 +54,75 @@ class FakeRemote implements GoogleCalendarRemote {
     calls.add(
       'update $calendarId/$eventId $title ${start.hour}:${start.minute}',
     );
+    final list = events[calendarId];
+    final i = list?.indexWhere((e) => e.id == eventId) ?? -1;
+    if (i >= 0) {
+      list![i] = GEvent(
+        id: eventId,
+        calendarId: calendarId,
+        title: title,
+        start: start,
+        end: end,
+        description: description,
+        neoBlockId: list[i].neoBlockId,
+      );
+    }
   }
 
   @override
   Future<void> deleteEvent(String calendarId, String eventId) async {
     calls.add('delete $calendarId/$eventId');
+    events[calendarId]?.removeWhere((e) => e.id == eventId);
+  }
+
+  int _next = 0;
+
+  @override
+  Future<String> insertEvent(
+    String calendarId, {
+    required String title,
+    required DateTime start,
+    required DateTime end,
+    required String description,
+    required String neoBlockId,
+  }) async {
+    final id = 'new${_next++}';
+    calls.add('insert $calendarId $title ${start.hour}:${start.minute}');
+    (events[calendarId] ??= []).add(
+      GEvent(
+        id: id,
+        calendarId: calendarId,
+        title: title,
+        start: start,
+        end: end,
+        neoBlockId: neoBlockId,
+      ),
+    );
+    return id;
   }
 }
 
+/// テスト用の Googleアカウント接続（画面を出さない）。
+class FakeAuthorizer extends GoogleCalendarAuthorizer {
+  final List<String> calls = [];
+
+  @override
+  Future<String> connect(GoogleSyncMode mode) async {
+    calls.add('connect ${mode.name}');
+    return 'me@example.com';
+  }
+
+  @override
+  Future<String?> token(GoogleSyncMode mode) async => 'token';
+
+  @override
+  Future<void> disconnect() async => calls.add('disconnect');
+}
+
 void main() {
+  // 「見るだけ」のお知らせ（SnackBar）を出すため
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('Google の予定の読み取り', () {
     test('時間指定の予定は取り込み、終日・削除済みの予定は除く', () {
       final timed = HttpGoogleCalendarRemote.parseEvent('me', {
@@ -232,9 +292,80 @@ void main() {
     });
   });
 
+  group('使い方の設定', () {
+    test('見るだけ・編集する、追加する予定、追加先を読み取る', () {
+      const none = GoogleCalendarConfig();
+      expect(none.mode, isNull);
+      expect(none.canEdit, isFalse);
+      expect(none.addFilter, GoogleAddFilter.none);
+
+      final edit = GoogleCalendarConfig.fromMap({
+        'mode': 'edit',
+        'addFilter': 'all',
+        'writeCalendar': 'lab',
+      });
+      expect(edit.canEdit, isTrue);
+      expect(edit.effectiveAddFilter, GoogleAddFilter.all);
+      expect(edit.writeCalendar, 'lab');
+
+      final view = GoogleCalendarConfig.fromMap({
+        'mode': 'view',
+        'addFilter': 'all',
+      });
+      expect(view.canEdit, isFalse);
+      expect(view.effectiveAddFilter, GoogleAddFilter.none);
+      expect(
+        GoogleCalendarConfig.fromMap({'mode': 'x', 'addFilter': 'y'}).mode,
+        isNull,
+      );
+      expect(
+        googleScopesFor(GoogleSyncMode.view),
+        everyElement(endsWith('.readonly')),
+      );
+      expect(
+        googleScopesFor(GoogleSyncMode.edit),
+        contains(endsWith('/calendar.events')),
+      );
+    });
+
+    test('追加する予定の種類', () {
+      final fixed = Block(
+        id: 'a',
+        title: 'a',
+        start: t(9),
+        end: t(10),
+        kind: BlockKind.fixed,
+      );
+      final flex = Block(
+        id: 'b',
+        title: 'b',
+        start: t(9),
+        end: t(10),
+        kind: BlockKind.flex,
+      );
+      final google = Block(
+        id: 'c',
+        title: 'c',
+        start: t(9),
+        end: t(10),
+        addonId: googleCalendarAddonId,
+        externalId: 'x',
+        externalCalendarId: 'me',
+      );
+      expect(GoogleAddFilter.none.accepts(fixed), isFalse);
+      expect(GoogleAddFilter.fixed.accepts(fixed), isTrue);
+      expect(GoogleAddFilter.fixed.accepts(flex), isFalse);
+      expect(GoogleAddFilter.all.accepts(flex), isTrue);
+      expect(GoogleAddFilter.all.accepts(google), isFalse);
+      expect(GoogleAddFilter.all.widerThan(GoogleAddFilter.fixed), isTrue);
+      expect(GoogleAddFilter.none.widerThan(GoogleAddFilter.fixed), isFalse);
+    });
+  });
+
   group('NeoCalendar での変更を Google に反映', () {
     late MemoryRepository repo;
     late FakeRemote remote;
+    late FakeAuthorizer authorizer;
     late ProviderContainer container;
 
     /// デモの AI サービスのプランを変える（Googleカレンダー連携はミニ以上）。
@@ -252,7 +383,9 @@ void main() {
       await repo.setAddonConfig(googleCalendarAddonId, {
         'account': 'me@example.com',
         'calendars': ['me'],
+        'mode': 'edit',
       });
+      authorizer = FakeAuthorizer();
       container = ProviderContainer(
         overrides: [
           demoModeProvider.overrideWithValue(true),
@@ -260,6 +393,7 @@ void main() {
           clockProvider.overrideWithValue(() => t(9)),
           googleCalendarSupportedProvider.overrideWithValue(true),
           googleCalendarRemoteProvider.overrideWithValue(remote),
+          googleCalendarAuthorizerProvider.overrideWithValue(authorizer),
         ],
       );
       container.listen(addonConfigProvider, (_, _) {});
@@ -272,8 +406,32 @@ void main() {
 
     tearDown(() => container.dispose());
 
+    Future<List<Block>> all() => repo.getBlocks(t(0), t(0, 0, 2));
+
     Future<Block> imported() async =>
-        (await repo.getBlocks(t(0), t(0, 0, 2))).single;
+        (await all()).where(isImportedFromGoogle).single;
+
+    Future<Block> byId(String id) async =>
+        (await all()).singleWhere((b) => b.id == id);
+
+    /// 設定を変えて、反映を待つ。
+    Future<void> configure(Map<String, Object?> config) async {
+      await repo.setAddonConfig(googleCalendarAddonId, config);
+      await pumpEventQueue();
+    }
+
+    Block mine(
+      String id,
+      String title,
+      DateTime start, {
+      BlockKind kind = BlockKind.fixed,
+    }) => Block(
+      id: id,
+      title: title,
+      start: start,
+      end: start.add(const Duration(hours: 1)),
+      kind: kind,
+    );
 
     test('同期で取り込み、移動・削除・元に戻すを Google に送る', () async {
       final controller = container.read(googleCalendarControllerProvider);
@@ -306,7 +464,174 @@ void main() {
       expect(remote.calls.last, startsWith('update me/e1'));
     });
 
-    test('NeoCalendar で作った予定は Google に送らない', () async {
+    test('見るだけ：Google の予定の変更・削除は元に戻し、Google には何も送らない', () async {
+      await configure({'mode': 'view', 'addFilter': 'all'});
+      final controller = container.read(googleCalendarControllerProvider);
+      expect(controller.config.canEdit, isFalse);
+      expect(controller.config.effectiveAddFilter, GoogleAddFilter.none);
+      await controller.syncNow();
+      final actions = container.read(calendarActionsProvider);
+
+      await actions.apply(
+        ChangeSet(upsertBlocks: [(await imported()).movedTo(t(13))]),
+      );
+      await pumpEventQueue();
+      expect((await imported()).start, t(10));
+      await actions.apply(await actions.deleteBlock(await imported()));
+      await pumpEventQueue();
+      expect((await imported()).title, '定例会議');
+
+      // 自分の予定は自由に変えられ、Google には追加しない
+      await actions.apply(ChangeSet(upsertBlocks: [mine('m', '自分の予定', t(15))]));
+      await actions.apply(
+        ChangeSet(upsertBlocks: [(await byId('m')).movedTo(t(16))]),
+      );
+      await pumpEventQueue();
+      expect((await byId('m')).start, t(16));
+      expect(remote.calls, isEmpty);
+    });
+
+    test('使い方をまだ選んでいなければ、見るだけと同じ', () async {
+      await configure({'mode': null});
+      final controller = container.read(googleCalendarControllerProvider);
+      expect(controller.config.mode, isNull);
+      await controller.syncNow();
+      await container
+          .read(calendarActionsProvider)
+          .apply(ChangeSet(upsertBlocks: [(await imported()).movedTo(t(13))]));
+      await pumpEventQueue();
+      expect((await imported()).start, t(10));
+      expect(remote.calls, isEmpty);
+    });
+
+    test('ずらせない予定だけ：作った固定の予定を Google に追加して、つなぐ', () async {
+      await configure({'addFilter': 'fixed'});
+      final controller = container.read(googleCalendarControllerProvider);
+      await controller.syncNow();
+      final actions = container.read(calendarActionsProvider);
+      await actions.apply(
+        ChangeSet(
+          upsertBlocks: [
+            mine('m', '打ち合わせ', t(15)),
+            mine('f', '資料作り', t(17), kind: BlockKind.flex),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      expect(remote.calls, ['insert me 打ち合わせ 15:0']);
+      final added = await byId('m');
+      expect(added.externalId, 'new0');
+      expect(added.externalCalendarId, 'me');
+      expect(added.addonId, isNull);
+      expect(isImportedFromGoogle(added), isFalse);
+      expect((await byId('f')).isExternal, isFalse);
+
+      // 同期しても重複して取り込まない
+      expect(await controller.syncNow(), 0);
+      expect((await all()).length, 3);
+
+      // 動かす → Google も動く（種類などは NeoCalendar のまま）
+      await actions.apply(
+        ChangeSet(upsertBlocks: [(await byId('m')).movedTo(t(18))]),
+      );
+      await pumpEventQueue();
+      expect(remote.calls.last, 'update me/new0 打ち合わせ 18:0');
+
+      // Google で消した → 同期で NeoCalendar からも消える
+      remote.events['me']!.removeWhere((e) => e.id == 'new0');
+      await controller.syncNow();
+      expect((await all()).map((b) => b.id), isNot(contains('m')));
+      expect((await all()).map((b) => b.id), contains('f'));
+    });
+
+    test('ずらせる予定も：設定を広げたら、今ある予定をまとめて追加できる', () async {
+      final controller = container.read(googleCalendarControllerProvider);
+      await controller.syncNow();
+      final actions = container.read(calendarActionsProvider);
+      await actions.apply(
+        ChangeSet(
+          upsertBlocks: [mine('f', '資料作り', t(15), kind: BlockKind.flex)],
+        ),
+      );
+      await pumpEventQueue();
+      expect(remote.calls, isEmpty);
+
+      await controller.setAddFilter(GoogleAddFilter.all);
+      await controller.setWriteCalendar('lab');
+      await pumpEventQueue();
+      final pending = await controller.pendingAdditions(GoogleAddFilter.all);
+      expect(pending.map((b) => b.id), ['f']);
+      await controller.addExisting(pending);
+      expect(remote.calls, ['insert lab 資料作り 15:0']);
+      expect((await byId('f')).externalCalendarId, 'lab');
+
+      // 追加先は取り込むカレンダーでなくても、同期で変更を受け取る
+      remote.events['lab'] = [
+        GEvent(
+          id: 'new0',
+          calendarId: 'lab',
+          title: '資料作り（改）',
+          start: t(16),
+          end: t(17),
+          neoBlockId: 'f',
+        ),
+      ];
+      await controller.syncNow();
+      final f = await byId('f');
+      expect(f.title, '資料作り（改）');
+      expect(f.isFlex, isTrue);
+      expect(await controller.pendingAdditions(GoogleAddFilter.all), isEmpty);
+    });
+
+    test('見るだけにすると、追加した予定とのつながりを外し、重複して取り込まない', () async {
+      await configure({'addFilter': 'fixed'});
+      final controller = container.read(googleCalendarControllerProvider);
+      await controller.syncNow();
+      final actions = container.read(calendarActionsProvider);
+      await actions.apply(ChangeSet(upsertBlocks: [mine('m', '打ち合わせ', t(15))]));
+      await pumpEventQueue();
+      expect((await byId('m')).isExternal, isTrue);
+
+      await controller.setMode(GoogleSyncMode.view);
+      await pumpEventQueue();
+      expect((await byId('m')).isExternal, isFalse);
+      await controller.syncNow();
+      expect((await all()).length, 2);
+      await actions.apply(
+        ChangeSet(upsertBlocks: [(await byId('m')).movedTo(t(18))]),
+      );
+      await pumpEventQueue();
+      expect((await byId('m')).start, t(18));
+      expect(remote.calls, ['insert me 打ち合わせ 15:0']);
+
+      // 編集するに戻すと、書き込みの権限を求め、同期でつなぎ直す
+      await controller.setMode(GoogleSyncMode.edit);
+      await pumpEventQueue();
+      expect(authorizer.calls, ['connect edit']);
+      await controller.syncNow();
+      expect((await byId('m')).externalId, 'new0');
+      expect((await all()).length, 2);
+    });
+
+    test('接続を解除すると、取り込んだ予定は消え、追加した予定は残る', () async {
+      await configure({'addFilter': 'fixed'});
+      final controller = container.read(googleCalendarControllerProvider);
+      await controller.syncNow();
+      await container
+          .read(calendarActionsProvider)
+          .apply(ChangeSet(upsertBlocks: [mine('m', '打ち合わせ', t(15))]));
+      await pumpEventQueue();
+
+      await controller.disconnect();
+      await pumpEventQueue();
+      final left = await all();
+      expect(left.map((b) => b.id), ['m']);
+      expect(left.single.isExternal, isFalse);
+      expect(authorizer.calls, ['disconnect']);
+      expect(controller.config.connected, isFalse);
+    });
+
+    test('NeoCalendar で作った予定は、追加しない設定なら Google に送らない', () async {
       final actions = container.read(calendarActionsProvider);
       await actions.apply(
         ChangeSet(

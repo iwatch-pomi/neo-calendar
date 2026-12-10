@@ -22,9 +22,9 @@ iPhone 版を先行して開発し、同じコード（Flutter）で Android 版
 |---|---|---|---|
 | ![](docs/screenshots/16_store.png) | ![](docs/screenshots/17_store_pack.png) | ![](docs/screenshots/18_store_pack_import.png) | ![](docs/screenshots/19_addon_more.png) |
 
-| 着せかえ（さくら） | 着せかえ（サイト） | 着せかえのページ（サイト） |
-|---|---|---|
-| ![](docs/screenshots/20_theme.png) | ![](docs/screenshots/21_store_themes.png) | ![](docs/screenshots/22_store_theme.png) |
+| 着せかえ（さくら） | 着せかえ（サイト） | 着せかえのページ（サイト） | Googleカレンダー連携の設定 |
+|---|---|---|---|
+| ![](docs/screenshots/20_theme.png) | ![](docs/screenshots/21_store_themes.png) | ![](docs/screenshots/22_store_theme.png) | ![](docs/screenshots/23_google_mode.png) |
 
 ## デザイン
 白をメインに、色ではなく **情報の配置と文字のメリハリ** で見せるデザインです。iOS標準アプリのような自然さを目指しています。
@@ -75,7 +75,7 @@ iPhone 版を先行して開発し、同じコード（Flutter）で Android 版
 | アドオン | 内容 |
 |---|---|
 | **予定の自動調整** | 上記の一括ずらし。表示方法（画面下のバー／＋ボタンの横に収納）を設定できます。 |
-| **Googleカレンダー連携**（有料） | Googleカレンダーの予定を **ずらせない予定** として取り込みます（取り込むカレンダーは選択可能）。NeoCalendar で時間・タイトルを変えると Google にも反映し、削除すると Google からも削除します。NeoCalendar で作った予定は Google に書き込みません。**すべての有料プラン**で使えます（連携だけのミニ 150円/月から）。設定は [docs/google-calendar-setup.md](docs/google-calendar-setup.md)。 |
+| **Googleカレンダー連携**（有料） | Googleカレンダーの予定を **ずらせない予定** として取り込みます（取り込むカレンダーは選択可能）。最初に **見るだけ／編集する** を選びます。「編集する」なら NeoCalendar での時間・タイトルの変更や削除を Google にも反映し、NeoCalendar で作った予定を Google に追加することもできます（追加しない／ずらせない予定だけ／ずらせる予定も、追加先のカレンダーも選択可能）。**すべての有料プラン**で使えます（連携だけのミニ 150円/月から）。設定は [docs/google-calendar-setup.md](docs/google-calendar-setup.md)。 |
 | **複数予定の一括登録**（予定パック） | 「実験の日」「出張準備」など、複数の予定を相対時刻のテンプレートとして保存し、ボタン一つで **1つ1つ分かれた予定として** 一括登録します。登録した予定はグループとしてまとめて移動・削除できます。 |
 | **着せかえ** | カレンダーの色を「さくら」「オーシャン」などに着せかえます（アプリ全体の色が変わります）。角の丸み（まるい／ふつう／かっちり）と、ずらせる予定の見た目（塗り／枠線）も選べます。iPhone ではホーム画面のアイコンも8種類から選べます。新しい着せかえはアドオンストアから追加でき、アカウントに保存されます。 |
 | **AIアシスタント**（有料） | 「明日 資料作成2時間」「今日の残りを組み直して」「受信箱のToDoを午後に並べて」と話しかけるだけで、AI（Claude）が **ずらせない予定はそのままに、ずらせる予定とToDoを15分単位で** 組み立てます。変更はいつもの操作と同じく［元に戻す］で取り消せます。ホームには今日のおすすめを出し、「AIで更新」でAIが考え直します。AIへのカスタム指示、やさしい／ストイックの口調、ストイックの時間帯のひと言にも対応。プランはライト 480円（月額、App Store のサブスクリプション。Googleカレンダー連携つき）。Googleカレンダー連携だけのミニ 150円もあります。設定は [docs/ai-addon-setup.md](docs/ai-addon-setup.md)。 |

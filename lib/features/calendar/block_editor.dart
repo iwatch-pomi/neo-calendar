@@ -7,6 +7,7 @@ import '../../core/undo.dart';
 import '../../data/change_set.dart';
 import '../../data/models.dart';
 import '../addons/google_calendar/google_calendar_controller.dart';
+import '../addons/google_calendar/google_calendar_sync.dart';
 import 'calendar_actions.dart';
 
 /// 予定の作成・編集シート。[block] が null なら新規作成。
@@ -188,10 +189,14 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
               textInputAction: TextInputAction.done,
             ),
             const SizedBox(height: 16),
-            // Googleカレンダーの予定は「ずらせない予定」のまま（種類は変えない）
-            if (b?.isExternal ?? false)
+            // Googleから取り込んだ予定は「ずらせない予定」のまま（種類は変えない）
+            if (b != null && isImportedFromGoogle(b))
               const GoogleEventLabel()
             else ...[
+              if (b?.isExternal ?? false) ...[
+                const GoogleEventLabel(added: true),
+                const SizedBox(height: 12),
+              ],
               SegmentedButton<BlockKind>(
                 segments: const [
                   ButtonSegment(
@@ -275,18 +280,22 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
                       icon: const Icon(Icons.inbox_rounded),
                       label: const Text('タスクに戻す'),
                     ),
-                  TextButton.icon(
-                    onPressed: () async {
-                      if (b.isExternal && !await _confirmGoogleDelete()) return;
-                      await _run(
-                        () => actions.deleteBlock(b),
-                        '「${b.title}」を削除しました',
-                      );
-                    },
-                    icon: const Icon(Icons.delete_outline_rounded),
-                    label: const Text('削除'),
-                    style: TextButton.styleFrom(foregroundColor: neo.fixed),
-                  ),
+                  if (!isImportedFromGoogle(b) ||
+                      ref.watch(googleCalendarConfigProvider).canEdit)
+                    TextButton.icon(
+                      onPressed: () async {
+                        if (b.isExternal && !await _confirmGoogleDelete()) {
+                          return;
+                        }
+                        await _run(
+                          () => actions.deleteBlock(b),
+                          '「${b.title}」を削除しました',
+                        );
+                      },
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      label: const Text('削除'),
+                      style: TextButton.styleFrom(foregroundColor: neo.fixed),
+                    ),
                 ],
               ),
               if (b.groupId != null) ...[

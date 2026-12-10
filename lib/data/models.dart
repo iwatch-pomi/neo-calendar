@@ -51,13 +51,14 @@ class Block {
   /// 予定パック・培養などで一括登録されたブロック群の識別子。
   final String? groupId;
 
-  /// 外部カレンダー（Googleカレンダー）から取り込んだ予定のイベントID。
+  /// 外部カレンダー（Googleカレンダー）の予定のイベントID。
+  /// 取り込んだ予定と、NeoCalendar で作って Google に追加した予定に付く。
   final String? externalId;
 
-  /// 取り込み元のカレンダーID。
+  /// 外部カレンダーのカレンダーID。
   final String? externalCalendarId;
 
-  /// Googleカレンダーなど外部から取り込んだ予定か。
+  /// Googleカレンダーなど外部の予定とつながっているか。
   bool get isExternal => externalId != null;
   final int? colorValue;
   final String note;
@@ -102,6 +103,24 @@ class Block {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  /// 外部カレンダー（Googleカレンダー）の予定とつなぐ。両方 null ならつながりを外す。
+  Block withExternal(String? calendarId, String? eventId) => Block(
+    id: id,
+    title: title,
+    start: start,
+    end: end,
+    kind: kind,
+    status: status,
+    todoId: todoId,
+    addonId: addonId,
+    groupId: groupId,
+    externalId: eventId,
+    externalCalendarId: calendarId,
+    colorValue: colorValue,
+    note: note,
+    updatedAt: updatedAt,
+  );
 
   /// 開始・終了を同じだけ動かす。
   Block movedBy(Duration delta) =>

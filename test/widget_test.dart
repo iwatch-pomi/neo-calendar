@@ -253,7 +253,7 @@ void main() {
       find.byKey(const ValueKey('addon-preview-google_calendar-1')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('時間やタイトルを変えると、Googleにも反映されます'), findsOneWidget);
+    expect(find.text('「編集する」なら、時間やタイトルの変更がGoogleにも反映されます'), findsOneWidget);
     // めくると次の説明になる
     await tester.drag(find.byType(PageView), const Offset(-300, 0));
     await tester.pumpAndSettle();
