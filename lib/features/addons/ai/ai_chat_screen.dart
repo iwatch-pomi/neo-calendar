@@ -557,7 +557,7 @@ class _Composer extends ConsumerWidget {
                     onSelected: busy ? null : onInterrupt,
                   ),
                   const SizedBox(width: 10),
-                  for (final m in AiMode.values)
+                  for (final m in AiMode.offered)
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: ChoiceChip(

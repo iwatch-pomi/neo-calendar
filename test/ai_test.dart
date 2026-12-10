@@ -56,23 +56,23 @@ void main() {
 
     test('プランと残りを読む', () {
       final s = AiStatus.fromJson({
-        'plan': 'standard',
+        'plan': 'plus',
         'usage': {'remainingPercent': 80, 'exhausted': false},
-        'briefsLeft': null,
+        'briefsLeft': 1,
         'modes': ['save', 'normal', 'boost'],
       });
-      expect(s.plan, AiPlan.standard);
+      expect(s.plan, AiPlan.plus);
+      expect(s.briefsLeft, 1);
       expect(s.usage.label, '今日のAI 残り80%');
       expect(s.canUse(AiMode.max), isFalse);
       expect(AiStatus.fromJson({'plan': 'gold'}).plan, AiPlan.none);
+      // 今は無いプラン（プロなど）は未加入として扱う
+      expect(AiStatus.fromJson({'plan': 'pro'}).plan, AiPlan.none);
     });
 
     test('RevenueCat のパッケージ・商品 ID からプランを決める', () {
-      expect(
-        planForIds(r'$rc_monthly', 'neocalendar_ai_pro_monthly'),
-        AiPlan.pro,
-      );
-      expect(planForIds('standard', 'x'), AiPlan.standard);
+      expect(planForIds('mini', 'x'), AiPlan.mini);
+      expect(planForIds(r'$rc_monthly', 'neocalendar_ai_pro_monthly'), isNull);
       expect(
         planForIds(r'$rc_monthly', 'neocalendar.ai.plus.monthly'),
         AiPlan.plus,
@@ -216,20 +216,16 @@ void main() {
       // おすすめはライトで、最初から選んである
       expect(find.text('おすすめ'), findsOneWidget);
       expect(find.text('ライトに加入（¥480/月）'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('プライバシーポリシー'), 200);
+      expect(find.text('プライバシーポリシー'), findsOneWidget);
       expect(find.text('購入を復元'), findsOneWidget);
-      await tester.ensureVisible(find.text('スタンダード'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('スタンダード'));
-      await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const ValueKey('ai-purchase')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('ai-purchase')));
       await tester.pumpAndSettle();
-      expect(ai.plan, AiPlan.standard);
+      expect(ai.plan, AiPlan.plus);
       expect(find.byKey(const ValueKey('ai-input')), findsOneWidget);
-      expect(find.textContaining('スタンダード・今日のAI 残り100%'), findsOneWidget);
-      // 「スタンダードプランになりました」が消えるのを待つ
+      expect(find.textContaining('ライト・今日のAI 残り100%'), findsOneWidget);
+      // 「ライトプランになりました」が消えるのを待つ
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
 
@@ -270,17 +266,18 @@ void main() {
       expect(find.byKey(const ValueKey('ai-input')), findsNothing);
     });
 
-    testWidgets('ライトでは最大モードに鍵がかかり、押すとプランの画面を開く', (tester) async {
+    testWidgets('ライトでは節約・通常・強化を選べ、最大モードは出さない', (tester) async {
       await pumpApp(tester, plan: AiPlan.plus, consent: true);
       await openChat(tester);
-      await tester.ensureVisible(find.byKey(const ValueKey('ai-mode-max')));
-      await tester.tap(find.byKey(const ValueKey('ai-mode-max')));
-      await tester.pumpAndSettle();
-      expect(find.text('有料プラン'), findsOneWidget);
+      for (final m in ['save', 'normal', 'boost']) {
+        expect(find.byKey(ValueKey('ai-mode-$m')), findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('ai-mode-max')), findsNothing);
+      expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
     });
 
     testWidgets('有料プランならホームにおすすめを出し、「AIで更新」で AI のおすすめになる', (tester) async {
-      await pumpApp(tester, plan: AiPlan.standard, consent: true);
+      await pumpApp(tester, plan: AiPlan.plus, consent: true);
       expect(find.text('おすすめ'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('ai-brief-refresh')));
       await tester.pumpAndSettle();
@@ -297,7 +294,7 @@ void main() {
     });
 
     testWidgets('設定でストイックにすると、ホームに時間帯のひと言が出る', (tester) async {
-      await pumpApp(tester, plan: AiPlan.pro, consent: true);
+      await pumpApp(tester, plan: AiPlan.plus, consent: true);
       expect(find.byKey(const ValueKey('ai-quote')), findsNothing);
       await repo.setAddonConfig(aiAddonId, {'tone': 'stoic'});
       await tester.pumpAndSettle();

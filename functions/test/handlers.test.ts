@@ -65,7 +65,7 @@ describe("aiChat", () => {
         toolUse("create_blocks", { blocks: [{ title: "請求書", start: `${date}T13:00+09:00`, minutes: 30, energy: "LOW", todo_id: "t1" }] }),
       )
       .mockResolvedValueOnce(text("13:00-13:30 請求書を入れました。"));
-    const r = await handleChat(deps("standard"), { message: "受信箱の請求書を午後に入れて", tz, aiMode: "normal" });
+    const r = await handleChat(deps("plus"), { message: "受信箱の請求書を午後に入れて", tz, aiMode: "normal" });
     expect(r.local).toBe(false);
     expect(r.reply).toContain("請求書");
     expect(r.items).toMatchObject([{ kind: "create", title: "請求書" }]);
@@ -93,7 +93,7 @@ describe("aiChat", () => {
   });
 
   it("入力がおかしいときは invalid-argument", async () => {
-    await expect(handleChat(deps("pro"), { message: "" })).rejects.toMatchObject({ code: "invalid-argument" });
+    await expect(handleChat(deps("plus"), { message: "" })).rejects.toMatchObject({ code: "invalid-argument" });
   });
 });
 
@@ -106,18 +106,12 @@ describe("aiBrief", () => {
     expect(r.suggestions).toHaveLength(1);
     expect(r.briefsLeft).toBe(0);
     expect(store.savedBriefs.size).toBe(1);
+    // 受信箱の ToDo も渡す
+    expect(create.mock.calls[0][0].messages[0].content).toContain("請求書");
     await expect(handleBrief(deps("plus"), { date, tz })).rejects.toBeInstanceOf(HandlerError);
     expect(create).toHaveBeenCalledTimes(1);
   });
 
-  it("スタンダードは回数の制限がなく、Sonnet で作る", async () => {
-    create.mockResolvedValue(text(brief, "claude-sonnet-5-5"));
-    const r = await handleBrief(deps("standard"), { date, tz });
-    expect(r.briefsLeft).toBeNull();
-    expect(create.mock.calls[0][0].model).toBe("claude-sonnet-5-5");
-    // 受信箱の ToDo も渡す
-    expect(create.mock.calls[0][0].messages[0].content).toContain("請求書");
-  });
 
   it("読み取れない返事なら、数えた1回を戻す", async () => {
     create.mockResolvedValue(text("not json"));
@@ -136,6 +130,6 @@ describe("aiQuote・aiStatus", () => {
   it("プランと残りを返す", async () => {
     expect(await handleStatus(deps("none"))).toMatchObject({ plan: "none", modes: [], briefsLeft: 0, googleCalendar: false });
     expect(await handleStatus(deps("mini"))).toMatchObject({ plan: "mini", modes: [], briefsLeft: 0, googleCalendar: true });
-    expect(await handleStatus(deps("pro"))).toMatchObject({ plan: "pro", briefsLeft: null, usage: { remainingPercent: 100 } });
+    expect(await handleStatus(deps("plus"))).toMatchObject({ plan: "plus", briefsLeft: 1, usage: { remainingPercent: 100 } });
   });
 });

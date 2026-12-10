@@ -9,10 +9,12 @@ const ok = (body: unknown): FetchLike => vi.fn(async () => ({ ok: true, status: 
 describe("RevenueCat", () => {
   it("有効なエンタイトルメントのうち、いちばん上のプランを採る", () => {
     const body = subscriber({
+      mini: { expires_date: "2027-02-01T00:00:00Z" },
       plus: { expires_date: "2027-01-01T00:00:00Z" },
-      pro: { expires_date: "2026-12-01T00:00:00Z" },
     });
     expect(planFromSubscriber(body, now)).toEqual({ plan: "plus", expiresAt: "2027-01-01T00:00:00Z" });
+    // 期限切れ・知らないエンタイトルメントは数えない
+    expect(planFromSubscriber(subscriber({ plus: { expires_date: "2026-12-01T00:00:00Z" }, pro: { expires_date: "2027-01-01T00:00:00Z" } }), now).plan).toBe("none");
     expect(planFromSubscriber(subscriber({}), now)).toEqual({ plan: "none", expiresAt: null });
     expect(planFromSubscriber(subscriber({ mini: { expires_date: "2027-01-01T00:00:00Z" } }), now)).toEqual({
       plan: "mini",
@@ -21,15 +23,15 @@ describe("RevenueCat", () => {
   });
 
   it("支払いの猶予期間中は有効のまま", () => {
-    const body = subscriber({ standard: { expires_date: "2026-12-01T00:00:00Z", grace_period_expires_date: "2026-12-15T00:00:00Z" } });
-    expect(planFromSubscriber(body, now).plan).toBe("standard");
+    const body = subscriber({ plus: { expires_date: "2026-12-01T00:00:00Z", grace_period_expires_date: "2026-12-15T00:00:00Z" } });
+    expect(planFromSubscriber(body, now).plan).toBe("plus");
   });
 
   it("問い合わせて保存し、新しいうちは問い合わせない", async () => {
     const store = new MemoryStore();
-    const fetch = ok(subscriber({ pro: { expires_date: "2027-01-01T00:00:00Z" } }));
-    expect(await currentPlan(store, "u1", { apiKey: "k", now, fetch })).toBe("pro");
-    expect(await currentPlan(store, "u1", { apiKey: "k", now, fetch })).toBe("pro");
+    const fetch = ok(subscriber({ plus: { expires_date: "2027-01-01T00:00:00Z" } }));
+    expect(await currentPlan(store, "u1", { apiKey: "k", now, fetch })).toBe("plus");
+    expect(await currentPlan(store, "u1", { apiKey: "k", now, fetch })).toBe("plus");
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(isStale(await store.getPlan("u1"), new Date(now.getTime() + 2 * 60 * 60 * 1000))).toBe(true);
   });
@@ -39,8 +41,8 @@ describe("RevenueCat", () => {
     const down: FetchLike = async () => ({ ok: false, status: 503, json: async () => ({}) });
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await currentPlan(store, "u1", { apiKey: "k", now, fetch: down })).toBe("none");
-    await store.setPlan("u1", { plan: "standard", expiresAt: "2027-01-01T00:00:00Z", checkedAt: "2026-12-01T00:00:00Z" });
-    expect(await currentPlan(store, "u1", { apiKey: "k", now, fetch: down })).toBe("standard");
+    await store.setPlan("u1", { plan: "mini", expiresAt: "2027-01-01T00:00:00Z", checkedAt: "2026-12-01T00:00:00Z" });
+    expect(await currentPlan(store, "u1", { apiKey: "k", now, fetch: down })).toBe("mini");
     await expect(refreshPlan(store, "u1", { apiKey: undefined, now })).rejects.toThrow("RevenueCat");
   });
 

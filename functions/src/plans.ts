@@ -1,17 +1,22 @@
 import { AI_MODES, type AiMode } from "./interrupt";
 
 // 有料プラン。AI と Googleカレンダー連携は有料プランだけが使える（無料の枠はない）。
-// ミニ＝Googleカレンダー連携だけ（AI なし）。ライト以上＝Googleカレンダー連携＋AIアシスタント。
+// ミニ＝Googleカレンダー連携だけ（AI なし）。ライト＝Googleカレンダー連携＋AIアシスタント。
 // 申し込みは App Store のアプリ内課金（サブスクリプション）で、RevenueCat が管理する。
-// RevenueCat の「エンタイトルメント」の ID は、プランの ID（mini / plus / standard / pro）と同じにする。
+// RevenueCat の「エンタイトルメント」の ID は、プランの ID（mini / plus）と同じにする。
+//
+// 上のプランを戻すとき（AI をもっと使いたい要望があったら）：ID "pro" で、もとのスタンダードの中身
+// （monthlyUsd 2・dailyUsd 0.2・回数の制限なしの詳しい AIブリーフ）を足す。Plan・PAID_PLANS・AI_PLANS・PLANS と、
+// アプリの AiPlan（lib/features/addons/ai/ai_models.dart）に足し、docs/ai-addon-setup.md の手順で App Store と RevenueCat にも作る。
+// 「詳しい版」の AIブリーフと最大モード（Opus）の仕組みは残してあるので、プランに書けば使える。
 // 金額・上限・使えるモードは、ここだけを書き換えれば変わる（アプリの表示の値段は App Store の値段を使う）
 
-export type Plan = "none" | "mini" | "plus" | "standard" | "pro";
+export type Plan = "none" | "mini" | "plus";
 export type PaidPlan = Exclude<Plan, "none">;
 /** 安い順。複数の契約があるときは、後ろ（上のプラン）を採る */
-export const PAID_PLANS: PaidPlan[] = ["mini", "plus", "standard", "pro"];
+export const PAID_PLANS: PaidPlan[] = ["mini", "plus"];
 /** AI を使えるプラン（ミニは Googleカレンダー連携だけで、AI は使えない） */
-export const AI_PLANS: PaidPlan[] = ["plus", "standard", "pro"];
+export const AI_PLANS: PaidPlan[] = ["plus"];
 
 export type BriefLevel = "simple" | "detailed";
 
@@ -45,7 +50,6 @@ export const BRIEF_LEVELS: Record<BriefLevel, { name: string; ai: string; model:
   detailed: { name: "詳しい版", ai: "Sonnet", model: "standard" },
 };
 
-// 値段の並べ方：スタンダードは、プロと200円しか違わないのに AI は半分以下で、最大モードも無い。
 // どの有料プランも、為替（1ドル200円）・API の3割値上げ・App Store の手数料30%でも、
 // AI を上限まで使われて赤字にならない値段にする（test/plans.test.ts）
 export const PLANS: Record<Plan, PlanRule> = {
@@ -77,7 +81,7 @@ export const PLANS: Record<Plan, PlanRule> = {
   },
   plus: {
     label: "ライト",
-    tagline: "強化モード（Sonnet）まで使える",
+    tagline: "Googleカレンダー連携＋AIアシスタント",
     priceYen: 480,
     monthlyUsd: 1.2,
     dailyUsd: 0.1,
@@ -85,32 +89,6 @@ export const PLANS: Record<Plan, PlanRule> = {
     modes: ["save", "normal", "boost"],
     briefsPerDay: 1,
     brief: "simple",
-    customInstructions: true,
-    googleCalendar: true,
-  },
-  standard: {
-    label: "スタンダード",
-    tagline: "AIをもう少し使える・詳しいAIブリーフ",
-    priceYen: 1780,
-    monthlyUsd: 2,
-    dailyUsd: 0.2,
-    guide: "1日10回・月100回ほど",
-    modes: ["save", "normal", "boost"],
-    briefsPerDay: null,
-    brief: "detailed",
-    customInstructions: true,
-    googleCalendar: true,
-  },
-  pro: {
-    label: "プロ",
-    tagline: "AIたっぷり・最大モード（Opus）も使える",
-    priceYen: 1980,
-    monthlyUsd: 4.5,
-    dailyUsd: 0.5,
-    guide: "1日25回・月220回ほど",
-    modes: ["save", "normal", "boost", "max"],
-    briefsPerDay: null,
-    brief: "detailed",
     customInstructions: true,
     googleCalendar: true,
   },

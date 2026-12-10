@@ -162,16 +162,8 @@ class DemoAiService implements AiService {
   AiStatus get _status => AiStatus(
     plan: plan,
     usage: AiUsage(remainingPercent: plan.hasAi ? 100 - _used : 0),
-    briefsLeft: plan == AiPlan.plus
-        ? 1
-        : plan.hasAi
-        ? null
-        : 0,
-    modes: switch (plan) {
-      AiPlan.none || AiPlan.mini => const [],
-      AiPlan.pro => AiMode.values,
-      _ => const [AiMode.save, AiMode.normal, AiMode.boost],
-    },
+    briefsLeft: plan.hasAi ? 1 : 0,
+    modes: plan.hasAi ? AiMode.offered : const [],
   );
 
   void _requirePlan() {

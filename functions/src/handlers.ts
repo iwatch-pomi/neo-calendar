@@ -196,7 +196,7 @@ export async function handleBrief(deps: Deps, data: unknown): Promise<BriefResul
       await store.addBriefCount(userId, countDay, -1).catch(() => 0);
       throw new HandlerError(
         "resource-exhausted",
-        `${PLANS[plan].label}プランの「AIで更新」は1日${limit}回までです。明日の0時にまた使えます（${PLANS.standard.label}からは回数の制限がなく、より詳しい版になります）`,
+        `${PLANS[plan].label}プランの「AIで更新」は1日${limit}回までです。明日の0時にまた使えます`,
         { reason: "brief_limit", briefsLeft: 0 },
       );
     }

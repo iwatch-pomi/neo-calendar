@@ -2,18 +2,17 @@ import { describe, expect, it } from "vitest";
 import { AI_PLANS, PAID_PLANS, PLANS, allowedMode, canUse, hasAi, highestPlan, toPlan } from "../src/plans";
 
 describe("プラン", () => {
-  it("AI は有料プランだけ。最大モード（Opus）はプロだけ", () => {
+  it("AI はライトだけ。最大モード（Opus）を使えるプランは今は無い", () => {
     expect(PLANS.none.modes).toEqual([]);
     expect(PLANS.none.monthlyUsd).toBe(0);
     expect(canUse("plus", "boost")).toBe(true);
-    expect(canUse("standard", "max")).toBe(false);
-    expect(canUse("pro", "max")).toBe(true);
+    expect(canUse("plus", "max")).toBe(false);
     expect(allowedMode("plus", "max")).toBe("boost");
-    expect(allowedMode("pro", "max")).toBe("max");
+    expect(allowedMode("mini", "normal")).toBe("save");
   });
 
-  it("値段は ミニ150円・ライト480円・スタンダード1,780円・プロ1,980円", () => {
-    expect(PAID_PLANS.map((p) => PLANS[p].priceYen)).toEqual([150, 480, 1780, 1980]);
+  it("値段は ミニ150円・ライト480円", () => {
+    expect(PAID_PLANS.map((p) => PLANS[p].priceYen)).toEqual([150, 480]);
   });
 
   it("Googleカレンダー連携はすべての有料プランで使える。ミニは AI なし", () => {
@@ -38,8 +37,8 @@ describe("プラン", () => {
   });
 
   it("エンタイトルメントから、いちばん上のプランを選ぶ", () => {
-    expect(highestPlan(["plus", "pro"])).toBe("pro");
-    expect(highestPlan(["standard", "unknown"])).toBe("standard");
+    expect(highestPlan(["plus", "unknown"])).toBe("plus");
+    expect(highestPlan(["pro"])).toBe("none");
     expect(highestPlan(["mini", "plus"])).toBe("plus");
     expect(highestPlan(["mini"])).toBe("mini");
     expect(highestPlan([])).toBe("none");

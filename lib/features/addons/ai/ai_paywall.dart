@@ -111,7 +111,7 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
         children: [
           Text(
             'どの有料プランでも、Googleカレンダー連携（Googleの予定の取り込みと、変更の反映）を使えます。'
-            'ライト以上では、話しかけるだけで AI が予定を組み立て・ずらし・振り返ります。',
+            'ライトでは、話しかけるだけで AI が予定を組み立て・ずらし・振り返ります。',
             style: TextStyle(color: neo.subtle, height: 1.6, fontSize: 13),
           ),
           const SizedBox(height: 12),

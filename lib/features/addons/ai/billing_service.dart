@@ -41,7 +41,7 @@ abstract class BillingService {
 }
 
 /// RevenueCat のパッケージから、プランを決める。
-/// パッケージの ID か、商品 ID の区切り（_ や .）の中に mini / plus / standard / pro を入れておく。
+/// パッケージの ID か、商品 ID の区切り（_ や .）の中に mini / plus を入れておく。
 AiPlan? planForIds(String packageId, String productId) {
   for (final id in [packageId, productId]) {
     final parts = id.toLowerCase().split(RegExp(r'[._\-:]'));

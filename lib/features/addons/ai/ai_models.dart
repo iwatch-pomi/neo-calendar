@@ -7,7 +7,8 @@ import '../../../data/models.dart';
 const aiAddonId = 'ai_assistant';
 
 /// 有料プラン。AIアシスタントと Googleカレンダー連携は有料プランだけが使える。
-/// ミニは Googleカレンダー連携だけ（AI なし）。ライト以上は両方使える。
+/// ミニは Googleカレンダー連携だけ（AI なし）。ライトは両方使える。
+/// 上のプラン（プロ）を戻すときは、ここと functions/src/plans.ts に足す（plans.ts の説明を参照）。
 /// 値段・上限はサーバー（functions/src/plans.ts）が決める。ここは画面に出す説明だけ。
 enum AiPlan {
   none('未加入', 0, '', []),
@@ -15,20 +16,8 @@ enum AiPlan {
   plus('ライト', 480, 'Googleカレンダー連携＋AIアシスタント', [
     'Googleカレンダー連携',
     'AIチャット 1日5回・月60回ほど',
-    'AIで更新（簡易版）1日1回',
+    'AIで更新（今日のおすすめ）1日1回',
     'カスタム指示・ストイックのひと言',
-  ]),
-  standard('スタンダード', 1780, 'AIをもう少し使える・詳しいAIブリーフ', [
-    'Googleカレンダー連携',
-    'AIチャット 1日10回・月100回ほど',
-    'AIで更新（詳しい版）回数の制限なし',
-    'カスタム指示・ストイックのひと言',
-  ]),
-  pro('プロ', 1980, 'AIたっぷり・最大モード（Opus）も使える', [
-    'Googleカレンダー連携',
-    'AIチャット 1日25回・月220回ほど',
-    '最大モード：直近2週間の時間の使い方を分析',
-    'AIで更新（詳しい版）回数の制限なし',
   ]);
 
   const AiPlan(this.label, this.priceYen, this.tagline, this.features);
@@ -52,7 +41,7 @@ enum AiPlan {
       AiPlan.values.where((p) => p.name == v).firstOrNull ?? AiPlan.none;
 
   /// 安い順。
-  static const paid = [AiPlan.mini, AiPlan.plus, AiPlan.standard, AiPlan.pro];
+  static const paid = [AiPlan.mini, AiPlan.plus];
 
   /// 申し込み画面で最初に選んでおく・「おすすめ」を付けるプラン。
   static const recommended = AiPlan.plus;
@@ -71,6 +60,9 @@ enum AiMode {
 
   static AiMode parse(Object? v) =>
       AiMode.values.where((m) => m.name == v).firstOrNull ?? AiMode.save;
+
+  /// 画面に出すモード。最大モードを使えるプランは今は無いので出さない（プロを戻したら max を足す）。
+  static const offered = [AiMode.save, AiMode.normal, AiMode.boost];
 }
 
 /// 返事の口調。
