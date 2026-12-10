@@ -29,10 +29,11 @@ Codemagic のクラウドの Mac で、ビルド → 署名 → TestFlight へ�
 ## 3. Codemagic（ブラウザ）
 
 1. [codemagic.io](https://codemagic.io/) に GitHub アカウントでサインアップし、リポジトリ `iwatch-pomi/neo-calendar` へのアクセスを許可する。
-2. **API キーを登録**：「Teams」（個人なら「Personal account」）→「Integrations」→「Developer Portal」→「Connect」と進む。
-   - **名前は `NeoCalendar`** にする（`codemagic.yaml` と同じ名前にする必要があります）
-   - 発行者 ID・キー ID・`.p8` ファイルを入力する
-3. **署名の証明書を作る**：同じ画面の「Code signing identities」→「iOS certificates」→「Generate certificate」で、種類 **Apple Distribution** を作る。
+2. **API キーを登録**：左メニューの **Settings** を開き、「**Integrations**」の欄にある「**Developer Portal**」の **Connect**（または「Manage keys」→「Add key」）を押す。
+   チームを作っている場合は、チームの設定画面の「Integrations」です。見当たらなければ、左下の「Account settings」も確認してください。
+   - **Key name は `NeoCalendar`** にする（`codemagic.yaml` と完全に同じ名前。大文字・小文字も同じ）
+   - Issuer ID（発行者 ID）、Key ID（キー ID）、API key（`.p8` ファイル）を入力して保存する
+3. **署名の証明書を作る**：同じ **Settings** の画面を下へ進み、「**codemagic.yaml settings**」→「**Code signing identities**」→「iOS certificates」→「Generate certificate」で、種類 **Apple Distribution** を作る（API キーは手順2の `NeoCalendar` を選ぶ）。
    - 作った証明書は「Download」で保存しておくと安心です。
    - 「iOS provisioning profiles」→「Fetch profiles」で、`com.iwatchsan.neocalendar` の **App Store** 用プロファイルを取り込む。一覧になければ、ビルド時に自動で作られます。
 4. **アプリを追加**：「Add application」→ GitHub →`neo-calendar` → プロジェクトの種類は **Flutter App** を選ぶ。
