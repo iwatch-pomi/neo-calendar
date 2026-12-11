@@ -81,7 +81,10 @@ Future<void> main() async {
       storeLinkStreamProvider.overrideWithValue(_linkFromQuery()),
     ],
   );
-  container.read(demoAiServiceProvider).plan = AiPlan.plus;
+  // ?plan=none で未加入（有料プランの画面の撮影用）
+  container.read(demoAiServiceProvider).plan = AiPlan.values.byName(
+    Uri.base.queryParameters['plan'] ?? AiPlan.plus.name,
+  );
 
   runApp(
     UncontrolledProviderScope(
