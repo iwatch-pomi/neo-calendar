@@ -135,7 +135,8 @@ ${render(markdown)}
 `;
 }
 
-const markdown = readFileSync(source, 'utf8');
+// Windows のメモ帳で保存したときの BOM を外す
+const markdown = readFileSync(source, 'utf8').replace(/^\uFEFF/, '');
 writeFileSync(target, page(markdown));
 console.log('プライバシーポリシーを作りました → store/public/privacy.html');
 if (markdown.includes('連絡先を記入')) {
