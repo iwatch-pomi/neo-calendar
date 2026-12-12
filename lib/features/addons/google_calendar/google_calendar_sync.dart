@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../data/change_set.dart';
 import '../../../data/models.dart';
+import '../routine/routine_logic.dart';
 import 'google_calendar_remote.dart';
 
 /// このアドオンが作る予定の addonId。
@@ -46,7 +47,12 @@ enum GoogleAddFilter {
 
   /// この設定で Google に追加する予定か（Google から取り込んだ予定は除く）。
   bool accepts(Block b) {
-    if (b.isExternal || b.addonId == googleCalendarAddonId) return false;
+    // 取り込んだ予定と、ルーティンが毎週作る予定は Google に追加しない
+    if (b.isExternal ||
+        b.addonId == googleCalendarAddonId ||
+        b.addonId == routineAddonId) {
+      return false;
+    }
     return switch (this) {
       none => false,
       fixed => b.isFixed,

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/event_tint.dart';
 import '../../../core/theme.dart';
 import '../../../core/time_utils.dart';
 import '../../../data/models.dart';
@@ -36,19 +37,24 @@ class EventCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final neo = context.neo;
     final b = block;
+    // 色の指定がある予定（ルーティンなど）は、アイコンもその色にする
+    final tinted = BlockTint.decode(b.colorValue)?.tint.color;
     final (icon, iconColor) = switch (b) {
       _ when b.isDone => (Icons.check_circle_rounded, const Color(0xFF9AA0A6)),
-      _ when addonIcon != null => (addonIcon!, neo.subtle),
-      _ when b.isFixed => (Icons.event_available_outlined, neo.subtle),
-      _ when _isCurrent => (Icons.check_circle_rounded, neo.primary),
-      _ => (Icons.radio_button_unchecked_rounded, neo.primary),
+      _ when addonIcon != null => (addonIcon!, tinted ?? neo.subtle),
+      _ when b.isFixed => (
+        Icons.event_available_outlined,
+        tinted ?? neo.subtle,
+      ),
+      _ when _isCurrent => (Icons.check_circle_rounded, neo.eventAccent(b)),
+      _ => (Icons.radio_button_unchecked_rounded, neo.eventAccent(b)),
     };
     final sub = [
       if (b.isFixed) '（固定）',
       if (showTime) formatRange(b.start, b.end),
     ].join(' ');
 
-    return Material(
+    final card = Material(
       color: neo.eventFill(b),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(neo.r(14)),
@@ -100,5 +106,7 @@ class EventCard extends StatelessWidget {
         ),
       ),
     );
+    final opacity = b.isDone ? 1.0 : neo.eventOpacity(b);
+    return opacity < 1 ? Opacity(opacity: opacity, child: card) : card;
   }
 }

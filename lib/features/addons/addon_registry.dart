@@ -6,6 +6,7 @@ import 'ai/ai_addon.dart';
 import 'culture/culture_addon.dart';
 import 'google_calendar/google_calendar_addon.dart';
 import 'plan_pack/plan_pack_addon.dart';
+import 'routine/routine_addon.dart';
 import 'shift/shift_addon.dart';
 import 'theme/theme_addon.dart';
 
@@ -14,6 +15,7 @@ const List<CalendarAddon> addonRegistry = [
   ShiftAddon(),
   GoogleCalendarAddon(),
   PlanPackAddon(),
+  RoutineAddon(),
   CultureAddon(),
   ThemeAddon(),
   AiAssistantAddon(),

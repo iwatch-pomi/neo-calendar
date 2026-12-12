@@ -24,6 +24,7 @@ import 'package:neo_calendar/features/addons/ai/ai_providers.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_controller.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_remote.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_sync.dart';
+import 'package:neo_calendar/features/addons/routine/routine_logic.dart';
 import 'package:neo_calendar/features/addons/store/store_links.dart';
 import 'package:neo_calendar/features/addons/store/store_pack_service.dart';
 import 'package:neo_calendar/features/addons/theme/app_theme.dart';
@@ -54,6 +55,60 @@ Future<void> main() async {
     'addFilter': 'fixed',
   });
   await memory.setAddonConfig(aiAddonId, {'consent': true});
+  // ?routine=1 で、ルーティン（時間割）の見本を入れる
+  if (Uri.base.queryParameters['routine'] == '1') {
+    await memory.setAddonEnabled(routineAddonId, true);
+    await memory.setAddonConfig(routineAddonId, {
+      'routines': [
+        for (final (i, (title, days, start, end, tint, strength, kind))
+            in const [
+              ('線形代数', [1, 3], 9 * 60, 10 * 60 + 30, 'blue', 'normal', 'fixed'),
+              ('英語', [2, 4], 9 * 60, 10 * 60 + 30, 'green', 'normal', 'fixed'),
+              (
+                '有機化学',
+                [2, 5],
+                10 * 60 + 40,
+                12 * 60 + 10,
+                'orange',
+                'normal',
+                'fixed',
+              ),
+              (
+                '第二外国語',
+                [1],
+                13 * 60,
+                14 * 60 + 30,
+                'yellow',
+                'normal',
+                'fixed',
+              ),
+              ('化学実験', [4], 13 * 60, 16 * 60 + 10, 'purple', 'light', 'fixed'),
+              (
+                'ゼミ',
+                [3],
+                16 * 60 + 20,
+                17 * 60 + 50,
+                'pink',
+                'strong',
+                'fixed',
+              ),
+              ('ジム', [1, 5], 19 * 60, 20 * 60, 'gray', 'light', 'flex'),
+            ].indexed)
+          {
+            'id': 'sample$i',
+            'title': title,
+            'weekdays': days,
+            'startMin': start,
+            'endMin': end,
+            'kind': kind,
+            'tint': tint,
+            'strength': strength,
+            'startDate': '2026-10-01',
+            'endDate': '2027-01-31',
+          },
+      ],
+    });
+  }
   await memory.setAddonEnabled(themeAddonId, true);
   var themes = const ThemeSettings();
   for (final id in ['sakura', 'ocean', 'lavender', 'sunset', 'forest']) {

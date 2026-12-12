@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../data/providers.dart';
 import 'addons/addons_screen.dart';
 import 'addons/google_calendar/google_calendar_auto_sync.dart';
+import 'addons/routine/routine_addon.dart';
 import 'addons/store/store_links.dart';
 import 'calendar/calendar_screen.dart';
 import 'calendar/day_timeline_screen.dart';
@@ -46,16 +47,18 @@ class HomeShell extends ConsumerWidget {
 
     return Scaffold(
       body: GoogleCalendarAutoSync(
-        child: StoreLinkHandler(
-          child: IndexedStack(
-            index: index,
-            children: const [
-              DayTimelineScreen(),
-              TasksScreen(),
-              CalendarScreen(),
-              AddonsScreen(),
-              SettingsScreen(),
-            ],
+        child: RoutineAutoExtend(
+          child: StoreLinkHandler(
+            child: IndexedStack(
+              index: index,
+              children: const [
+                DayTimelineScreen(),
+                TasksScreen(),
+                CalendarScreen(),
+                AddonsScreen(),
+                SettingsScreen(),
+              ],
+            ),
           ),
         ),
       ),

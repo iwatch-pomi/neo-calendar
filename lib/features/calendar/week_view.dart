@@ -158,7 +158,7 @@ class _DayColumn extends StatelessWidget {
                 left: 2,
                 right: 2,
                 child: Opacity(
-                  opacity: b.isDone ? 0.4 : 1,
+                  opacity: neo.eventOpacity(b, done: 0.4),
                   child: Container(
                     decoration: BoxDecoration(
                       color: neo.eventFill(b),

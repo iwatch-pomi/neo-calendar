@@ -40,7 +40,7 @@ class BlockTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final neo = context.neo;
     final fixed = block.isFixed;
-    final accent = neo.blockColor(fixed);
+    final accent = neo.eventAccent(block);
     final done = block.isDone;
     final compact = height < 46;
     final tiny = height < 24;
@@ -124,7 +124,7 @@ class BlockTile extends StatelessWidget {
     }
 
     return Opacity(
-      opacity: done ? 0.75 : 1,
+      opacity: neo.eventOpacity(block),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         height: height,

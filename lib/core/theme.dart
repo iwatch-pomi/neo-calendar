@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
+import 'event_tint.dart';
 
 /// NeoCalendar独自の色トークン。
 ///
@@ -132,14 +133,49 @@ class NeoColors extends ThemeExtension<NeoColors> {
   /// 予定の種類ごとの塗り（固定＝白、ずらせる＝ごく薄いグリーン。枠線のデザインなら白）。
   Color blockFill(bool fixed) => fixed || outlineEvents ? fixedFill : flexFill;
 
-  /// 予定1件の塗り（完了なら水色）。
-  Color eventFill(Block b) => b.isDone ? doneFill : blockFill(b.isFixed);
+  /// 予定1件の塗り（完了なら水色。色の指定があればその色を混ぜる）。
+  Color eventFill(Block b) {
+    if (b.isDone) return doneFill;
+    final tint = BlockTint.decode(b.colorValue);
+    final base = tint?.tint.color;
+    if (tint == null) return blockFill(b.isFixed);
+    if (base == null) {
+      // いつもの色：濃いめのときだけ少し濃くする（薄めは [eventOpacity] で薄く見せる）
+      if (tint.strength != TintStrength.strong) return blockFill(b.isFixed);
+      return b.isFixed
+          ? Color.lerp(timelineBg, fixed, 0.10)!
+          : Color.lerp(timelineBg, primary, 0.20)!;
+    }
+    if (outlineEvents && !b.isFixed) return fixedFill;
+    return Color.lerp(timelineBg, base, tint.strength.fill)!;
+  }
 
   /// 予定1件の枠（固定だけ薄いグレーの枠、ほかは塗りだけ。枠線のデザインなら、ずらせる予定はメインカラーの枠）。
+  /// 色の指定があれば、枠もその色にする。
   Color eventBorder(Block b) {
     if (b.isDone) return Colors.transparent;
+    final base = BlockTint.decode(b.colorValue)?.tint.color;
+    if (base != null) {
+      if (b.isFixed) return base.withValues(alpha: 0.45);
+      return outlineEvents ? base.withValues(alpha: 0.6) : Colors.transparent;
+    }
     if (b.isFixed) return fixedBorder;
     return outlineEvents ? primary.withValues(alpha: 0.6) : Colors.transparent;
+  }
+
+  /// 予定1件のアイコンの色（色の指定があればその色）。
+  Color eventAccent(Block b) =>
+      BlockTint.decode(b.colorValue)?.tint.color ?? blockColor(b.isFixed);
+
+  /// 予定1件の不透明度（完了と「いつもの色・薄め」は薄く見せる）。
+  double eventOpacity(Block b, {double done = 0.75}) {
+    if (b.isDone) return done;
+    final tint = BlockTint.decode(b.colorValue);
+    return tint != null &&
+            tint.tint == EventTint.standard &&
+            tint.strength == TintStrength.light
+        ? 0.6
+        : 1;
   }
 
   /// 月表示の小さな点（固定＝グレー、ずらせる＝グリーン）。

@@ -8,6 +8,8 @@ import '../../data/change_set.dart';
 import '../../data/models.dart';
 import '../addons/google_calendar/google_calendar_controller.dart';
 import '../addons/google_calendar/google_calendar_sync.dart';
+import '../addons/routine/routine_addon.dart';
+import '../addons/routine/routine_logic.dart';
 import 'calendar_actions.dart';
 
 /// 予定の作成・編集シート。[block] が null なら新規作成。
@@ -298,7 +300,10 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
                     ),
                 ],
               ),
-              if (b.groupId != null) ...[
+              if (b.addonId == routineAddonId) ...[
+                const Divider(height: 24),
+                _RoutineInfo(block: b),
+              ] else if (b.groupId != null) ...[
                 const Divider(height: 24),
                 Text(
                   'まとめて登録された予定のグループ',
@@ -342,6 +347,47 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// ルーティンが作った予定の説明と、ルーティンの編集への入口。
+class _RoutineInfo extends ConsumerWidget {
+  const _RoutineInfo({required this.block});
+  final Block block;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final neo = context.neo;
+    final routine = ref
+        .watch(routinesProvider)
+        .where((r) => r.groupId == block.groupId)
+        .firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          routine == null
+              ? '削除したルーティンで作られた予定です。'
+              : '毎週のルーティン「${routine.title}」'
+                    '（${weekdaysLabel(routine.weekdays)} '
+                    '${minutesRange(routine.startMin, routine.endMin)}）の予定です。'
+                    'ここでの変更・削除はこの日だけに反映されます。',
+          style: TextStyle(fontSize: 12, color: neo.subtle, height: 1.5),
+        ),
+        if (routine != null)
+          Align(
+            alignment: Alignment.center,
+            child: TextButton.icon(
+              onPressed: () {
+                final navigator = Navigator.of(context)..pop();
+                navigator.push(routineEditorRoute(routine: routine));
+              },
+              icon: const Icon(Icons.event_repeat_rounded),
+              label: const Text('ルーティンを編集'),
+            ),
+          ),
+      ],
     );
   }
 }
