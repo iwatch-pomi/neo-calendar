@@ -10,6 +10,8 @@ import '../addons/google_calendar/google_calendar_controller.dart';
 import '../addons/google_calendar/google_calendar_sync.dart';
 import '../addons/routine/routine_addon.dart';
 import '../addons/routine/routine_logic.dart';
+import '../notifications/notification_settings.dart';
+import '../notifications/notify_picker.dart';
 import 'calendar_actions.dart';
 
 /// 予定の作成・編集シート。[block] が null なら新規作成。
@@ -43,7 +45,16 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
   late DateTime _end;
   late BlockKind _kind;
 
+  /// この予定だけの通知（null ならいつもどおり）。
+  List<int>? _notify;
+
   bool get _isNew => widget.block == null;
+
+  /// 通知の種類（ずらせる／ずらせないを切り替えると変わる）。
+  NotifyCategory get _notifyCategory => notifyCategoryOf(
+    (widget.block ?? Block(id: '', title: '', start: _start, end: _end))
+        .copyWith(kind: _kind),
+  );
 
   @override
   void initState() {
@@ -54,6 +65,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
     _start = b?.start ?? widget.initialStart ?? ceilTo(DateTime.now());
     _end = b?.end ?? _start.add(const Duration(minutes: 30));
     _kind = b?.kind ?? BlockKind.flex;
+    _notify = b?.notifyOffsets;
   }
 
   @override
@@ -127,6 +139,8 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
               end: _end,
               kind: _kind,
               note: _note.text,
+              notifyOffsets: _notify,
+              clearNotifyOffsets: _notify == null,
             );
     final done = applyWithUndo(
       context,
@@ -254,7 +268,13 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
               decoration: const InputDecoration(labelText: 'メモ'),
               maxLines: 2,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 4),
+            EventNotifyTile(
+              value: _notify,
+              category: _notifyCategory,
+              onChanged: (v) => setState(() => _notify = v),
+            ),
+            const SizedBox(height: 12),
             FilledButton(onPressed: _save, child: Text(_isNew ? '追加' : '保存')),
             if (b != null) ...[
               const SizedBox(height: 8),

@@ -354,6 +354,8 @@ void main() {
             )
             .first,
       );
+      await tester.ensureVisible(find.text('このルーティンを削除'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('このルーティンを削除'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('削除する'));

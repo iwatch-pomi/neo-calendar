@@ -28,6 +28,9 @@ export function blockFromDoc(id: string, d: DocumentData): NeoBlock | null {
     externalCalendarId: str(d.externalCalendarId),
     colorValue: typeof d.colorValue === "number" ? d.colorValue : null,
     note: str(d.note) ?? "",
+    notifyOffsets: Array.isArray(d.notifyOffsets)
+      ? d.notifyOffsets.filter((o: unknown): o is number => typeof o === "number")
+      : null,
   };
 }
 

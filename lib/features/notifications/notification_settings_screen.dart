@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +12,7 @@ import 'notification_planner.dart';
 import 'notification_scheduler.dart';
 import 'notification_service.dart';
 import 'notification_settings.dart';
+import 'notify_picker.dart';
 
 /// 設定の一覧に出す、通知の設定の要約。
 String notificationSummary(NotificationSettings s) {
@@ -183,7 +183,8 @@ class _NotificationSettingsScreenState
             Text(
               '通知はこの端末に予約されます（$notificationWindowDays日先までの予定・最大'
               '$maxScheduledNotifications件。アプリを開くたびに予約し直します）。'
-              'ずらした予定は新しい時刻で通知し、完了した予定・始めた予定は通知しません。',
+              'ずらした予定は新しい時刻で通知し、完了した予定・始めた予定は通知しません。'
+              '予定ごと（ルーティンごと）の通知は、予定の編集画面の「通知」で決められます。',
               style: TextStyle(color: neo.subtle, fontSize: 12, height: 1.6),
             ),
           ],
@@ -207,13 +208,7 @@ class _CategoryCard extends StatelessWidget {
   final String? note;
 
   Future<void> _add(BuildContext context) async {
-    final minutes = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (_) => _OffsetPicker(selected: value.offsets),
-    );
+    final minutes = await showOffsetPicker(context, selected: value.offsets);
     if (minutes == null) return;
     onChanged(value.copyWith(offsets: [...value.offsets, minutes]));
   }
@@ -307,146 +302,6 @@ class _CategoryCard extends StatelessWidget {
                 style: TextStyle(color: neo.subtle, fontSize: 12, height: 1.5),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 通知のタイミングを選ぶ（よく使う時間・自分で入力）。
-class _OffsetPicker extends StatefulWidget {
-  const _OffsetPicker({required this.selected});
-  final List<int> selected;
-
-  @override
-  State<_OffsetPicker> createState() => _OffsetPickerState();
-}
-
-enum _Unit {
-  minute('分前', 1),
-  hour('時間前', 60),
-  day('日前', 1440);
-
-  const _Unit(this.label, this.factor);
-  final String label;
-  final int factor;
-}
-
-class _OffsetPickerState extends State<_OffsetPicker> {
-  final _amount = TextEditingController();
-  _Unit _unit = _Unit.minute;
-
-  @override
-  void dispose() {
-    _amount.dispose();
-    super.dispose();
-  }
-
-  int? get _custom {
-    final n = int.tryParse(_amount.text);
-    if (n == null || n <= 0) return null;
-    final m = n * _unit.factor;
-    return m <= maxOffsetMinutes ? m : null;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final neo = context.neo;
-    final custom = _custom;
-    final taken = custom != null && widget.selected.contains(custom);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'いつ通知する？',
-            style: TextStyle(
-              color: neo.ink,
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final o in notifyOffsetPresets)
-                ChoiceChip(
-                  key: ValueKey('notify-preset-$o'),
-                  label: Text(offsetLabel(o)),
-                  selected: widget.selected.contains(o),
-                  onSelected: widget.selected.contains(o)
-                      ? null
-                      : (_) => Navigator.pop(context, o),
-                ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Text('自分で入力', style: TextStyle(color: neo.subtle, fontSize: 12)),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              SizedBox(
-                width: 80,
-                child: TextField(
-                  key: const ValueKey('notify-custom-amount'),
-                  controller: _amount,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(4),
-                  ],
-                  textAlign: TextAlign.center,
-                  decoration: const InputDecoration(hintText: '45'),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SegmentedButton<_Unit>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final u in _Unit.values)
-                      ButtonSegment(value: u, label: Text(u.label)),
-                  ],
-                  selected: {_unit},
-                  onSelectionChanged: (v) => setState(() => _unit = v.single),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (_amount.text.isNotEmpty && custom == null)
-            Text(
-              '7日前までにしてください',
-              style: TextStyle(color: neo.fixed, fontSize: 12),
-            ),
-          if (taken)
-            Text(
-              'すでに追加しています',
-              style: TextStyle(color: neo.subtle, fontSize: 12),
-            ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              key: const ValueKey('notify-custom-add'),
-              onPressed: custom == null || taken
-                  ? null
-                  : () => Navigator.pop(context, custom),
-              child: Text(
-                custom == null ? '追加' : '「${offsetLabel(custom)}」を追加',
-              ),
-            ),
-          ),
         ],
       ),
     );

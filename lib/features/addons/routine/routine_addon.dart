@@ -13,6 +13,8 @@ import '../../../data/providers.dart';
 import '../../calendar/widgets/block_tile.dart';
 import '../addon.dart';
 import '../addon_registry.dart';
+import '../../notifications/notification_settings.dart';
+import '../../notifications/notify_picker.dart';
 import 'routine_logic.dart';
 
 /// ルーティン：曜日ごとにくり返す予定（時間割・毎週のゼミ・ジムなど）を登録するアドオン。
@@ -530,6 +532,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
   late TintStrength _strength;
   late DateTime _startDate;
   DateTime? _endDate;
+  List<int>? _notify;
   bool _busy = false;
 
   bool get _isNew => widget.routine == null;
@@ -552,6 +555,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     _strength = r?.strength ?? TintStrength.normal;
     _startDate = r?.startDate ?? today;
     _endDate = r?.endDate;
+    _notify = r?.notifyOffsets;
   }
 
   @override
@@ -584,6 +588,8 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
       endDate: _endDate,
       clearEndDate: _endDate == null,
       note: _note.text.trim(),
+      notifyOffsets: _notify,
+      clearNotifyOffsets: _notify == null,
     );
   }
 
@@ -873,7 +879,13 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
             decoration: const InputDecoration(labelText: 'メモ（教室など）'),
             maxLines: 2,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          EventNotifyTile(
+            value: _notify,
+            category: NotifyCategory.routine,
+            onChanged: (v) => setState(() => _notify = v),
+          ),
+          const SizedBox(height: 8),
           Text(
             _isNew
                 ? '保存すると、今日から${routineHorizonDays ~/ 7}週間先までの予定がカレンダーに入ります。'

@@ -61,6 +61,7 @@ DateTime? dayFromPayload(String? payload) {
 
 /// 予定と設定から、予約する通知を決める（早い順に最大 [limit] 件）。
 ///
+/// - 予定ごとの通知（[Block.notifyOffsets]）があればそれを、なければ種類ごとの設定を使う
 /// - 完了した予定・始めた予定は通知しない
 /// - 通知の時刻が [now] より前のものは通知しない
 List<PlannedNotification> planNotifications({
@@ -69,13 +70,11 @@ List<PlannedNotification> planNotifications({
   required DateTime now,
   int limit = maxScheduledNotifications,
 }) {
-  if (!settings.active) return const [];
+  if (!settings.enabled) return const [];
   final planned = <PlannedNotification>[];
   for (final b in blocks) {
     if (b.status != BlockStatus.planned) continue;
-    final notify = settings.of(notifyCategoryOf(b));
-    if (!notify.active) continue;
-    for (final offset in notify.offsets) {
+    for (final offset in offsetsFor(b, settings)) {
       final fireAt = b.start.subtract(Duration(minutes: offset));
       if (!fireAt.isAfter(now)) continue;
       planned.add(
@@ -95,6 +94,14 @@ List<PlannedNotification> planNotifications({
     return c != 0 ? c : a.blockId.compareTo(b.blockId);
   });
   return planned.length > limit ? planned.sublist(0, limit) : planned;
+}
+
+/// この予定の通知のタイミング（予定ごとの設定があればそれ、なければ種類ごとの設定）。
+List<int> offsetsFor(Block b, NotificationSettings settings) {
+  final own = b.notifyOffsets;
+  if (own != null) return normalizeOffsets(own);
+  final notify = settings.of(notifyCategoryOf(b));
+  return notify.active ? notify.offsets : const [];
 }
 
 /// 通知の本文。「10分後に始まります · 10:40–12:10」「明日 9:00–10:30 · 1日後に始まります」など。

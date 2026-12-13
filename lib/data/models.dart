@@ -33,6 +33,7 @@ class Block {
     this.colorValue,
     this.note = '',
     this.updatedAt,
+    this.notifyOffsets,
   });
 
   final String id;
@@ -64,6 +65,10 @@ class Block {
   final String note;
   final DateTime? updatedAt;
 
+  /// この予定だけの通知（予定の何分前か）。null なら予定の種類ごとの設定に従い、
+  /// 空なら通知しない。
+  final List<int>? notifyOffsets;
+
   Duration get duration => end.difference(start);
   bool get isFixed => kind == BlockKind.fixed;
   bool get isFlex => kind == BlockKind.flex;
@@ -83,8 +88,10 @@ class Block {
     int? colorValue,
     String? note,
     DateTime? updatedAt,
+    List<int>? notifyOffsets,
     bool clearTodoId = false,
     bool clearGroupId = false,
+    bool clearNotifyOffsets = false,
   }) {
     return Block(
       id: id,
@@ -101,6 +108,9 @@ class Block {
       colorValue: colorValue ?? this.colorValue,
       note: note ?? this.note,
       updatedAt: updatedAt ?? this.updatedAt,
+      notifyOffsets: clearNotifyOffsets
+          ? null
+          : (notifyOffsets ?? this.notifyOffsets),
     );
   }
 
@@ -120,6 +130,7 @@ class Block {
     colorValue: colorValue,
     note: note,
     updatedAt: updatedAt,
+    notifyOffsets: notifyOffsets,
   );
 
   /// 開始・終了を同じだけ動かす。
@@ -144,6 +155,7 @@ class Block {
     'colorValue': colorValue,
     'note': note,
     'updatedAt': updatedAt,
+    'notifyOffsets': notifyOffsets,
   };
 
   factory Block.fromMap(String id, Map<String, Object?> m) => Block(
@@ -161,6 +173,13 @@ class Block {
     colorValue: (m['colorValue'] as num?)?.toInt(),
     note: (m['note'] as String?) ?? '',
     updatedAt: m['updatedAt'] as DateTime?,
+    notifyOffsets: switch (m['notifyOffsets']) {
+      final List<Object?> list => [
+        for (final o in list)
+          if (o is num) o.toInt(),
+      ],
+      _ => null,
+    },
   );
 
   @override
@@ -178,7 +197,8 @@ class Block {
       other.externalId == externalId &&
       other.externalCalendarId == externalCalendarId &&
       other.colorValue == colorValue &&
-      other.note == note;
+      other.note == note &&
+      _sameInts(other.notifyOffsets, notifyOffsets);
 
   @override
   int get hashCode => Object.hash(
@@ -195,6 +215,7 @@ class Block {
     externalCalendarId,
     colorValue,
     note,
+    notifyOffsets == null ? null : Object.hashAll(notifyOffsets!),
   );
 
   @override
@@ -573,4 +594,13 @@ class CultureLine {
     ],
     finished: (m['finished'] as bool?) ?? m['status'] == 'finished',
   );
+}
+
+bool _sameInts(List<int>? a, List<int>? b) {
+  if (a == null || b == null) return a == b;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

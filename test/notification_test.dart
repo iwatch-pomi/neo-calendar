@@ -221,6 +221,95 @@ void main() {
     });
   });
 
+  group('予定ごとの通知', () {
+    test('予定ごとの設定は、種類の設定より優先する', () {
+      final settings = allOn.withCategory(
+        NotifyCategory.flex,
+        const CategoryNotify(enabled: false, offsets: [0]),
+      );
+      final plan = planNotifications(
+        blocks: [
+          // 種類はオフでも、この予定だけ 30分前・5分前
+          block(
+            'レポート',
+            t(15),
+            kind: BlockKind.flex,
+          ).copyWith(notifyOffsets: [30, 5, 30]),
+          // 種類はオン（10分前）でも、この予定は通知しない
+          block('会議', t(13)).copyWith(notifyOffsets: const []),
+          block('いつもどおり', t(14)),
+        ],
+        settings: settings,
+        now: now,
+      );
+      expect(
+        [for (final n in plan) (n.title, n.fireAt)],
+        [('いつもどおり', t(13, 50)), ('レポート', t(14, 30)), ('レポート', t(14, 55))],
+      );
+      // 全体がオフなら、予定ごとの設定があっても通知しない
+      expect(
+        planNotifications(
+          blocks: [
+            block('a', t(15)).copyWith(notifyOffsets: [10]),
+          ],
+          settings: allOn.copyWith(enabled: false),
+          now: now,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('予定に保存して読み戻せる。「いつもどおり」に戻せる', () {
+      final b = block('a', t(15)).copyWith(notifyOffsets: [10, 60]);
+      final back = Block.fromMap(b.id, b.toMap());
+      expect(back.notifyOffsets, [10, 60]);
+      expect(back, b);
+      expect(b, isNot(block('a', t(15))));
+      expect(b.copyWith(clearNotifyOffsets: true).notifyOffsets, isNull);
+      expect(b.movedBy(const Duration(minutes: 15)).notifyOffsets, [10, 60]);
+      expect(
+        Block.fromMap('x', block('x', t(15)).toMap()).notifyOffsets,
+        isNull,
+      );
+      expect(
+        Block.fromMap('x', {
+          ...block('x', t(15)).toMap(),
+          'notifyOffsets': <Object?>[],
+        }).notifyOffsets,
+        isEmpty,
+      );
+    });
+
+    test('ルーティンごとの通知は、そのルーティンの予定に付く', () {
+      final r = Routine(
+        id: 'r1',
+        title: 'ゼミ',
+        weekdays: const {DateTime.wednesday},
+        startMin: 16 * 60,
+        endMin: 17 * 60,
+        startDate: DateTime(2026, 10, 1),
+        notifyOffsets: const [30],
+      );
+      expect(r.blockOn(DateTime(2026, 12, 2)).notifyOffsets, [30]);
+      final back = routinesFromConfig(routinesToConfig([r])).single;
+      expect(back.notifyOffsets, [30]);
+      expect(back.copyWith(clearNotifyOffsets: true).notifyOffsets, isNull);
+      // 変えると、これからの予定にも反映する
+      final existing = [r.blockOn(DateTime(2026, 12, 2))];
+      final (changes, _) = rebuildRoutine(
+        r.copyWith(notifyOffsets: const []),
+        existing,
+        now,
+      );
+      expect(
+        changes.upsertBlocks
+            .firstWhere((b) => b.id == existing.single.id)
+            .notifyOffsets,
+        isEmpty,
+      );
+    });
+  });
+
   group('画面', () {
     setUpAll(() => initializeDateFormatting('ja'));
 
@@ -367,6 +456,77 @@ void main() {
       await settle(tester);
       expect(service.cancels, greaterThan(0));
       expect(service.scheduled, isEmpty);
+    });
+
+    testWidgets('予定の編集画面で、この予定だけの通知を決められる', (tester) async {
+      final container = await pump(tester);
+      await container
+          .read(notificationSettingsProvider.notifier)
+          .setEnabled(true);
+      await settle(tester);
+
+      await tester.tap(find.text('レポート'));
+      await tester.pumpAndSettle();
+      expect(find.text('いつもどおり（予定の時刻）'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('event-notify')));
+      await tester.tap(find.byKey(const ValueKey('event-notify')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('event-notify-custom')));
+      await tester.pumpAndSettle();
+      // 「この予定だけ」にすると、まず 10分前が入る。30分前を足す
+      expect(find.byKey(const ValueKey('event-notify-10')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('event-notify-add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('notify-preset-30')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('event-notify-done')));
+      await tester.pumpAndSettle();
+      expect(find.text('この予定だけ：10分前・30分前'), findsOneWidget);
+      await tester.tap(find.text('保存'));
+      await settle(tester);
+
+      Future<Block> report() async => (await repo.getBlocks(
+        t(0),
+        t(23),
+      )).firstWhere((b) => b.title == 'レポート');
+      expect((await report()).notifyOffsets, [10, 30]);
+      expect(
+        service.scheduled!.where((n) => n.title == 'レポート').map((n) => n.fireAt),
+        [t(14, 30), t(14, 50)],
+      );
+
+      // 「通知しない」にすると、この予定の通知はなくなる
+      await tester.tap(find.text('レポート'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('event-notify')));
+      await tester.tap(find.byKey(const ValueKey('event-notify')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('event-notify-off')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('event-notify-done')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存'));
+      await settle(tester);
+      expect((await report()).notifyOffsets, isEmpty);
+      expect(service.scheduled!.where((n) => n.title == 'レポート'), isEmpty);
+
+      // 「いつもどおり」に戻す
+      await tester.tap(find.text('レポート'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('event-notify')));
+      await tester.tap(find.byKey(const ValueKey('event-notify')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('event-notify-usual')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('event-notify-done')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存'));
+      await settle(tester);
+      expect((await report()).notifyOffsets, isNull);
+      expect(
+        service.scheduled!.where((n) => n.title == 'レポート').map((n) => n.fireAt),
+        [t(15)],
+      );
     });
 
     testWidgets('通知を押すと、その日のホームを開く', (tester) async {

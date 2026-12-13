@@ -36,6 +36,7 @@ class Routine {
     this.endDate,
     this.note = '',
     this.generatedUntil,
+    this.notifyOffsets,
   });
 
   final String id;
@@ -58,6 +59,9 @@ class Routine {
 
   /// この日（を含む）まで、カレンダーに予定を作ってある。
   final DateTime? generatedUntil;
+
+  /// このルーティンの予定の通知（null なら「ルーティンの予定」の設定に従う、空なら通知しない）。
+  final List<int>? notifyOffsets;
 
   /// このルーティンの予定に付ける groupId。
   String get groupId => 'routine:$id';
@@ -89,6 +93,7 @@ class Routine {
       groupId: groupId,
       colorValue: colorValue,
       note: note,
+      notifyOffsets: notifyOffsets,
     );
   }
 
@@ -105,6 +110,8 @@ class Routine {
     bool clearEndDate = false,
     String? note,
     DateTime? generatedUntil,
+    List<int>? notifyOffsets,
+    bool clearNotifyOffsets = false,
   }) => Routine(
     id: id,
     title: title ?? this.title,
@@ -118,6 +125,9 @@ class Routine {
     endDate: clearEndDate ? null : (endDate ?? this.endDate),
     note: note ?? this.note,
     generatedUntil: generatedUntil ?? this.generatedUntil,
+    notifyOffsets: clearNotifyOffsets
+        ? null
+        : (notifyOffsets ?? this.notifyOffsets),
   );
 
   Map<String, Object?> toMap() => {
@@ -133,6 +143,7 @@ class Routine {
     'endDate': endDate == null ? null : _date(endDate!),
     'note': note,
     'generatedUntil': generatedUntil == null ? null : _date(generatedUntil!),
+    'notifyOffsets': notifyOffsets,
   };
 
   /// 設定から読む。壊れたデータなら null。
@@ -168,6 +179,13 @@ class Routine {
       endDate: _parseDate(m['endDate']),
       note: (m['note'] as String?) ?? '',
       generatedUntil: _parseDate(m['generatedUntil']),
+      notifyOffsets: switch (m['notifyOffsets']) {
+        final List<Object?> list => [
+          for (final o in list)
+            if (o is num) o.toInt(),
+        ],
+        _ => null,
+      },
     );
   }
 }

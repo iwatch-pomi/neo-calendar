@@ -14,15 +14,11 @@ import 'notification_settings.dart';
 /// 今の予定と設定から決めた、予約する通知（予定を読み込み中なら null）。
 final notificationPlanProvider = Provider<List<PlannedNotification>?>((ref) {
   final settings = ref.watch(notificationSettingsProvider);
-  if (!settings.active) return const [];
+  if (!settings.enabled) return const [];
   final now = ref.read(clockProvider)();
   final today = dateOnly(now);
-  final maxOffset = NotifyCategory.values
-      .map(settings.of)
-      .where((c) => c.active)
-      .expand((c) => c.offsets)
-      .fold(0, (a, b) => a > b ? a : b);
-  final days = notificationWindowDays + (maxOffset + 1439) ~/ 1440 + 1;
+  // 予定ごとの通知は最大7日前なので、その分先の予定まで読む
+  const days = notificationWindowDays + maxOffsetMinutes ~/ 1440 + 1;
   final blocks = ref
       .watch(rangeBlocksProvider((today, addDays(today, days))))
       .value;

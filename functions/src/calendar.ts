@@ -22,6 +22,8 @@ export type NeoBlock = {
   externalCalendarId?: string | null;
   colorValue?: number | null;
   note?: string;
+  /** この予定だけの通知（予定の何分前か）。null なら種類ごとの設定、空なら通知しない */
+  notifyOffsets?: number[] | null;
 };
 
 export type NeoTodo = {
@@ -139,6 +141,7 @@ export class RecordingCalendar {
       externalCalendarId: null,
       colorValue: null,
       note: "",
+      notifyOffsets: null,
     };
     if (input.todoId) {
       const todo = this.todos.get(input.todoId) ?? (await this.source.getTodo(input.todoId));
@@ -231,6 +234,7 @@ function blockJson(b: NeoBlock): Record<string, unknown> {
     externalCalendarId: b.externalCalendarId ?? null,
     colorValue: b.colorValue ?? null,
     note: b.note ?? "",
+    notifyOffsets: b.notifyOffsets ?? null,
   };
 }
 
