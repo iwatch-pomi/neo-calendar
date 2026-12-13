@@ -6,8 +6,10 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
 import '../auth/auth_service.dart';
+import '../notifications/notification_settings.dart';
+import '../notifications/notification_settings_screen.dart';
 
-/// 設定：アカウント・週の開始曜日。
+/// 設定：アカウント・通知・表示（週の開始曜日など）。
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -54,6 +56,27 @@ class SettingsScreen extends ConsumerWidget {
                     destructive: true,
                     onTap: () => _deleteAccount(context, ref),
                   ),
+              ],
+            ),
+            const SectionLabel(
+              '通知',
+              padding: EdgeInsets.fromLTRB(20, 24, 20, 8),
+            ),
+            _Group(
+              children: [
+                _Row(
+                  key: const ValueKey('settings-notifications'),
+                  icon: Icons.notifications_none_rounded,
+                  title: '予定の通知',
+                  subtitle: notificationSummary(
+                    ref.watch(notificationSettingsProvider),
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NotificationSettingsScreen(),
+                    ),
+                  ),
+                ),
               ],
             ),
             const SectionLabel(
@@ -226,6 +249,7 @@ class _Group extends StatelessWidget {
 
 class _Row extends StatelessWidget {
   const _Row({
+    super.key,
     required this.icon,
     required this.title,
     this.subtitle,

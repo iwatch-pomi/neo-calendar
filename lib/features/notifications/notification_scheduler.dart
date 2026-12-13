@@ -1,0 +1,127 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/time_utils.dart';
+import '../../data/providers.dart';
+import '../home_shell.dart';
+import 'notification_planner.dart';
+import 'notification_service.dart';
+import 'notification_settings.dart';
+
+/// 今の予定と設定から決めた、予約する通知（予定を読み込み中なら null）。
+final notificationPlanProvider = Provider<List<PlannedNotification>?>((ref) {
+  final settings = ref.watch(notificationSettingsProvider);
+  if (!settings.active) return const [];
+  final now = ref.read(clockProvider)();
+  final today = dateOnly(now);
+  final maxOffset = NotifyCategory.values
+      .map(settings.of)
+      .where((c) => c.active)
+      .expand((c) => c.offsets)
+      .fold(0, (a, b) => a > b ? a : b);
+  final days = notificationWindowDays + (maxOffset + 1439) ~/ 1440 + 1;
+  final blocks = ref
+      .watch(rangeBlocksProvider((today, addDays(today, days))))
+      .value;
+  if (blocks == null) return null;
+  return planNotifications(blocks: blocks, settings: settings, now: now);
+});
+
+/// 予定や設定が変わったら、端末に予約している通知を置き換える。
+/// アプリに戻ってきたときも予約し直す（時間がたって次の通知が入るように）。
+/// 通知を押してアプリを開いたら、その日のホームを出す。
+class NotificationScheduler extends ConsumerStatefulWidget {
+  const NotificationScheduler({super.key, required this.child});
+  final Widget child;
+
+  @override
+  ConsumerState<NotificationScheduler> createState() =>
+      _NotificationSchedulerState();
+}
+
+class _NotificationSchedulerState extends ConsumerState<NotificationScheduler>
+    with WidgetsBindingObserver {
+  List<PlannedNotification>? _applied;
+  List<PlannedNotification>? _wanted;
+  Timer? _debounce;
+  Future<void> _queue = Future.value();
+  StreamSubscription<String>? _taps;
+  late final NotificationService _service;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = ref.read(notificationServiceProvider);
+    WidgetsBinding.instance.addObserver(this);
+    ref.listenManual(notificationPlanProvider, (_, plan) {
+      if (plan == null) return;
+      _wanted = plan;
+      _debounce?.cancel();
+      _debounce = Timer(const Duration(milliseconds: 400), _apply);
+    }, fireImmediately: true);
+    ref.listenManual(notificationSettingsProvider.select((s) => s.enabled), (
+      _,
+      enabled,
+    ) {
+      if (enabled) _listenTaps();
+    }, fireImmediately: true);
+  }
+
+  void _listenTaps() {
+    if (_taps != null) return;
+    _taps = _service.taps.listen((payload) {
+      final day = dayFromPayload(payload);
+      if (day == null || !mounted) return;
+      ref.read(selectedDayProvider.notifier).set(day);
+      ref.read(homeTabProvider.notifier).set(HomeTab.home);
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    });
+  }
+
+  void _apply() {
+    final wanted = _wanted;
+    if (wanted == null || !mounted) return;
+    if (_applied != null && listEquals(_applied, wanted)) return;
+    // 一度も予約していなくて、通知もオフなら、何もしない
+    if (_applied == null &&
+        wanted.isEmpty &&
+        !ref.read(notificationSettingsProvider).enabled) {
+      return;
+    }
+    _applied = wanted;
+    _queue = _queue.then((_) async {
+      try {
+        await _service.replaceAll(wanted);
+      } catch (e) {
+        debugPrint('通知を予約できませんでした: $e');
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      ref.invalidate(notificationPlanProvider);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _debounce?.cancel();
+    _taps?.cancel();
+    // サインアウトなどでホームを閉じたら、その人の予定の通知は取り消す
+    if (_applied?.isNotEmpty ?? false) {
+      _queue.then((_) => _service.cancelAll()).catchError((Object e) {
+        debugPrint('通知を取り消せませんでした: $e');
+      });
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
