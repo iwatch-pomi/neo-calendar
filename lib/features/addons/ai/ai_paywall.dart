@@ -130,38 +130,56 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
                 onTap: () => setState(() => _selected = o.plan),
               ),
           const SizedBox(height: 12),
-          FilledButton(
-            key: const ValueKey('ai-purchase'),
-            onPressed: _busy || selected == null || selected.plan == current
-                ? null
-                : () => _run(() => billing.purchase(selected), '購入を確認しています'),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+          if (!billing.canPurchase) ...[
+            NeoCard(
+              key: const ValueKey('ai-web-purchase'),
+              color: neo.primarySoft,
               child: Text(
-                selected == null
-                    ? 'プランを選んでください'
-                    : selected.plan == current
-                    ? '加入中のプランです'
-                    : '${selected.plan.label}に加入（${selected.priceLabel}/月）',
+                webPurchaseMessage,
+                style: TextStyle(color: neo.ink, height: 1.6, fontSize: 13),
               ),
             ),
-          ),
-          const SizedBox(height: 4),
-          TextButton(
-            onPressed: _busy
-                ? null
-                : () => _run(billing.restore, '復元できる購入はありませんでした'),
-            child: const Text('購入を復元'),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '・お支払いは Apple ID に請求されます。\n'
-            '・期間の終わる24時間前までに解約しない限り、毎月自動で更新されます。\n'
-            '・解約は iPhone の「設定」＞ Apple ID ＞「サブスクリプション」からできます。\n'
-            '・AI を使える量はプランごとに決まっており、毎日0時・毎月1日に戻ります。\n'
-            '・ミニは Googleカレンダー連携だけのプランです（AIアシスタントは使えません）。',
-            style: TextStyle(color: neo.subtle, fontSize: 11.5, height: 1.6),
-          ),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => _run(billing.restore, 'まだ有料プランに加入していません'),
+              child: const Text('加入状況を確かめる'),
+            ),
+          ] else ...[
+            FilledButton(
+              key: const ValueKey('ai-purchase'),
+              onPressed: _busy || selected == null || selected.plan == current
+                  ? null
+                  : () => _run(() => billing.purchase(selected), '購入を確認しています'),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  selected == null
+                      ? 'プランを選んでください'
+                      : selected.plan == current
+                      ? '加入中のプランです'
+                      : '${selected.plan.label}に加入（${selected.priceLabel}/月）',
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => _run(billing.restore, '復元できる購入はありませんでした'),
+              child: const Text('購入を復元'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '・お支払いは Apple ID に請求されます。\n'
+              '・期間の終わる24時間前までに解約しない限り、毎月自動で更新されます。\n'
+              '・解約は iPhone の「設定」＞ Apple ID ＞「サブスクリプション」からできます。\n'
+              '・AI を使える量はプランごとに決まっており、毎日0時・毎月1日に戻ります。\n'
+              '・ミニは Googleカレンダー連携だけのプランです（AIアシスタントは使えません）。',
+              style: TextStyle(color: neo.subtle, fontSize: 11.5, height: 1.6),
+            ),
+          ],
           const SizedBox(height: 8),
           Wrap(
             alignment: WrapAlignment.center,

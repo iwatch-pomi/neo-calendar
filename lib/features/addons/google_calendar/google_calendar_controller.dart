@@ -92,12 +92,25 @@ final googleCalendarConfigProvider = Provider<GoogleCalendarConfig>((ref) {
   return GoogleCalendarConfig.fromMap(all[googleCalendarAddonId]);
 });
 
-/// この端末でGoogleカレンダー連携を使えるか（iPhone版で、クライアントIDが設定済み）。
+/// この端末でGoogleカレンダー連携を使えるか（iPhone版・Web版で、クライアントIDが設定済み）。
 final googleCalendarSupportedProvider = Provider<bool>(
-  (ref) =>
-      !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.iOS &&
-      Env.googleIosClientId.isNotEmpty,
+  (ref) => kIsWeb
+      ? Env.googleWebClientId.isNotEmpty
+      : defaultTargetPlatform == TargetPlatform.iOS &&
+            Env.googleIosClientId.isNotEmpty,
+);
+
+/// Web 版で、Google の確認（アクセストークン）を取り直す必要があるか。
+/// Web ではブラウザの決まりで、画面を出さずに取り直せない（1時間ほどで切れる）。
+class GoogleWebAuthNeeded extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = value;
+}
+
+final googleWebAuthNeededProvider = NotifierProvider<GoogleWebAuthNeeded, bool>(
+  GoogleWebAuthNeeded.new,
 );
 
 /// Googleカレンダー連携を使える有料プラン（ミニ以上）に入っているか。
@@ -128,11 +141,21 @@ class GoogleCalendarPlanRequired implements Exception {
 class GoogleCalendarAuthorizer {
   GoogleSignIn get _google => GoogleSignIn.instance;
 
-  /// 権限を確認・要求して接続する。接続したアカウントのメールアドレスを返す。
+  /// 画面を出さずにアクセストークンを取り直せないか（Web）。
+  /// そのときは、ボタンを押したときなどに [connect] で取り直す。
+  bool get needsUserGesture => kIsWeb;
+
+  /// 権限を確認・要求して接続する。接続したアカウントのメールアドレスを返す
+  /// （Web では分からないので null。カレンダーの一覧から決める）。
   /// 「見るだけ」なら読む権限だけを求める。
-  Future<String> connect(GoogleSyncMode mode) async {
+  Future<String?> connect(GoogleSyncMode mode) async {
     await ensureGoogleSignInInitialized();
     final scopes = googleScopesFor(mode);
+    if (kIsWeb) {
+      // Google の小さな画面で許可をもらう（すでに許可していれば、すぐ閉じる）
+      await _google.authorizationClient.authorizeScopes(scopes);
+      return null;
+    }
     final account =
         await _google.attemptLightweightAuthentication() ??
         await _google.authenticate(scopeHint: scopes);
@@ -144,9 +167,15 @@ class GoogleCalendarAuthorizer {
   /// 「見るだけ」でも、前に書き込みの権限をもらっていればそれを使う。
   Future<String?> token(GoogleSyncMode mode) async {
     await ensureGoogleSignInInitialized();
-    final account = await _google.attemptLightweightAuthentication();
-    if (account == null) return null;
-    final client = account.authorizationClient;
+    final GoogleSignInAuthorizationClient client;
+    if (kIsWeb) {
+      // Web：このページで取ったトークンが残っていて、期限内なら使う
+      client = _google.authorizationClient;
+    } else {
+      final account = await _google.attemptLightweightAuthentication();
+      if (account == null) return null;
+      client = account.authorizationClient;
+    }
     final authz =
         await client.authorizationForScopes(googleScopesFor(mode)) ??
         (mode == GoogleSyncMode.edit
@@ -220,10 +249,12 @@ class GoogleCalendarController {
     final email = await ref
         .read(googleCalendarAuthorizerProvider)
         .connect(mode);
+    _setWebAuthNeeded(false);
     final calendars = await _remote.listCalendars();
     final primary = calendars.where((c) => c.primary).map((c) => c.id);
     final next = GoogleCalendarConfig(
-      account: email,
+      // Web ではメールアドレスが分からないので、メインのカレンダーの ID（メールアドレス）にする
+      account: email ?? primary.firstOrNull ?? 'Googleアカウント',
       calendars: config.calendars.isEmpty ? primary.toList() : config.calendars,
       mode: mode,
       addFilter: config.addFilter,
@@ -266,11 +297,13 @@ class GoogleCalendarController {
   /// 前からある予定を Google に追加する（設定を変えたときに、確かめてから呼ぶ）。
   Future<void> addExisting(List<Block> blocks) async {
     if (!active || !config.canEdit) return;
+    await ensureAuthorized();
     await _push(GooglePush(inserts: blocks), rethrowErrors: true);
   }
 
   Future<void> setCalendarSelected(String calendarId, bool selected) async {
     _requirePlan();
+    await ensureAuthorized();
     final ids = {...config.calendars};
     selected ? ids.add(calendarId) : ids.remove(calendarId);
     final next = GoogleCalendarConfig(
@@ -283,6 +316,35 @@ class GoogleCalendarController {
 
   Future<List<GCalendar>> listCalendars() => _remote.listCalendars();
 
+  GoogleCalendarAuthorizer get _authorizer =>
+      ref.read(googleCalendarAuthorizerProvider);
+
+  GoogleSyncMode get _mode => config.mode ?? GoogleSyncMode.view;
+
+  void _setWebAuthNeeded(bool value) {
+    if (_authorizer.needsUserGesture) {
+      ref.read(googleWebAuthNeededProvider.notifier).set(value);
+    }
+  }
+
+  /// Web で、Google の確認が切れていたら取り直す（ボタンを押したときに呼ぶ）。
+  /// iPhone では何もしない（必要なときに画面を出さずに取り直せる）。
+  Future<void> ensureAuthorized() async {
+    final auth = _authorizer;
+    if (!auth.needsUserGesture || !config.connected) return;
+    if (await auth.token(_mode) != null) return;
+    await auth.connect(_mode);
+    _setWebAuthNeeded(false);
+  }
+
+  /// 「Googleと同期する」ボタン（Web）。確認を取り直してから同期する。
+  Future<int> reauthorizeAndSync() async {
+    _requirePlan();
+    await _authorizer.connect(_mode);
+    _setWebAuthNeeded(false);
+    return syncNow();
+  }
+
   /// 起動時・アプリに戻ったときに呼ぶ。1分以内の連続実行はしない。
   Future<void> autoSync() async {
     if (!active) return;
@@ -292,8 +354,17 @@ class GoogleCalendarController {
       return;
     }
     _lastAutoSync = now;
+    // Web：確認が切れていたら、同期せずに「Googleと同期する」を出す
+    if (_authorizer.needsUserGesture &&
+        await _authorizer.token(_mode) == null) {
+      _setWebAuthNeeded(true);
+      return;
+    }
     try {
       await syncNow();
+    } on GoogleCalendarException catch (e) {
+      if (e.needsReauth) _setWebAuthNeeded(true);
+      debugPrint('Googleカレンダーの自動同期に失敗しました: $e');
     } catch (e) {
       debugPrint('Googleカレンダーの自動同期に失敗しました: $e');
     }
@@ -380,6 +451,13 @@ class GoogleCalendarController {
     if (!c.connected || c.canEdit) return false;
     final push = planGooglePush(applied, inverse);
     if (push.updates.isEmpty && push.deletes.isEmpty) return false;
+    await _restore(push, inverse);
+    showGlobalMessage(googleViewOnlyMessage);
+    return true;
+  }
+
+  /// Google の予定への変更を、ラボカレの中で元に戻す。
+  Future<void> _restore(GooglePush push, ChangeSet inverse) async {
     final before = {for (final b in inverse.upsertBlocks) b.id: b};
     final restore = [
       for (final b in push.updates) ?before[b.id],
@@ -392,8 +470,6 @@ class GoogleCalendarController {
     await ref
         .read(repositoryProvider)
         .apply(ChangeSet(upsertBlocks: restore, deleteBlockIds: created));
-    showGlobalMessage(googleViewOnlyMessage);
-    return true;
   }
 
   /// ラボカレで予定を変えたあとに呼ばれ、Googleの予定にも反映する。
@@ -406,7 +482,31 @@ class GoogleCalendarController {
       addFilter: c.effectiveAddFilter,
     );
     if (push.isEmpty) return;
-    unawaited(_push(push));
+    unawaited(
+      _authorizer.needsUserGesture ? _pushOnWeb(push, inverse) : _push(push),
+    );
+  }
+
+  /// Web：確認が切れていたら、その場で取り直してから反映する。
+  /// 取り直せなければ、Google の予定への変更を元に戻して知らせる。
+  Future<void> _pushOnWeb(GooglePush push, ChangeSet inverse) async {
+    try {
+      await ensureAuthorized();
+    } catch (e) {
+      debugPrint('Googleの確認を取り直せませんでした: $e');
+    }
+    if (await _authorizer.token(_mode) == null) {
+      _setWebAuthNeeded(true);
+      if (push.updates.isNotEmpty || push.deletes.isNotEmpty) {
+        await _restore(
+          GooglePush(updates: push.updates, deletes: push.deletes),
+          inverse,
+        );
+      }
+      showGlobalMessage(googleWebReauthMessage);
+      return;
+    }
+    await _push(push);
   }
 
   Future<void> _push(GooglePush push, {bool rethrowErrors = false}) async {
@@ -426,6 +526,7 @@ class GoogleCalendarController {
         await _remote.deleteEvent(b.externalCalendarId!, b.externalId!);
       }
     } on GoogleCalendarException catch (e) {
+      if (e.needsReauth) _setWebAuthNeeded(true);
       showGlobalMessage(
         e.forbidden
             ? 'このGoogleカレンダーは閲覧のみのため、変更を反映できませんでした'
@@ -491,6 +592,11 @@ class GoogleCalendarController {
         .id;
   }
 }
+
+/// Web で Google の確認が切れていて、変更を反映できなかったときの文言。
+const googleWebReauthMessage =
+    'Googleの確認の期限が切れていたため、Googleカレンダーの予定は変えられませんでした。'
+    '画面の上の「Googleと同期する」を押してから、もう一度お試しください';
 
 /// 「見るだけ」のときに Google の予定を変えようとしたときの文言。
 const googleViewOnlyMessage =

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -127,7 +128,9 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
         NeoCard(
           margin: const EdgeInsets.only(top: 16),
           child: Text(
-            'この機能は iPhone 版で使えます（この画面では Googleアカウントに接続できません）。',
+            kIsWeb
+                ? 'Web 版の Googleカレンダー連携は、まだ設定が済んでいません。iPhone アプリで使えます。'
+                : 'この機能は iPhone 版で使えます（この画面では Googleアカウントに接続できません）。',
             style: TextStyle(color: neo.subtle),
           ),
         ),
@@ -209,9 +212,27 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
           ),
           error: (e, _) => NeoCard(
             margin: EdgeInsets.zero,
-            child: Text(
-              'カレンダーの一覧を読み込めませんでした。接続し直してください。\n$e',
-              style: TextStyle(color: neo.subtle, fontSize: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  e is GoogleCalendarException && e.needsReauth
+                      ? 'カレンダーの一覧を読み込むには、Googleの確認が必要です。'
+                      : 'カレンダーの一覧を読み込めませんでした。接続し直してください。\n$e',
+                  style: TextStyle(color: neo.subtle, fontSize: 12),
+                ),
+                if (ref.read(googleCalendarAuthorizerProvider).needsUserGesture)
+                  TextButton(
+                    key: const ValueKey('gcal-reload-calendars'),
+                    onPressed: _busy
+                        ? null
+                        : () => _run(() async {
+                            await controller.ensureAuthorized();
+                            ref.invalidate(_calendarListProvider);
+                          }),
+                    child: const Text('Googleを確認して読み込む'),
+                  ),
+              ],
             ),
           ),
           data: (list) => NeoCard(
@@ -243,6 +264,8 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
           onPressed: _busy
               ? null
               : () => _run(() async {
+                  // Web：Google の確認が切れていたら、ここで取り直す
+                  await controller.ensureAuthorized();
                   final n = await controller.syncNow();
                   if (mounted) {
                     showMessage(
@@ -263,7 +286,9 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
             if (config.lastSync != null)
               '最終同期：${formatDateTime(config.lastSync!)}',
             '過去1週間〜2か月先の、時間の決まった予定を取り込みます（終日の予定は除く）。',
-            'アプリを開いたとき・アプリに戻ったときにも自動で同期します。',
+            kIsWeb
+                ? 'ページを開いたときにも自動で同期します。Googleの確認は1時間ほどで切れるので、そのときは画面の上の「Googleと同期する」を押してください。'
+                : 'アプリを開いたとき・アプリに戻ったときにも自動で同期します。',
           ].join('\n'),
           style: TextStyle(color: neo.subtle, fontSize: 12, height: 1.6),
         ),

@@ -9,10 +9,11 @@ Future<void>? _initFuture;
 /// Googleカレンダー連携の両方からこの関数を使う。
 Future<void> ensureGoogleSignInInitialized() {
   return _initFuture ??= GoogleSignIn.instance.initialize(
-    // iOS ではビルド時に渡した Google のクライアントIDを使う
-    clientId:
-        defaultTargetPlatform == TargetPlatform.iOS &&
-            Env.googleIosClientId.isNotEmpty
+    // iOS・Web ではビルド時に渡した Google のクライアントIDを使う
+    clientId: kIsWeb
+        ? (Env.googleWebClientId.isEmpty ? null : Env.googleWebClientId)
+        : defaultTargetPlatform == TargetPlatform.iOS &&
+              Env.googleIosClientId.isNotEmpty
         ? Env.googleIosClientId
         : null,
   );

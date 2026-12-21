@@ -10,6 +10,13 @@ import 'package:firebase_core/firebase_core.dart';
 /// - `FIREBASE_STORAGE_BUCKET`      … STORAGE_BUCKET
 /// - `GOOGLE_IOS_CLIENT_ID`         … CLIENT_ID（Googleでサインイン用）
 ///
+/// Web 版の Firebase 設定（Firebase コンソールで追加した「ウェブアプリ」の値）：
+/// - `FIREBASE_WEB_API_KEY`   … apiKey
+/// - `FIREBASE_WEB_APP_ID`    … appId
+/// - `FIREBASE_AUTH_DOMAIN`   … authDomain（省くと `<FIREBASE_PROJECT_ID>.firebaseapp.com`）
+/// - `GOOGLE_WEB_CLIENT_ID`   … Google Cloud の「ウェブ クライアント」の ID（Googleカレンダー連携用）
+/// messagingSenderId・projectId・storageBucket は iOS と同じものを使う。
+///
 /// AIアシスタント（有料アドオン）：
 /// - `REVENUECAT_IOS_API_KEY` … RevenueCat の iOS 用の公開 API キー（appl_ で始まる。秘密の鍵ではない）
 /// - `PRIVACY_POLICY_URL`     … プライバシーポリシーの URL。省くとストアの `/privacy.html` を使う
@@ -34,6 +41,17 @@ class Env {
   );
   static const googleIosClientId = String.fromEnvironment(
     'GOOGLE_IOS_CLIENT_ID',
+  );
+
+  static const firebaseWebApiKey = String.fromEnvironment(
+    'FIREBASE_WEB_API_KEY',
+  );
+  static const firebaseWebAppId = String.fromEnvironment('FIREBASE_WEB_APP_ID');
+  static const _firebaseAuthDomain = String.fromEnvironment(
+    'FIREBASE_AUTH_DOMAIN',
+  );
+  static const googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
   );
 
   static const revenueCatIosApiKey = String.fromEnvironment(
@@ -82,6 +100,27 @@ class Env {
           : firebaseStorageBucket,
       iosBundleId: iosBundleId,
       iosClientId: googleIosClientId.isEmpty ? null : googleIosClientId,
+    );
+  }
+
+  /// Web 版の Firebase 設定。渡されていなければ null（デモモードで起動する）。
+  static FirebaseOptions? get webFirebaseOptions {
+    if (firebaseWebApiKey.isEmpty ||
+        firebaseWebAppId.isEmpty ||
+        firebaseProjectId.isEmpty) {
+      return null;
+    }
+    return FirebaseOptions(
+      apiKey: firebaseWebApiKey,
+      appId: firebaseWebAppId,
+      messagingSenderId: firebaseMessagingSenderId,
+      projectId: firebaseProjectId,
+      authDomain: _firebaseAuthDomain.isNotEmpty
+          ? _firebaseAuthDomain
+          : '$firebaseProjectId.firebaseapp.com',
+      storageBucket: firebaseStorageBucket.isEmpty
+          ? null
+          : firebaseStorageBucket,
     );
   }
 }

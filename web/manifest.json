@@ -1,12 +1,12 @@
 {
-    "name": "neo_calendar",
-    "short_name": "neo_calendar",
+    "name": "ラボカレ - 研究室のスケジュール",
+    "short_name": "ラボカレ",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#FFFFFF",
+    "theme_color": "#18A783",
+    "description": "実験・ゼミ・授業の予定を15分単位で組み立てるカレンダー",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

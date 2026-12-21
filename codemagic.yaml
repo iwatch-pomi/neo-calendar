@@ -15,6 +15,13 @@
 #      REVENUECAT_IOS_API_KEY        … RevenueCat の iOS 用の公開 API キー（appl_ で始まる。AIアシスタントの購入）
 #      PRIVACY_POLICY_URL            … （なくてもよい）プライバシーポリシーの URL。空ならストアの /privacy.html
 #      ADDON_STORE_URL               … （なくてもよい）アドオンストアの URL。空なら https://<FIREBASE_PROJECT_ID>.web.app
+#
+#   Web 版（下の web-hosting）で追加するもの（docs/web-setup.md）：
+#      FIREBASE_WEB_API_KEY          … Firebase の「ウェブアプリ」の apiKey
+#      FIREBASE_WEB_APP_ID           … 同 appId
+#      GOOGLE_WEB_CLIENT_ID          … Google Cloud の「ウェブ クライアント」の ID（Googleカレンダー連携用）
+#      FIREBASE_SERVICE_ACCOUNT_JSON … Firebase Hosting に公開するためのサービスアカウントの鍵（Secure にする）
+#      WEB_HOSTING_SITE              … （なくてもよい）公開先の Hosting のサイト ID。空なら labcale
 
 workflows:
   ios-testflight:
@@ -88,3 +95,61 @@ workflows:
         # 外部のテスターに配るときは、App Store Connect の TestFlight で
         # 「テスト情報」を入力してから true にすると、ベータ版審査へ自動で提出される。
         submit_to_testflight: false
+
+  web-hosting:
+    name: Web → Firebase Hosting
+    max_build_duration: 30
+    instance_type: linux_x2
+    environment:
+      flutter: stable
+      node: 22
+      groups:
+        - neocalendar
+    scripts:
+      - name: 設定の確認
+        script: |
+          # Firebase の設定がないと、Web 版がデモモードで動いてしまうので止める
+          for v in FIREBASE_WEB_API_KEY FIREBASE_WEB_APP_ID FIREBASE_PROJECT_ID \
+                   FIREBASE_MESSAGING_SENDER_ID FIREBASE_SERVICE_ACCOUNT_JSON; do
+            if [ -z "${!v}" ]; then
+              echo "環境変数 $v が設定されていません（グループ neocalendar を確認）"
+              exit 1
+            fi
+          done
+
+      - name: パッケージを取得
+        script: flutter pub get
+
+      - name: テスト
+        script: flutter test
+
+      - name: Web 版をビルド
+        script: |
+          flutter build web --release \
+            --dart-define=FIREBASE_WEB_API_KEY="$FIREBASE_WEB_API_KEY" \
+            --dart-define=FIREBASE_WEB_APP_ID="$FIREBASE_WEB_APP_ID" \
+            --dart-define=FIREBASE_MESSAGING_SENDER_ID="$FIREBASE_MESSAGING_SENDER_ID" \
+            --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" \
+            --dart-define=FIREBASE_STORAGE_BUCKET="$FIREBASE_STORAGE_BUCKET" \
+            --dart-define=FIREBASE_AUTH_DOMAIN="${FIREBASE_AUTH_DOMAIN:-}" \
+            --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID:-}" \
+            --dart-define=PRIVACY_POLICY_URL="${PRIVACY_POLICY_URL:-}" \
+            --dart-define=ADDON_STORE_URL="${ADDON_STORE_URL:-}"
+
+      - name: Firebase Hosting に公開
+        script: |
+          # 公開先のサイト（labcale.web.app など）。変えたいときは WEB_HOSTING_SITE で指定する
+          SITE="${WEB_HOSTING_SITE:-labcale}"
+          sed -i "s/\"site\": \"[^\"]*\"/\"site\": \"$SITE\"/" firebase.web.json
+          KEY_FILE="$(mktemp)"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$KEY_FILE"
+          export GOOGLE_APPLICATION_CREDENTIALS="$KEY_FILE"
+          npx --yes firebase-tools@15 deploy --only hosting \
+            --config firebase.web.json \
+            --project "$FIREBASE_PROJECT_ID" \
+            --non-interactive
+          rm -f "$KEY_FILE"
+          echo "公開しました → https://$SITE.web.app"
+
+    artifacts:
+      - build/web/**

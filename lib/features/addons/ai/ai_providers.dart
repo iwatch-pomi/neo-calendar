@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/env.dart';
@@ -41,6 +42,8 @@ final billingServiceProvider = Provider<BillingService>((ref) {
       },
     );
   }
+  // Web では購入できない（iPhone で加入したプランは Web でも使える）
+  if (kIsWeb) return const WebBillingService();
   final user = ref.watch(currentUserProvider).value;
   return RevenueCatBillingService(
     apiKey: Env.revenueCatIosApiKey,

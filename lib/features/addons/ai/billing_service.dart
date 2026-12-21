@@ -38,6 +38,9 @@ abstract class BillingService {
 
   /// 以前の購入を復元する（機種変更など）。
   Future<void> restore();
+
+  /// この端末で購入できるか（Web 版では購入できない）。
+  bool get canPurchase => true;
 }
 
 /// RevenueCat のパッケージから、プランを決める。
@@ -59,6 +62,9 @@ class RevenueCatBillingService implements BillingService {
   final String apiKey;
   final String uid;
   static String? _configuredFor;
+
+  @override
+  bool get canPurchase => true;
 
   Future<void> _ensureConfigured() async {
     if (apiKey.isEmpty) {
@@ -128,11 +134,42 @@ class RevenueCatBillingService implements BillingService {
   });
 }
 
+/// Web 版：購入はできない（App Store のアプリ内課金は iPhone だけ）。
+/// iPhone で加入したプランは、サーバーが同じアカウントで確認するので Web でも使える。
+class WebBillingService implements BillingService {
+  const WebBillingService();
+
+  @override
+  bool get canPurchase => false;
+
+  @override
+  Future<List<PlanOffer>> offers() async => [
+    for (final p in AiPlan.paid)
+      PlanOffer(plan: p, priceLabel: '¥${_yen(p.priceYen)}'),
+  ];
+
+  @override
+  Future<void> purchase(PlanOffer offer) async =>
+      throw const BillingException(webPurchaseMessage);
+
+  /// 購入の復元はできないので、サーバーでプランを読み直すだけにする。
+  @override
+  Future<void> restore() async {}
+}
+
+/// Web 版で有料プランについて伝える文言。
+const webPurchaseMessage =
+    '有料プランには、iPhone アプリ（App Store）から加入できます。'
+    '加入すると、同じアカウントでサインインした Web 版でも使えます。';
+
 /// デモモード・テスト：購入すると、すぐそのプランになる。
 class DemoBillingService implements BillingService {
   DemoBillingService({required this.onPurchased});
 
   final void Function(AiPlan plan) onPurchased;
+
+  @override
+  bool get canPurchase => true;
 
   @override
   Future<List<PlanOffer>> offers() async => [

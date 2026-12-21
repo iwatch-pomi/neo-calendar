@@ -228,6 +228,17 @@ flutter run -d chrome --dart-define=DEMO=true --dart-define=DEMO_NOW=2026-12-01T
 クラウドの Mac でビルドし、TestFlight へアップロードします。設定は `codemagic.yaml`、準備の手順は [docs/codemagic-setup.md](docs/codemagic-setup.md) にあります。
 iOS の Firebase 設定は `GoogleService-Info.plist` をリポジトリに置かず、Codemagic の環境変数から `--dart-define` で渡します（`lib/core/env.dart`）。
 
+## Web 版
+同じコードをブラウザ向けにビルドし、Firebase Hosting（まずは `labcale.web.app`、のちに `labcale.com`）に公開します。
+データは iPhone 版と同じなので、PC のブラウザでも同じ予定を見て編集できます。
+- 有料プランの加入は iPhone アプリだけ。iPhone で加入したプランは Web でも使えます
+- Googleカレンダー連携も使えます（Google の確認が切れたら、画面の上の「Googleと同期する」を押す）
+- 通知とホーム画面のアイコン変更は iPhone アプリだけ
+- PC の広い画面では、中央に程よい幅で表示します
+
+ビルドと公開は Codemagic のワークフロー **Web → Firebase Hosting**（`codemagic.yaml`、設定は `firebase.web.json`）で行います。
+準備の手順は [docs/web-setup.md](docs/web-setup.md) にあります。
+
 ## Android 版（今後）
 同じコードのまま動きます。追加で必要なのは次のとおりです。
 - `google-services.json` の配置（`flutterfire configure` で自動）

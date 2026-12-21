@@ -119,6 +119,32 @@ class FakeAuthorizer extends GoogleCalendarAuthorizer {
   Future<void> disconnect() async => calls.add('disconnect');
 }
 
+/// Web 版の Googleアカウント接続：トークンはボタンを押したときにしか取り直せない。
+class WebFakeAuthorizer extends GoogleCalendarAuthorizer {
+  final List<String> calls = [];
+  bool hasToken = false;
+
+  /// Google の小さな画面を出せるか（ブラウザに止められたら false）。
+  bool popupAllowed = true;
+
+  @override
+  bool get needsUserGesture => true;
+
+  @override
+  Future<String?> connect(GoogleSyncMode mode) async {
+    calls.add('connect ${mode.name}');
+    if (!popupAllowed) throw Exception('popup blocked');
+    hasToken = true;
+    return null;
+  }
+
+  @override
+  Future<String?> token(GoogleSyncMode mode) async => hasToken ? 'token' : null;
+
+  @override
+  Future<void> disconnect() async => calls.add('disconnect');
+}
+
 void main() {
   // 「見るだけ」のお知らせ（SnackBar）を出すため
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -674,6 +700,106 @@ void main() {
         await setPlan(plan);
         expect(controller.active, isTrue, reason: plan.name);
       }
+    });
+  });
+
+  group('Web 版の Googleカレンダー連携', () {
+    late MemoryRepository repo;
+    late FakeRemote remote;
+    late WebFakeAuthorizer authorizer;
+    late ProviderContainer container;
+
+    setUp(() async {
+      repo = MemoryRepository();
+      remote = FakeRemote()
+        ..events['me'] = [ev('e1', t(10), t(11), title: '定例会議')];
+      await repo.setAddonEnabled(googleCalendarAddonId, true);
+      await repo.setAddonConfig(googleCalendarAddonId, {
+        'account': 'me@example.com',
+        'calendars': ['me'],
+        'mode': 'edit',
+      });
+      authorizer = WebFakeAuthorizer();
+      container = ProviderContainer(
+        overrides: [
+          demoModeProvider.overrideWithValue(true),
+          memoryRepositoryProvider.overrideWithValue(repo),
+          clockProvider.overrideWithValue(() => t(9)),
+          googleCalendarSupportedProvider.overrideWithValue(true),
+          googleCalendarRemoteProvider.overrideWithValue(remote),
+          googleCalendarAuthorizerProvider.overrideWithValue(authorizer),
+        ],
+      );
+      container.listen(addonConfigProvider, (_, _) {});
+      container.listen(addonEnabledProvider, (_, _) {});
+      container.listen(aiStatusProvider, (_, _) {});
+      await container.read(addonConfigProvider.future);
+      await container.read(addonEnabledProvider.future);
+      container.read(demoAiServiceProvider).plan = AiPlan.mini;
+      container.invalidate(aiStatusProvider);
+      await container.read(aiStatusProvider.future);
+    });
+
+    tearDown(() => container.dispose());
+
+    Future<Block> imported() async => (await repo.getBlocks(
+      t(0),
+      t(0, 0, 2),
+    )).where(isImportedFromGoogle).single;
+
+    test('確認が切れていたら自動同期せず、「Googleと同期する」で取り直して同期する', () async {
+      final controller = container.read(googleCalendarControllerProvider);
+      await controller.autoSync();
+      expect(container.read(googleWebAuthNeededProvider), isTrue);
+      expect(remote.calls, isEmpty);
+      expect(authorizer.calls, isEmpty, reason: 'ボタンを押すまで Google の画面は出さない');
+
+      expect(await controller.reauthorizeAndSync(), 1);
+      expect(authorizer.calls, ['connect edit']);
+      expect(container.read(googleWebAuthNeededProvider), isFalse);
+      expect((await imported()).title, '定例会議');
+    });
+
+    test('接続すると、メインのカレンダーの ID をアカウントとして残す', () async {
+      await repo.setAddonConfig(googleCalendarAddonId, {
+        'account': null,
+        'calendars': <String>[],
+        'mode': 'view',
+      });
+      await pumpEventQueue();
+      await container.read(googleCalendarControllerProvider).connect();
+      await pumpEventQueue();
+      final config = container.read(googleCalendarConfigProvider);
+      expect(config.account, 'me');
+      expect(config.calendars, ['me']);
+    });
+
+    test('予定を変えたときに確認を取り直せなければ、変更を元に戻して知らせる', () async {
+      authorizer.hasToken = true;
+      final controller = container.read(googleCalendarControllerProvider);
+      await controller.syncNow();
+      final b = await imported();
+
+      // 確認が切れ、ブラウザに Google の画面を止められた
+      authorizer
+        ..hasToken = false
+        ..popupAllowed = false;
+      await container
+          .read(calendarActionsProvider)
+          .apply(ChangeSet(upsertBlocks: [b.movedTo(t(13))]));
+      await pumpEventQueue();
+      expect(remote.calls.where((c) => c.startsWith('update')), isEmpty);
+      expect((await imported()).start, t(10), reason: 'Google と食い違わないよう元に戻す');
+      expect(container.read(googleWebAuthNeededProvider), isTrue);
+
+      // その場で取り直せれば、そのまま Google に反映する
+      authorizer.popupAllowed = true;
+      await container
+          .read(calendarActionsProvider)
+          .apply(ChangeSet(upsertBlocks: [(await imported()).movedTo(t(14))]));
+      await pumpEventQueue();
+      expect(remote.calls.last, 'update me/e1 定例会議 14:0');
+      expect(container.read(googleWebAuthNeededProvider), isFalse);
     });
   });
 }

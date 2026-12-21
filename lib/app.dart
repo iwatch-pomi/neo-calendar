@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/messenger.dart';
 import 'core/theme.dart';
+import 'core/wide_frame.dart';
 import 'data/providers.dart';
 import 'features/addons/theme/app_theme.dart';
 import 'features/auth/sign_in_screen.dart';
@@ -22,6 +23,8 @@ class NeoCalendarApp extends ConsumerWidget {
       locale: const Locale('ja'),
       supportedLocales: const [Locale('ja'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // PC のブラウザでは、中央に程よい幅で表示する
+      builder: (context, child) => WideFrame(child: child),
       home: const AuthGate(),
     );
   }
