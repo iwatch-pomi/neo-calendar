@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/responsive.dart';
 import '../../core/settings.dart';
 import '../../core/theme.dart';
 import '../../core/time_utils.dart';
@@ -22,6 +23,7 @@ import 'calendar_actions.dart';
 import 'shift_bar.dart';
 import 'widgets/day_agenda.dart';
 import 'widgets/day_timeline.dart';
+import 'widgets/month_grid.dart';
 import 'widgets/week_strip.dart';
 
 /// ホーム画面：週の帯＋1日の予定（リスト／タイムライン）＋ずらしの操作。
@@ -40,6 +42,17 @@ class DayTimelineScreen extends ConsumerWidget {
     final shiftDisplay = isToday ? ref.watch(shiftDisplayProvider) : null;
     final dayNotifier = ref.read(selectedDayProvider.notifier);
     final addAt = isToday ? ceilTo(now) : morningOf(day);
+    final span = ref.watch(settingsProvider.select((s) => s.homeSpan));
+    final monthMode = span == HomeSpan.month;
+    final settings = ref.read(settingsProvider.notifier);
+
+    /// 前後の月へ（日はできるだけそのまま）。
+    void shiftMonth(int delta) {
+      final last = DateTime(day.year, day.month + delta + 1, 0).day;
+      dayNotifier.set(
+        DateTime(day.year, day.month + delta, day.day > last ? last : day.day),
+      );
+    }
 
     Future<void> pickDate() async {
       final picked = await showDatePicker(
@@ -52,7 +65,18 @@ class DayTimelineScreen extends ConsumerWidget {
     }
 
     final Widget body;
-    if (blocksAsync.hasError) {
+    if (monthMode) {
+      body = _HomeMonth(
+        day: day,
+        now: now,
+        onShift: shiftMonth,
+        onTapDay: (d) {
+          // 日付を押したら、その日の1日表示へ
+          dayNotifier.set(d);
+          settings.setHomeSpan(HomeSpan.day);
+        },
+      );
+    } else if (blocksAsync.hasError) {
       body = Center(child: Text('読み込みに失敗しました\n${blocksAsync.error}'));
     } else if (view == HomeView.list) {
       body = DayAgenda(
@@ -86,67 +110,115 @@ class DayTimelineScreen extends ConsumerWidget {
       );
     }
 
+    final isThisMonth = day.year == now.year && day.month == now.month;
+    final spanToggle = _SpanToggle(
+      span: span,
+      onChanged: (s) => settings.setHomeSpan(s),
+    );
+
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            PageHeader(
-              overline: formatMonth(day),
-              onOverlineTap: pickDate,
-              title: formatDay(day),
-              titleTrailing: isToday
-                  ? null
-                  : TextButton(
-                      onPressed: dayNotifier.today,
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      child: const Text('今日へ'),
+        // 1日の表示は読みやすい幅に、1ヶ月の表示は画面いっぱいに使う
+        child: ReadableWidth(
+          maxWidth: monthMode ? 1400 : 900,
+          child: Column(
+            children: [
+              if (monthMode)
+                PageHeader(
+                  overline: '${day.year}年',
+                  onOverlineTap: pickDate,
+                  title: '${day.month}月',
+                  titleTrailing: isThisMonth
+                      ? null
+                      : TextButton(
+                          onPressed: dayNotifier.today,
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          child: const Text('今月へ'),
+                        ),
+                  actions: [
+                    spanToggle,
+                    IconButton(
+                      key: const ValueKey('home-month-prev'),
+                      tooltip: '前の月',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.chevron_left_rounded, color: neo.ink),
+                      onPressed: () => shiftMonth(-1),
                     ),
-              actions: [
-                IconButton(
-                  tooltip: '検索',
-                  icon: Icon(Icons.search_rounded, color: neo.ink),
-                  onPressed: () => openSearch(context),
-                ),
-                IconButton(
-                  key: const ValueKey('home-view-toggle'),
-                  tooltip: view == HomeView.list ? 'タイムライン表示' : 'リスト表示',
-                  icon: Icon(
-                    view == HomeView.list
-                        ? Icons.view_timeline_outlined
-                        : Icons.view_agenda_outlined,
-                    color: neo.ink,
-                  ),
-                  onPressed: () => ref
-                      .read(settingsProvider.notifier)
-                      .setHomeView(
+                    IconButton(
+                      key: const ValueKey('home-month-next'),
+                      tooltip: '次の月',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.chevron_right_rounded, color: neo.ink),
+                      onPressed: () => shiftMonth(1),
+                    ),
+                  ],
+                )
+              else
+                PageHeader(
+                  overline: formatMonth(day),
+                  onOverlineTap: pickDate,
+                  title: formatDay(day),
+                  titleTrailing: isToday
+                      ? null
+                      : TextButton(
+                          onPressed: dayNotifier.today,
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          child: const Text('今日へ'),
+                        ),
+                  actions: [
+                    spanToggle,
+                    IconButton(
+                      tooltip: '検索',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.search_rounded, color: neo.ink),
+                      onPressed: () => openSearch(context),
+                    ),
+                    IconButton(
+                      key: const ValueKey('home-view-toggle'),
+                      tooltip: view == HomeView.list ? 'タイムライン表示' : 'リスト表示',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
                         view == HomeView.list
-                            ? HomeView.timeline
-                            : HomeView.list,
+                            ? Icons.view_timeline_outlined
+                            : Icons.view_agenda_outlined,
+                        color: neo.ink,
                       ),
+                      onPressed: () => ref
+                          .read(settingsProvider.notifier)
+                          .setHomeView(
+                            view == HomeView.list
+                                ? HomeView.timeline
+                                : HomeView.list,
+                          ),
+                    ),
+                  ],
                 ),
+              if (!monthMode) ...[
+                const WeekStrip(),
+                const SizedBox(height: 6),
+                // アドオン「Googleカレンダー連携」：終日の予定
+                AllDayStrip(day: day),
+                _InboxNudge(day: day, blocks: blocks, now: now),
+                // アドオン「AIアシスタント」：おすすめと「AIで更新」
+                if (ref.watch(addonIsEnabledProvider(aiAddonId)))
+                  AiHomeCard(day: day, blocks: blocks, now: now),
               ],
-            ),
-            const WeekStrip(),
-            const SizedBox(height: 6),
-            // アドオン「Googleカレンダー連携」：終日の予定
-            AllDayStrip(day: day),
-            _InboxNudge(day: day, blocks: blocks, now: now),
-            // アドオン「AIアシスタント」：おすすめと「AIで更新」
-            if (ref.watch(addonIsEnabledProvider(aiAddonId)))
-              AiHomeCard(day: day, blocks: blocks, now: now),
-            Expanded(child: body),
-          ],
+              Expanded(child: body),
+            ],
+          ),
         ),
       ),
       // ずらしの操作（アドオン「予定の自動調整」）。今日を表示中だけ出す
-      bottomNavigationBar: shiftDisplay == ShiftDisplay.bar
+      bottomNavigationBar: !monthMode && shiftDisplay == ShiftDisplay.bar
           ? ShiftBar(blocks: blocks)
           : null,
       floatingActionButton: _Fabs(
-        showShift: shiftDisplay == ShiftDisplay.fab,
+        showShift: !monthMode && shiftDisplay == ShiftDisplay.fab,
         shiftEnabled: pendingFlexCount(blocks, now) > 0,
         onAdd: () => _showAddMenu(context, ref, day, addAt),
       ),
@@ -350,6 +422,121 @@ class _InboxNudge extends ConsumerWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// ホームの「日｜月」の切り替え。
+class _SpanToggle extends StatelessWidget {
+  const _SpanToggle({required this.span, required this.onChanged});
+  final HomeSpan span;
+  final ValueChanged<HomeSpan> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, right: 2),
+      child: Container(
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: neo.card,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: neo.line),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final s in HomeSpan.values)
+              Material(
+                color: s == span ? neo.primary : Colors.transparent,
+                shape: const StadiumBorder(),
+                child: InkWell(
+                  key: ValueKey('home-span-${s.name}'),
+                  customBorder: const StadiumBorder(),
+                  onTap: () => onChanged(s),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 5,
+                    ),
+                    child: Text(
+                      s.label,
+                      semanticsLabel: s == HomeSpan.day ? '1日' : '1ヶ月',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: s == span ? Colors.white : neo.subtle,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// ホームの1ヶ月の表示。日をまたぐ予定と終日の予定は、つながった帯で出す。
+class _HomeMonth extends ConsumerWidget {
+  const _HomeMonth({
+    required this.day,
+    required this.now,
+    required this.onShift,
+    required this.onTapDay,
+  });
+
+  final DateTime day;
+  final DateTime now;
+  final ValueChanged<int> onShift;
+  final ValueChanged<DateTime> onTapDay;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final firstWeekday = ref.watch(
+      settingsProvider.select((s) => s.firstWeekday),
+    );
+    final (gridStart, rows) = MonthGrid.gridOf(day, firstWeekday);
+    final gridEnd = addDays(gridStart, rows * 7);
+    final blocks =
+        ref.watch(rangeBlocksProvider((gridStart, gridEnd))).value ??
+        const <Block>[];
+    final allDay = ref.watch(googleAllDayEventsProvider);
+    final items = [
+      for (final e in allDay)
+        if (e.end.isAfter(gridStart) && e.start.isBefore(gridEnd))
+          MonthItem.allDay(e),
+      for (final b in blocks) MonthItem.block(b),
+    ];
+    return GestureDetector(
+      // 左右にスワイプして前後の月へ
+      onHorizontalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        if (v.abs() < 300) return;
+        onShift(v < 0 ? 1 : -1);
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+        child: MonthGrid(
+          key: const ValueKey('home-month'),
+          month: day,
+          firstWeekday: firstWeekday,
+          items: items,
+          now: now,
+          selected: day,
+          onTapDay: onTapDay,
+          onTapItem: (item) {
+            final b = item.block;
+            if (b != null) {
+              showBlockEditor(context, block: b);
+            } else if (item.allDay != null) {
+              showAllDayDetail(context, item.allDay!);
+            }
+          },
         ),
       ),
     );

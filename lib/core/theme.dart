@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
 import 'event_tint.dart';
+import 'responsive.dart';
 
 /// ラボカレ独自の色トークン。
 ///
@@ -250,6 +251,8 @@ ThemeData buildTheme([NeoColors neo = NeoColors.light]) {
     scaffoldBackgroundColor: neo.timelineBg,
     canvasColor: neo.timelineBg,
     extensions: [neo],
+    // タブレット・PC では、開いた画面を中央のパネルにする
+    pageTransitionsTheme: panelPageTransitionsTheme,
     dividerColor: neo.grid,
     dividerTheme: DividerThemeData(color: neo.grid, thickness: 1, space: 1),
     appBarTheme: AppBarTheme(

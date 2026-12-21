@@ -23,6 +23,7 @@ import 'package:neo_calendar/features/addons/ai/ai_models.dart';
 import 'package:neo_calendar/features/addons/ai/ai_providers.dart';
 import 'package:neo_calendar/data/models.dart';
 import 'package:neo_calendar/features/addons/culture/culture_logic.dart';
+import 'package:neo_calendar/features/addons/google_calendar/google_all_day.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_controller.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_remote.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_sync.dart';
@@ -55,6 +56,10 @@ Future<void> main() async {
     'calendars': ['main', 'job'],
     'mode': Uri.base.queryParameters['gmode'] ?? 'edit',
     'addFilter': 'fixed',
+    // Web では起動時の同期に Google の確認が要るので、終日の予定は先に入れておく
+    allDayConfigKey: encodeAllDayEvents(
+      await _SampleRemote(fixedNow).listEvents('main', fixedNow, fixedNow),
+    ),
   });
   await memory.setAddonConfig(aiAddonId, {'consent': true});
   // ?routine=1 で、ルーティン（時間割）の見本を入れる
@@ -214,6 +219,23 @@ class _SampleRemote implements GoogleCalendarRemote {
         title: '歯医者',
         start: _at(18, 30),
         end: _at(19, 10),
+      ),
+      // 終日の予定（1ヶ月の表示で、日をまたぐ帯になる）
+      GEvent(
+        id: 'g3',
+        calendarId: 'main',
+        title: '学会（京都）',
+        start: DateTime(now.year, now.month, now.day + 3),
+        end: DateTime(now.year, now.month, now.day + 6),
+        allDay: true,
+      ),
+      GEvent(
+        id: 'g4',
+        calendarId: 'main',
+        title: '冬季休業',
+        start: DateTime(now.year, now.month, now.day + 24),
+        end: DateTime(now.year, now.month, now.day + 33),
+        allDay: true,
       ),
     ],
     'job' => [

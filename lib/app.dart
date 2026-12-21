@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/messenger.dart';
 import 'core/theme.dart';
-import 'core/wide_frame.dart';
+import 'core/responsive.dart';
 import 'data/providers.dart';
 import 'features/addons/theme/app_theme.dart';
 import 'features/auth/sign_in_screen.dart';
@@ -23,8 +23,6 @@ class NeoCalendarApp extends ConsumerWidget {
       locale: const Locale('ja'),
       supportedLocales: const [Locale('ja'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      // PC のブラウザでは、中央に程よい幅で表示する
-      builder: (context, child) => WideFrame(child: child),
       home: const AuthGate(),
     );
   }
@@ -40,7 +38,7 @@ class AuthGate extends ConsumerWidget {
     final user = ref.watch(currentUserProvider);
     return user.when(
       data: (u) => u == null
-          ? const SignInScreen()
+          ? const ReadableWidth(maxWidth: 480, child: SignInScreen())
           // ユーザーが変わったらホーム以下の状態を作り直す
           : HomeShell(key: ValueKey(u.uid)),
       loading: () =>

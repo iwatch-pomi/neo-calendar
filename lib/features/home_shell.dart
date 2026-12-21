@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/responsive.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
 import 'addons/addon_registry.dart';
@@ -78,59 +79,91 @@ class HomeShell extends ConsumerWidget {
     // AI をオフにしたときに AI のタブを開いていたら、ホームに戻す
     final index = tabs.any((t) => t.$1 == selected) ? selected : HomeTab.home;
 
-    return Scaffold(
-      body: GoogleCalendarAutoSync(
-        child: RoutineAutoExtend(
-          child: NotificationScheduler(
-            child: StoreLinkHandler(
-              // 並びはタブの ID の順（表示の順とは別）。タブを足しても各画面の状態は残る
-              child: IndexedStack(
-                index: index,
-                children: [
-                  const DayTimelineScreen(),
-                  const TasksScreen(),
-                  const CalendarScreen(),
-                  const AddonsScreen(),
-                  const SettingsScreen(),
-                  // AI の画面は、はじめてタブを開いたときに作る（履歴の読み込みなどを遅らせる）
-                  _LazyTab(
-                    active: aiOn && index == HomeTab.ai,
-                    child: const AiChatScreen(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-      // 白地に細い線。選択中のタブだけ緑のアイコン・文字・下線
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          color: neo.card,
-          border: Border(top: BorderSide(color: neo.line)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 60,
-            child: Row(
+    final wide = Responsive.isWide(context);
+    final pages = GoogleCalendarAutoSync(
+      child: RoutineAutoExtend(
+        child: NotificationScheduler(
+          child: StoreLinkHandler(
+            // 並びはタブの ID の順（表示の順とは別）。タブを足しても各画面の状態は残る
+            child: IndexedStack(
+              index: index,
               children: [
-                for (final (id, icon, selectedIcon, label) in tabs)
-                  Expanded(
-                    child: _TabItem(
-                      key: ValueKey('tab-$id'),
-                      icon: id == index ? selectedIcon : icon,
-                      label: label,
-                      selected: id == index,
-                      badge: id == HomeTab.tasks && inboxCount > 0,
-                      onTap: () => ref.read(homeTabProvider.notifier).set(id),
-                    ),
-                  ),
+                // ホーム（1日・1ヶ月）とカレンダーは広い画面を生かし、ほかは読みやすい幅にする
+                const ReadableWidth(maxWidth: 1400, child: DayTimelineScreen()),
+                const ReadableWidth(child: TasksScreen()),
+                const ReadableWidth(maxWidth: 960, child: CalendarScreen()),
+                const ReadableWidth(child: AddonsScreen()),
+                const ReadableWidth(child: SettingsScreen()),
+                // AI の画面は、はじめてタブを開いたときに作る（履歴の読み込みなどを遅らせる）
+                _LazyTab(
+                  active: aiOn && index == HomeTab.ai,
+                  child: const ReadableWidth(child: AiChatScreen()),
+                ),
               ],
             ),
           ),
         ),
       ),
+    );
+    final items = [
+      for (final (id, icon, selectedIcon, label) in tabs)
+        _TabItem(
+          key: ValueKey('tab-$id'),
+          icon: id == index ? selectedIcon : icon,
+          label: label,
+          selected: id == index,
+          badge: id == HomeTab.tasks && inboxCount > 0,
+          onTap: () => ref.read(homeTabProvider.notifier).set(id),
+        ),
+    ];
+
+    // 幅をまたいでも各画面の状態が消えないよう、画面の部分は同じキーで置く
+    return Scaffold(
+      body: Row(
+        children: [
+          // タブレット・PC：タブを左に縦に並べる
+          if (wide)
+            DecoratedBox(
+              key: const ValueKey('side-tabs'),
+              decoration: BoxDecoration(
+                color: neo.card,
+                border: Border(right: BorderSide(color: neo.line)),
+              ),
+              child: SafeArea(
+                right: false,
+                child: SizedBox(
+                  width: 84,
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 12),
+                      for (final item in items)
+                        SizedBox(height: 68, child: item),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          Expanded(key: const ValueKey('pages'), child: pages),
+        ],
+      ),
+      // スマホ：白地に細い線。選択中のタブだけ緑のアイコン・文字・下線
+      bottomNavigationBar: wide
+          ? null
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                color: neo.card,
+                border: Border(top: BorderSide(color: neo.line)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: SizedBox(
+                  height: 60,
+                  child: Row(
+                    children: [for (final item in items) Expanded(child: item)],
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }

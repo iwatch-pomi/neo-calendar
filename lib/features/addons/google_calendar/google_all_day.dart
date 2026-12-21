@@ -179,7 +179,7 @@ class _AllDayChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        onTap: () => _showDetail(context),
+        onTap: () => showAllDayDetail(context, event),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Text(
@@ -196,29 +196,31 @@ class _AllDayChip extends StatelessWidget {
       ),
     );
   }
+}
 
-  Future<void> _showDetail(BuildContext context) => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(event.title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('${event.rangeLabel}（終日）'),
-          const SizedBox(height: 12),
-          Text(
-            'Googleカレンダーの終日の予定です。変更は Googleカレンダーで行ってください。',
-            style: TextStyle(fontSize: 13, color: context.neo.subtle),
+/// 終日の予定の中身（期間と、変更は Google で行う案内）を出す。
+Future<void> showAllDayDetail(BuildContext context, AllDayEvent event) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(event.title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${event.rangeLabel}（終日）'),
+            const SizedBox(height: 12),
+            Text(
+              'Googleカレンダーの終日の予定です。変更は Googleカレンダーで行ってください。',
+              style: TextStyle(fontSize: 13, color: context.neo.subtle),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('閉じる'),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('閉じる'),
-        ),
-      ],
-    ),
-  );
-}
+    );

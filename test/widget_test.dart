@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neo_calendar/app.dart';
 import 'package:neo_calendar/features/home_shell.dart';
+import 'package:neo_calendar/data/change_set.dart';
 import 'package:neo_calendar/data/demo_seed.dart';
 import 'package:neo_calendar/data/memory_repository.dart';
 import 'package:neo_calendar/data/models.dart';
@@ -365,6 +366,93 @@ void main() {
     await tester.tap(find.text('カレンダー'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('all-day-d1')), findsOneWidget);
+  });
+
+  testWidgets('ホームを1ヶ月表示にすると、日をまたぐ予定と終日の予定がつながった帯で出る', (tester) async {
+    await pumpApp(
+      tester,
+      setup: (repo) async {
+        // 12/3 18:00〜12/5 12:00 の学会（日をまたぐ予定）
+        await repo.apply(
+          ChangeSet(
+            upsertBlocks: [
+              Block(
+                id: 'trip',
+                title: '学会',
+                start: DateTime(2026, 12, 3, 18),
+                end: DateTime(2026, 12, 5, 12),
+                kind: BlockKind.fixed,
+              ),
+            ],
+          ),
+        );
+        await repo.setAddonEnabled('google_calendar', true);
+        await repo.setAddonConfig('google_calendar', {
+          'account': 'me@example.com',
+          'allDay': [
+            // 週をまたぐ終日の予定（12/6〜12/8）
+            {
+              'id': 'd1',
+              'c': 'me',
+              't': '集中講義',
+              's': '2026-12-06',
+              'e': '2026-12-09',
+            },
+          ],
+        });
+      },
+    );
+    await tester.tap(find.byKey(const ValueKey('home-span-month')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-month')), findsOneWidget);
+    expect(find.text('12月'), findsOneWidget);
+
+    // 学会は3日ぶんの幅の1本の帯
+    final trip = find.byKey(const ValueKey('month-item-trip-11-30'));
+    expect(trip, findsOneWidget);
+    final cell = tester.getSize(find.byKey(const ValueKey('month-day-12-3')));
+    expect(tester.getSize(trip).width, closeTo(cell.width * 3 - 4, 1));
+
+    // 集中講義は、日曜までの帯と、次の週の月・火の帯に分かれてつながる（月曜はじまり）
+    expect(
+      find.byKey(const ValueKey('month-item-allday-me-d1-11-30')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('month-item-allday-me-d1-12-7')),
+      findsOneWidget,
+    );
+
+    // ふつうの予定は、その日のマスに出る
+    expect(find.text('研究室ミーティング'), findsWidgets);
+
+    // 次の月へ
+    await tester.tap(find.byKey(const ValueKey('home-month-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('1月'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-month-prev')));
+    await tester.pumpAndSettle();
+
+    // 日付を押すと、その日の1日表示に戻る
+    await tester.tap(find.byKey(const ValueKey('month-day-12-4')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-month')), findsNothing);
+    expect(find.text('12月4日(金)'), findsOneWidget);
+  });
+
+  testWidgets('PC など横に広い画面では、タブを左に縦に並べる', (tester) async {
+    await pumpApp(tester);
+    tester.view
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('side-tabs')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tab-${HomeTab.settings}')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings-plan')), findsOneWidget);
+    // 設定は読みやすい幅で、中央に置く
+    final r = tester.getRect(find.byKey(const ValueKey('settings-plan')));
+    expect(r.width, lessThanOrEqualTo(760));
   });
 
   testWidgets('設定から有料プランの画面を開け、利用規約とプライバシーポリシーがある', (tester) async {

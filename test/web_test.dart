@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neo_calendar/core/theme.dart';
-import 'package:neo_calendar/core/wide_frame.dart';
+import 'package:neo_calendar/core/responsive.dart';
 import 'package:neo_calendar/data/memory_repository.dart';
 import 'package:neo_calendar/data/providers.dart';
 import 'package:neo_calendar/features/addons/ai/ai_models.dart';
@@ -58,21 +58,48 @@ void main() {
       late double seen;
       await tester.pumpWidget(
         MaterialApp(
-          builder: (context, child) => WideFrame(child: child),
-          home: Builder(
-            builder: (context) {
-              seen = MediaQuery.sizeOf(context).width;
-              return const SizedBox();
-            },
+          home: ReadableWidth(
+            child: Builder(
+              builder: (context) {
+                seen = MediaQuery.sizeOf(context).width;
+                return const SizedBox();
+              },
+            ),
           ),
         ),
       );
       return seen;
     }
 
-    testWidgets('PC では中央に程よい幅で表示し、スマホではそのまま', (tester) async {
-      expect(await widthSeen(tester, 1280), WideFrame.maxWidth);
+    testWidgets('一覧などは PC では読みやすい幅にし、スマホではそのまま', (tester) async {
+      expect(await widthSeen(tester, 1280), Responsive.readableWidth);
       expect(await widthSeen(tester, 390), 390);
+    });
+
+    testWidgets('PC では、開いた画面を中央のパネルにする', (tester) async {
+      tester.view
+        ..physicalSize = const Size(1280, 900)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late double seen;
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: nav,
+          theme: ThemeData(pageTransitionsTheme: panelPageTransitionsTheme),
+          home: const Scaffold(body: Text('ホーム')),
+        ),
+      );
+      nav.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (context) {
+            seen = MediaQuery.sizeOf(context).width;
+            return const Scaffold(body: Text('開いた画面'));
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(seen, Responsive.pageWidth);
     });
   });
 }
