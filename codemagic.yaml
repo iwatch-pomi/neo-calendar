@@ -99,7 +99,8 @@ workflows:
   web-hosting:
     name: Web → Firebase Hosting
     max_build_duration: 30
-    instance_type: linux_x2
+    # 無料プランで使えるのは Mac だけなので、iOS と同じマシンでビルドする
+    instance_type: mac_mini_m2
     environment:
       flutter: stable
       node: 22
@@ -140,7 +141,9 @@ workflows:
         script: |
           # 公開先のサイト（labcale.web.app など）。変えたいときは WEB_HOSTING_SITE で指定する
           SITE="${WEB_HOSTING_SITE:-labcale}"
-          sed -i "s/\"site\": \"[^\"]*\"/\"site\": \"$SITE\"/" firebase.web.json
+          # Mac（BSD）と Linux のどちらの sed でも動くよう、-i.bak で書き換えて消す
+          sed -i.bak "s/\"site\": \"[^\"]*\"/\"site\": \"$SITE\"/" firebase.web.json
+          rm -f firebase.web.json.bak
           KEY_FILE="$(mktemp)"
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$KEY_FILE"
           export GOOGLE_APPLICATION_CREDENTIALS="$KEY_FILE"
