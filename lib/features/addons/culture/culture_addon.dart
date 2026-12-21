@@ -21,6 +21,9 @@ class CultureAddon extends CalendarAddon {
   String get id => addonId;
   @override
   String get name => '微生物実験の培養管理';
+
+  @override
+  String get whereToUse => '「開く」か、ホームの＋の「培養を開始」から使えます';
   @override
   String get tagline => '継代の系統と次回継代を管理';
   @override
@@ -238,19 +241,15 @@ class _CultureLineScreenState extends ConsumerState<CultureLineScreen> {
       appBar: AppBar(
         title: Text(line.name),
         actions: [
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_horiz_rounded),
-            onSelected: (v) => _menu(v, line),
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'rename', child: Text('名前を変更')),
-              const PopupMenuItem(value: 'root', child: Text('元株を追加')),
-              PopupMenuItem(
-                value: 'finish',
-                child: Text(line.finished ? '系統を再開' : '系統を終了'),
-              ),
-              const PopupMenuItem(value: 'delete', child: Text('系統を削除')),
-            ],
+          IconButton(
+            key: const ValueKey('culture-menu'),
+            tooltip: '追加・編集',
+            iconSize: 28,
+            color: neo.primary,
+            icon: const Icon(Icons.add_circle_outline_rounded),
+            onPressed: () => _openMenu(line, selected),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: ListView(
@@ -351,6 +350,69 @@ class _CultureLineScreenState extends ConsumerState<CultureLineScreen> {
       ),
     );
     return ok == true;
+  }
+
+  /// 右上の＋：継代・元株の追加と、系統の編集をまとめて出す。
+  Future<void> _openMenu(CultureLine line, CultureNode? selected) async {
+    final neo = context.neo;
+    const danger = Color(0xFFD93025);
+    final canPassage = selected != null && selected.isActive && !line.finished;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (canPassage)
+              ListTile(
+                key: const ValueKey('culture-menu-passage'),
+                leading: Icon(Icons.call_split_rounded, color: neo.primary),
+                title: Text('「${selected.name}」を継代する'),
+                subtitle: const Text('選んでいる培養から、新しい培養を作ります'),
+                onTap: () => Navigator.pop(context, 'passage'),
+              ),
+            ListTile(
+              key: const ValueKey('culture-menu-root'),
+              leading: Icon(
+                Icons.add_circle_outline_rounded,
+                color: neo.primary,
+              ),
+              title: const Text('元株を追加'),
+              subtitle: const Text('ツリーの一番上に、新しい培養を追加します'),
+              onTap: () => Navigator.pop(context, 'root'),
+            ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('名前を変更'),
+              onTap: () => Navigator.pop(context, 'rename'),
+            ),
+            ListTile(
+              leading: Icon(
+                line.finished
+                    ? Icons.play_circle_outline_rounded
+                    : Icons.stop_circle_outlined,
+              ),
+              title: Text(line.finished ? '系統を再開' : '系統を終了'),
+              onTap: () => Navigator.pop(context, 'finish'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded, color: danger),
+              title: const Text('系統を削除', style: TextStyle(color: danger)),
+              onTap: () => Navigator.pop(context, 'delete'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    if (action == 'passage' && selected != null) {
+      await _passage(line, selected);
+    } else {
+      await _menu(action, line);
+    }
   }
 
   Future<void> _menu(String action, CultureLine line) async {

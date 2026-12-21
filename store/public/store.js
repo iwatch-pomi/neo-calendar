@@ -112,7 +112,35 @@ function appStoreButton(catalog) {
 }
 
 function openInApp(path, label) {
-  return el('a', { class: 'btn', href: APP_SCHEME + path, 'data-app-link': '' }, label);
+  const link = el('a', { class: 'btn', href: APP_SCHEME + path, 'data-app-link': '' }, label);
+  // アプリに切り替わったことが分かるように、押したあとで次にすることを出す
+  link.addEventListener('click', () => {
+    if (isMobile()) setTimeout(showSentNotice, 700);
+  });
+  return link;
+}
+
+function showSentNotice() {
+  if (document.querySelector('.sent-notice')) return;
+  const close = el('button', { class: 'btn', type: 'button', text: 'OK' });
+  const notice = el(
+    'div',
+    { class: 'sent-notice', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sent-title' },
+    el(
+      'div',
+      { class: 'sent-box' },
+      el('div', { class: 'sent-check', 'aria-hidden': 'true', text: '✓' }),
+      el('h2', { id: 'sent-title', text: 'ラボカレに送りました！' }),
+      el('p', { text: '左上の × を押してアプリに戻ってください。' }),
+      el('p', { class: 'sent-sub', text: 'アプリに出ている確認のボタンを押すと、すぐに使えるようになります。' }),
+      close,
+    ),
+  );
+  const dismiss = () => notice.remove();
+  close.addEventListener('click', dismiss);
+  notice.addEventListener('click', (e) => { if (e.target === notice) dismiss(); });
+  document.body.append(notice);
+  close.focus();
 }
 
 function isMobile() {

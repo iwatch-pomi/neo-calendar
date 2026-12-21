@@ -23,6 +23,9 @@ class PlanPackAddon extends CalendarAddon {
   String get id => addonId;
   @override
   String get name => '複数予定の一括登録';
+
+  @override
+  String get whereToUse => 'ホームの＋の「予定パックを登録」から、まとめて予定を入れられます';
   @override
   String get tagline => '実験準備などの複数の予定をまとめて登録';
   @override

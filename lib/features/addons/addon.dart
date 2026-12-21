@@ -48,6 +48,9 @@ abstract class CalendarAddon {
   IconData get icon;
   Color get color;
 
+  /// オンにしたあと、どこで使えるか（アドオン一覧のカードに出す）。
+  String? get whereToUse => null;
+
   /// アドオン一覧に出す、使い方の分かる画像（左から順に）。
   List<AddonPreview> get previews => const [];
 

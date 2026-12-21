@@ -26,6 +26,9 @@ class RoutineAddon extends CalendarAddon {
   String get id => routineAddonId;
   @override
   String get name => 'ルーティン（時間割）';
+
+  @override
+  String get whereToUse => '「開く」で時間割を登録すると、毎週の予定がカレンダーに入ります';
   @override
   String get tagline => '曜日ごとにくり返す予定を、色分けして登録';
   @override

@@ -6,6 +6,8 @@ import '../../../core/time_utils.dart';
 import '../../../core/undo.dart';
 import '../../../core/widgets.dart';
 import '../../../data/change_set.dart';
+import '../../../data/models.dart';
+import '../../../data/providers.dart';
 import '../../calendar/calendar_actions.dart';
 import 'ai_models.dart';
 import 'ai_paywall.dart';
@@ -30,6 +32,9 @@ class _Entry {
   final String role;
   final String text;
   final List<AiChangeItem> items;
+
+  /// 追加した予定（[items] の番号 → 予定）。ずらせる／ずらせないを切り替えるのに使う。
+  Map<int, Block> created = {};
 
   /// 変更を取り消す差分（このアプリで反映したものだけ。前回までの履歴には無い）。
   ChangeSet? inverse;
@@ -143,9 +148,22 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
             interrupt: interrupt ? config.interrupt : null,
             prefs: config.interrupt,
           );
+      // 追加する予定は、設定の種類（ずらせる／ずらせない）にそろえる
+      final created = createdByAi(result.items, result.changes.upsertBlocks);
+      final kind = ref.read(aiConfigProvider).newBlockKind;
+      final createdIds = {for (final b in created.values) b.id};
+      final changes = ChangeSet(
+        upsertBlocks: [
+          for (final b in result.changes.upsertBlocks)
+            createdIds.contains(b.id) ? b.copyWith(kind: kind) : b,
+        ],
+        deleteBlockIds: result.changes.deleteBlockIds,
+        upsertTodos: result.changes.upsertTodos,
+        deleteTodoIds: result.changes.deleteTodoIds,
+      );
       ChangeSet? inverse;
-      if (!result.changes.isEmpty) {
-        inverse = await ref.read(calendarActionsProvider).apply(result.changes);
+      if (!changes.isEmpty) {
+        inverse = await ref.read(calendarActionsProvider).apply(changes);
       }
       if (result.usage != null) {
         ref.read(aiStatusProvider.notifier).setUsage(result.usage!);
@@ -161,11 +179,15 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       setState(() {
         _entries.add(
           _Entry.assistant(
-            result.reply,
-            items: result.items,
-            inverse: inverse,
-            meta: meta,
-          ),
+              result.reply,
+              items: result.items,
+              inverse: inverse,
+              meta: meta,
+            )
+            ..created = {
+              for (final e in created.entries)
+                e.key: e.value.copyWith(kind: kind),
+            },
         );
         _interrupt = false;
       });
@@ -178,6 +200,34 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       if (mounted) setState(() => _busy = false);
       _scrollToEnd();
     }
+  }
+
+  /// AIが追加した予定の、ずらせる／ずらせないを切り替える。
+  Future<void> _toggleKind(_Entry entry, int index) async {
+    final made = entry.created[index];
+    if (made == null || entry.undone) return;
+    final day = dateOnly(made.start);
+    final current =
+        (await ref
+                .read(repositoryProvider)
+                .getBlocks(addDays(day, -1), addDays(day, 2)))
+            .where((b) => b.id == made.id)
+            .firstOrNull;
+    if (!mounted) return;
+    if (current == null) {
+      showMessage(context, 'この予定は見つかりませんでした（削除されたか、日付が変わりました）');
+      return;
+    }
+    final kind = current.isFixed ? BlockKind.flex : BlockKind.fixed;
+    await ref
+        .read(calendarActionsProvider)
+        .apply(ChangeSet(upsertBlocks: [current.copyWith(kind: kind)]));
+    if (!mounted) return;
+    setState(() => entry.created[index] = current.copyWith(kind: kind));
+    showMessage(
+      context,
+      '「${current.title}」を${kind == BlockKind.fixed ? 'ずらせない予定' : 'ずらせる予定'}にしました',
+    );
   }
 
   Future<void> _undo(_Entry entry) async {
@@ -221,10 +271,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                   style: TextStyle(color: neo.subtle, height: 1.6),
                 ),
                 const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _start,
-                  child: const Text('内容を確認する'),
-                ),
+                FilledButton(onPressed: _start, child: const Text('内容を確認する')),
               ],
             ),
           ),
@@ -281,6 +328,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                               : _Bubble(
                                   entry: _entries[i],
                                   onUndo: () => _undo(_entries[i]),
+                                  onToggleKind: (n) =>
+                                      _toggleKind(_entries[i], n),
                                 ),
                         ),
                 ),
@@ -405,9 +454,14 @@ class _Thinking extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.entry, required this.onUndo});
+  const _Bubble({
+    required this.entry,
+    required this.onUndo,
+    required this.onToggleKind,
+  });
   final _Entry entry;
   final VoidCallback onUndo;
+  final ValueChanged<int> onToggleKind;
 
   @override
   Widget build(BuildContext context) {
@@ -458,7 +512,11 @@ class _Bubble extends StatelessWidget {
               ),
               if (entry.items.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                _ResultCard(entry: entry, onUndo: onUndo),
+                _ResultCard(
+                  entry: entry,
+                  onUndo: onUndo,
+                  onToggleKind: onToggleKind,
+                ),
               ],
               if (entry.meta != null && entry.meta!.isNotEmpty) ...[
                 const SizedBox(height: 4),
@@ -476,9 +534,14 @@ class _Bubble extends StatelessWidget {
 }
 
 class _ResultCard extends StatelessWidget {
-  const _ResultCard({required this.entry, required this.onUndo});
+  const _ResultCard({
+    required this.entry,
+    required this.onUndo,
+    required this.onToggleKind,
+  });
   final _Entry entry;
   final VoidCallback onUndo;
+  final ValueChanged<int> onToggleKind;
 
   @override
   Widget build(BuildContext context) {
@@ -492,18 +555,35 @@ class _ResultCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final i in entry.items)
+          for (final (n, i) in entry.items.indexed)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text(
-                '${i.kindLabel}　${formatDayShortWithWeekday(i.start)} ${formatRange(i.start, i.end)}　${i.title}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: neo.ink,
-                  decoration: entry.undone ? TextDecoration.lineThrough : null,
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${i.kindLabel}　${formatDayShortWithWeekday(i.start)} ${formatRange(i.start, i.end)}　${i.title}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: neo.ink,
+                        decoration: entry.undone
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
+                    ),
+                  ),
+                  if (entry.created[n] case final made? when !entry.undone)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6, right: 4),
+                      child: _KindChip(
+                        key: ValueKey('ai-kind-$n'),
+                        fixed: made.isFixed,
+                        onTap: () => onToggleKind(n),
+                      ),
+                    ),
+                ],
               ),
             ),
           if (entry.inverse != null)
@@ -518,6 +598,53 @@ class _ResultCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// 追加した予定の種類。タップで、ずらせる／ずらせないを切り替える。
+class _KindChip extends StatelessWidget {
+  const _KindChip({super.key, required this.fixed, required this.onTap});
+  final bool fixed;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return Tooltip(
+      message: 'タップで、ずらせる／ずらせないを切り替え',
+      child: Material(
+        color: neo.card,
+        shape: StadiumBorder(side: BorderSide(color: neo.line)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  fixed ? Icons.lock_rounded : Icons.swap_vert_rounded,
+                  size: 13,
+                  color: fixed ? neo.subtle : neo.primary,
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  fixed ? 'ずらせない' : 'ずらせる',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: fixed ? neo.subtle : neo.primary,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.unfold_more_rounded, size: 12, color: neo.subtle),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

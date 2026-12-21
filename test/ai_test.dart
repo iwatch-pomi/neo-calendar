@@ -257,6 +257,35 @@ void main() {
       expect(find.textContaining('AIの変更（「論文を読む」）を取り消した'), findsOneWidget);
     });
 
+    testWidgets('AIが追加する予定は、ずらせる／ずらせないを設定でき、あとから切り替えられる', (tester) async {
+      await pumpApp(tester, plan: AiPlan.plus, consent: true);
+      await repo.setAddonConfig(aiAddonId, {'newBlockKind': 'fixed'});
+      await tester.pumpAndSettle();
+      await openChat(tester);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-input')),
+        '論文を読む60分',
+      );
+      await tester.tap(find.byKey(const ValueKey('ai-send')));
+      await tester.pumpAndSettle();
+
+      Future<Block> added() async => (await repo.getBlocks(
+        DateTime(2026, 12, 1),
+        DateTime(2026, 12, 2),
+      )).singleWhere((b) => b.addonId == aiAddonId);
+
+      // 設定どおり、ずらせない予定として入る
+      expect((await added()).isFixed, isTrue);
+      expect(find.text('ずらせない'), findsOneWidget);
+
+      // 結果カードから、ずらせる予定に切り替えられる
+      await tester.tap(find.byKey(const ValueKey('ai-kind-0')));
+      await tester.pumpAndSettle();
+      expect((await added()).isFlex, isTrue);
+      expect(find.text('ずらせる'), findsOneWidget);
+    });
+
     testWidgets('ミニ（Googleカレンダー連携だけ）では AI を使えない', (tester) async {
       await pumpApp(tester, plan: AiPlan.mini, consent: true);
       expect(find.text('AIで更新'), findsNothing);

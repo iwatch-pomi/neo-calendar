@@ -32,6 +32,9 @@ class ShiftAddon extends CalendarAddon {
   String get id => addonId;
   @override
   String get name => '予定の自動調整';
+
+  @override
+  String get whereToUse => 'ホーム（今日）の画面の下に、遅れたときに予定をずらすボタンが出ます';
   @override
   String get tagline => '遅れたら、ずらせる予定をまとめて後ろへ';
   @override

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/env.dart';
+import '../../../data/models.dart';
 import '../../../data/providers.dart';
 import 'ai_models.dart';
 import 'ai_service.dart';
@@ -96,6 +97,7 @@ class AiConfig {
     this.mode = AiMode.save,
     this.quickActions = defaultQuickActions,
     this.interrupt = const AiInterrupt(),
+    this.newBlockFixed = false,
   });
 
   /// 予定などを AI の処理のために送ることに同意したか。
@@ -111,6 +113,12 @@ class AiConfig {
   final List<String> quickActions;
   final AiInterrupt interrupt;
 
+  /// AIが追加する予定を「ずらせない予定」にするか（false ならずらせる予定）。
+  final bool newBlockFixed;
+
+  BlockKind get newBlockKind =>
+      newBlockFixed ? BlockKind.fixed : BlockKind.flex;
+
   factory AiConfig.fromMap(Map<String, Object?> m) => AiConfig(
     consent: m['consent'] == true,
     instructions: m['instructions'] as String? ?? '',
@@ -124,6 +132,7 @@ class AiConfig {
       start: m['interruptStart'] == 'after_current' ? 'after_current' : 'now',
       mode: m['interruptMode'] == 'trim' ? 'trim' : 'slide',
     ),
+    newBlockFixed: m['newBlockKind'] == 'fixed',
   );
 }
 

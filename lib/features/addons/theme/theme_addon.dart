@@ -21,6 +21,9 @@ class ThemeAddon extends CalendarAddon {
   String get id => addonId;
   @override
   String get name => '着せかえ';
+
+  @override
+  String get whereToUse => '「開く」で色やデザイン、アプリのアイコンを選べます';
   @override
   String get tagline => 'カラー・デザイン・アイコンを変える';
   @override

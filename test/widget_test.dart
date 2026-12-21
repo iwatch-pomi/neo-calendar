@@ -446,6 +446,55 @@ void main() {
     expect(find.text('広げた8'), findsWidgets);
   });
 
+  testWidgets('アドオンをオンにすると、どこで使えるかと「開く」が出る', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('アドオン'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('addon-switch-routine')),
+      300,
+      scrollable: _addonList,
+    );
+    expect(find.byKey(const ValueKey('addon-open-routine')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('addon-switch-routine')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('「ルーティン（時間割）」をオンにしました'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('addon-open-routine')),
+      100,
+      scrollable: _addonList,
+    );
+    expect(find.textContaining('時間割を登録すると'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('addon-open-routine')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('addon-open-routine')), findsNothing);
+  });
+
+  testWidgets('培養管理：右上の＋から、継代や元株の追加・系統の編集ができる', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('アドオン'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('微生物実験の培養管理'),
+      200,
+      scrollable: _addonList,
+    );
+    await tester.tap(find.text('微生物実験の培養管理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('E. coli BL21'));
+    await tester.pumpAndSettle();
+    final before = (await repo.watchCultures().first).single.roots.length;
+
+    await tester.tap(find.byKey(const ValueKey('culture-menu')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('culture-menu-passage')), findsOneWidget);
+    expect(find.text('名前を変更'), findsOneWidget);
+    expect(find.text('系統を削除'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('culture-menu-root')));
+    await tester.pumpAndSettle();
+    expect((await repo.watchCultures().first).single.roots.length, before + 1);
+  });
+
   testWidgets('培養管理：系統ツリーから継代すると、次回継代がずらせない予定になる', (tester) async {
     await pumpApp(tester);
     await tester.tap(find.text('アドオン'));

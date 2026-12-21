@@ -4,6 +4,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme.dart';
 import '../../../core/time_utils.dart';
@@ -88,6 +89,16 @@ final storeLinkStreamProvider = Provider<Stream<Uri>>((ref) {
 });
 
 /// ストアのリンクを受け取って開く。ホーム（サインイン後）を包む。
+/// アプリの中で開いたブラウザ（ストアのページ）を閉じる。開いていなければ何もしない。
+final closeInAppBrowserProvider = Provider<void Function()>(
+  (ref) => () {
+    if (kIsWeb) return;
+    try {
+      unawaited(closeInAppWebView().catchError((Object _) {}));
+    } catch (_) {}
+  },
+);
+
 class StoreLinkHandler extends ConsumerStatefulWidget {
   const StoreLinkHandler({super.key, required this.child});
   final Widget child;
@@ -114,6 +125,8 @@ class _StoreLinkHandlerState extends ConsumerState<StoreLinkHandler> {
   void _onUri(Uri uri) {
     final link = parseStoreLink(uri);
     if (link == null || !mounted) return;
+    // アプリの中のブラウザでストアを開いていたら閉じて、確認の画面が見えるようにする
+    ref.read(closeInAppBrowserProvider)();
     // 画面の準備ができてから開く（何も動いていないときでも次の描画を起こす）
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {

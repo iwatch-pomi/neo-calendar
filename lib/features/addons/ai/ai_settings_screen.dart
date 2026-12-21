@@ -129,6 +129,33 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
               ],
             ),
           ),
+          const SectionLabel('AIが追加する予定'),
+          NeoCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PillSelector<bool>(
+                  key: const ValueKey('ai-new-block-kind'),
+                  options: const [(false, 'ずらせる予定'), (true, 'ずらせない予定')],
+                  selected: config.newBlockFixed,
+                  onSelected: (v) =>
+                      _save({'newBlockKind': v ? 'fixed' : 'flex'}),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  config.newBlockFixed
+                      ? '会議や授業のように、時間の決まった予定として追加します。遅れてもずれません。'
+                      : '作業などのずらせる予定として追加します。遅れたときに、後ろへずらせます。',
+                  style: TextStyle(color: neo.subtle, fontSize: 12.5),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '追加したあとでも、チャットの結果から1件ずつ切り替えられます。',
+                  style: TextStyle(color: neo.subtle, fontSize: 12.5),
+                ),
+              ],
+            ),
+          ),
           const SectionLabel('割り込みの決まり'),
           NeoCard(
             child: Column(

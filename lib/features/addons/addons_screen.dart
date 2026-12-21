@@ -113,10 +113,55 @@ class _AddonRow extends ConsumerWidget {
               Switch(
                 key: ValueKey('addon-switch-${addon.id}'),
                 value: enabled,
-                onChanged: (v) => setAddonOn(context, ref, addon, v),
+                onChanged: (v) async {
+                  final done = await setAddonOn(context, ref, addon, v);
+                  if (v && done && context.mounted) {
+                    showMessage(
+                      context,
+                      '「${addon.name}」をオンにしました。${addon.whereToUse ?? '「開く」から使えます'}',
+                    );
+                  }
+                },
               ),
             ],
           ),
+          // オンのときは、どこで使えるかと「開く」を出す
+          if (enabled)
+            Container(
+              key: ValueKey('addon-enabled-${addon.id}'),
+              margin: const EdgeInsets.fromLTRB(0, 10, 6, 0),
+              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+              decoration: BoxDecoration(
+                color: neo.primarySoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      addon.whereToUse ?? '「開く」から使えます',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: neo.ink,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    key: ValueKey('addon-open-${addon.id}'),
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                    ),
+                    onPressed: () => Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute<void>(builder: addon.buildHome)),
+                    child: const Text('開く'),
+                  ),
+                ],
+              ),
+            ),
           if (previews.isNotEmpty) ...[
             const SizedBox(height: 10),
             SizedBox(
@@ -304,7 +349,10 @@ class _AddonPreviewScreenState extends ConsumerState<AddonPreviewScreen> {
                       onPressed: () async {
                         final on = await setAddonOn(context, ref, addon, true);
                         if (on && context.mounted) {
-                          showMessage(context, '${addon.name}をオンにしました');
+                          showMessage(
+                            context,
+                            '「${addon.name}」をオンにしました。${addon.whereToUse ?? '「開く」から使えます'}',
+                          );
                         }
                       },
                       style: FilledButton.styleFrom(

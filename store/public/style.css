@@ -252,3 +252,25 @@ footer a { color: var(--primary); font-weight: 600; }
   .mock:not(.big) .mock-event { padding: 6px 7px; gap: 6px; }
   .mock:not(.big) .mock-time { display: none; }
 }
+
+/* 「ラボカレで〜」を押したあとのお知らせ */
+.sent-notice {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(29, 42, 38, 0.45);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.sent-box {
+  background: #fff; border-radius: 20px; padding: 28px 24px 22px;
+  max-width: 360px; width: 100%; text-align: center;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+}
+.sent-check {
+  width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 50%;
+  background: var(--primary-soft); color: var(--primary-dark);
+  font-size: 28px; font-weight: 800; line-height: 52px;
+}
+.sent-box h2 { margin: 0 0 8px; font-size: 20px; }
+.sent-box p { margin: 0 0 6px; font-weight: 700; }
+.sent-box .sent-sub { color: var(--subtle); font-size: 13px; font-weight: 400; margin-bottom: 18px; }
+.sent-box .btn { width: 100%; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.sent-box .btn:focus:not(:focus-visible) { outline: none; }

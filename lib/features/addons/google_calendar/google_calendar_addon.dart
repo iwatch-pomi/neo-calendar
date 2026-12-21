@@ -25,6 +25,9 @@ class GoogleCalendarAddon extends CalendarAddon {
   String get id => googleCalendarAddonId;
   @override
   String get name => 'Googleカレンダー連携';
+
+  @override
+  String get whereToUse => '「開く」で Google に接続すると、予定がホームとカレンダーに出ます';
   @override
   AiPlan? get requiredPlan => AiPlan.mini;
   @override

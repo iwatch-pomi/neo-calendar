@@ -181,6 +181,29 @@ class AiChangeItem {
   }
 }
 
+/// AIの結果のうち、新しく追加した予定（[items] の番号 → 予定）。
+///
+/// 結果カードの「追加」の行と、同じタイトル・開始時刻の予定を結びつける。
+Map<int, Block> createdByAi(List<AiChangeItem> items, List<Block> upserts) {
+  final out = <int, Block>{};
+  final used = <String>{};
+  for (final (n, i) in items.indexed) {
+    if (i.kind != 'create') continue;
+    final b = upserts
+        .where(
+          (b) =>
+              !used.contains(b.id) &&
+              b.title == i.title &&
+              b.start.isAtSameMomentAs(i.start),
+        )
+        .firstOrNull;
+    if (b == null) continue;
+    used.add(b.id);
+    out[n] = b;
+  }
+  return out;
+}
+
 /// AIチャットの1回の結果。
 @immutable
 class AiChatResult {
