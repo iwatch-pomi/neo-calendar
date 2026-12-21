@@ -58,7 +58,7 @@ class GoogleCalendarConfig {
   /// 見るだけか、編集するか。まだ選んでいなければ null（そのあいだは見るだけと同じ）。
   final GoogleSyncMode? mode;
 
-  /// 「編集する」のとき、NeoCalendar で作った予定のどれを Google に追加するか。
+  /// 「編集する」のとき、ラボカレで作った予定のどれを Google に追加するか。
   final GoogleAddFilter addFilter;
 
   /// 予定を追加する Google のカレンダー（null ならメインのカレンダー）。
@@ -66,7 +66,7 @@ class GoogleCalendarConfig {
 
   bool get connected => account != null;
 
-  /// Google の予定を NeoCalendar から変えてよいか。
+  /// Google の予定をラボカレから変えてよいか。
   bool get canEdit => mode == GoogleSyncMode.edit;
 
   /// 実際に使う「追加する予定」の設定（見るだけなら追加しない）。
@@ -201,7 +201,7 @@ class GoogleCalendarController {
       .setAddonConfig(googleCalendarAddonId, values);
 
   /// 見るだけか、編集するかを選ぶ。接続済みで「編集する」にするときは、書き込みの権限を求める。
-  /// 「見るだけ」にすると、NeoCalendar から追加した予定とのつながりを外す（Googleには残る）。
+  /// 「見るだけ」にすると、ラボカレから追加した予定とのつながりを外す（Googleには残る）。
   Future<void> setMode(GoogleSyncMode mode) async {
     final current = config;
     if (current.connected && mode == GoogleSyncMode.edit && !current.canEdit) {
@@ -237,8 +237,8 @@ class GoogleCalendarController {
     await syncNow(using: next);
   }
 
-  /// 接続を解除し、取り込んだ予定を NeoCalendar から消す（Googleには残る）。
-  /// NeoCalendar で作って Google に追加した予定は、つながりを外して残す。
+  /// 接続を解除し、取り込んだ予定をラボカレから消す（Googleには残る）。
+  /// ラボカレで作って Google に追加した予定は、つながりを外して残す。
   Future<void> disconnect() async {
     await ref.read(googleCalendarAuthorizerProvider).disconnect();
     await _removeImported();
@@ -246,7 +246,7 @@ class GoogleCalendarController {
     await _saveConfig({'account': null, 'lastSync': null});
   }
 
-  /// NeoCalendar で作った予定のどれを Google に追加するかを変える。
+  /// ラボカレで作った予定のどれを Google に追加するかを変える。
   Future<void> setAddFilter(GoogleAddFilter filter) =>
       _saveConfig({'addFilter': filter.name});
 
@@ -318,7 +318,7 @@ class GoogleCalendarController {
     final selected = config.calendars.toSet();
     final existing = await repo.getBlocks(from, to);
 
-    // 取り込むカレンダーに加えて、NeoCalendar から予定を追加したカレンダーも読む
+    // 取り込むカレンダーに加えて、ラボカレから予定を追加したカレンダーも読む
     final fetch = {
       ...selected,
       for (final b in existing)
@@ -359,7 +359,7 @@ class GoogleCalendarController {
     }
   }
 
-  /// NeoCalendar から Google に追加した予定とのつながりを外す（どちらの予定も残る）。
+  /// ラボカレから Google に追加した予定とのつながりを外す（どちらの予定も残る）。
   Future<void> _unlinkAdded() async {
     final unlinked = [
       for (final b in await _allBlocks())
@@ -396,7 +396,7 @@ class GoogleCalendarController {
     return true;
   }
 
-  /// NeoCalendar で予定を変えたあとに呼ばれ、Googleの予定にも反映する。
+  /// ラボカレで予定を変えたあとに呼ばれ、Googleの予定にも反映する。
   void onApplied(ChangeSet applied, ChangeSet inverse) {
     final c = config;
     if (!active || !c.canEdit) return;
@@ -442,7 +442,7 @@ class GoogleCalendarController {
     }
   }
 
-  /// 予定を Google に追加し、NeoCalendar の予定とつなぐ。
+  /// 予定を Google に追加し、ラボカレの予定とつなぐ。
   Future<void> _insert(List<Block> blocks) async {
     final calendarId = await _writeCalendarId();
     final repo = ref.read(repositoryProvider);
@@ -507,7 +507,7 @@ const googleDeleteWarning = 'この予定はGoogleカレンダーからも削除
 class GoogleEventLabel extends ConsumerWidget {
   const GoogleEventLabel({super.key, this.added = false});
 
-  /// NeoCalendar で作って Google に追加した予定か。
+  /// ラボカレで作って Google に追加した予定か。
   final bool added;
 
   @override

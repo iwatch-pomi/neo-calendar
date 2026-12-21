@@ -38,11 +38,11 @@ class GEvent {
   final DateTime end;
   final String description;
 
-  /// NeoCalendar から追加した予定なら、元の予定（ブロック）の ID。
+  /// ラボカレから追加した予定なら、元の予定（ブロック）の ID。
   final String? neoBlockId;
 }
 
-/// Google の予定に、NeoCalendar の予定の ID を残しておく項目（extendedProperties.private）。
+/// Google の予定に、ラボカレの予定の ID を残しておく項目（extendedProperties.private）。
 const neoBlockIdProperty = 'neocalendarBlockId';
 
 class GoogleCalendarException implements Exception {

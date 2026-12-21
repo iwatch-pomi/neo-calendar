@@ -1,7 +1,7 @@
 {
   "name": "neocalendar-functions",
   "private": true,
-  "description": "NeoCalendar の AIアシスタント（有料アドオン）の Cloud Functions",
+  "description": "ラボカレの AIアシスタント（有料アドオン）の Cloud Functions",
   "main": "lib/index.js",
   "type": "commonjs",
   "engines": {

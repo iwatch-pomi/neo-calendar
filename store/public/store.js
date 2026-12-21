@@ -1,4 +1,4 @@
-// NeoCalendar アドオンストア。catalog.json と packs/<id>.json を読んで描く。
+// ラボカレ アドオンストア。catalog.json と packs/<id>.json を読んで描く。
 // ビルド不要。文字はすべて textContent で入れる（HTML として解釈しない）。
 
 const APP_SCHEME = 'neocalendar://';
@@ -123,8 +123,8 @@ function appNote() {
   return el('p', {
     class: 'note',
     text: isMobile()
-      ? 'NeoCalendar が入っていると、アプリが開いて追加の確認が出ます。'
-      : 'NeoCalendar を入れた iPhone でこのページを開くと、アプリに追加できます。',
+      ? 'ラボカレが入っていると、アプリが開いて追加の確認が出ます。'
+      : 'ラボカレを入れた iPhone でこのページを開くと、アプリに追加できます。',
   });
 }
 
@@ -141,8 +141,8 @@ function header(catalog) {
       el(
         'a',
         { class: 'logo', href: './' },
-        el('span', { class: 'logo-mark', text: 'N' }),
-        el('span', {}, 'NeoCalendar', el('small', { text: 'アドオンストア' })),
+        el('span', { class: 'logo-mark', text: 'ラ' }),
+        el('span', {}, 'ラボカレ', el('small', { text: 'アドオンストア' })),
       ),
       el('span', { class: 'spacer' }),
       get,
@@ -160,7 +160,7 @@ function footer() {
       el('p', { text: '有料のアドオンは、アプリの中のプランで使えるようになります。このサイトでは購入できません。' }),
       el('p', { text: '予定パックと着せかえは無料です。予定パックは「複数予定の一括登録」に、着せかえは「着せかえ」に追加されます。' }),
       el('p', {}, el('a', { class: 'policy-link', href: 'privacy.html', text: 'プライバシーポリシー' })),
-      el('p', { text: '© NeoCalendar' }),
+      el('p', { text: '© ラボカレ' }),
     ),
   );
 }
@@ -239,9 +239,9 @@ async function renderIndex(root) {
         el(
           'div',
           { class: 'hero-text' },
-          el('h1', {}, 'カレンダーを、', el('br'), '自分の使い方に。'),
+          el('h1', {}, '研究室の毎日を、', el('br'), '自分の段取りに。'),
           el('p', {
-            text: 'アドオンで機能を足して、予定パックで「いつもの段取り」をまとめて入れる。気に入ったものを NeoCalendar に追加しましょう。',
+            text: '実験・ゼミ・授業で埋まる毎日に。アドオンで機能を足して、予定パックで「いつもの段取り」をまとめて入れる。気に入ったものをラボカレに追加しましょう。',
           }),
         ),
         el('div', { class: 'hero-shots' }, heroShots),
@@ -333,7 +333,7 @@ async function renderAddon(root) {
   const id = new URLSearchParams(location.search).get('id');
   const addon = catalog.addons.find((a) => a.id === id);
   if (!addon) return notFound(root, catalog, 'アドオンが見つかりませんでした。');
-  document.title = `${addon.name} | NeoCalendar アドオンストア`;
+  document.title = `${addon.name} | ラボカレ アドオンストア`;
 
   root.append(
     el(
@@ -350,7 +350,7 @@ async function renderAddon(root) {
         ),
       ),
       el('p', { class: 'desc', text: addon.description }),
-      el('div', { class: 'actions' }, openInApp(`addon/${addon.id}`, 'NeoCalendarで追加'), appStoreButton(catalog)),
+      el('div', { class: 'actions' }, openInApp(`addon/${addon.id}`, 'ラボカレで追加'), appStoreButton(catalog)),
       appNote(),
       addon.paid
         ? el('p', { class: 'note', text: '有料のアドオンです。アプリでオンにしたあと、アプリの中でプランを選んで使えます。' })
@@ -366,7 +366,7 @@ async function renderPack(root) {
   const id = new URLSearchParams(location.search).get('id');
   const pack = catalog.packs.find((p) => p.id === id);
   if (!pack) return notFound(root, catalog, '予定パックが見つかりませんでした。');
-  document.title = `${pack.name} | NeoCalendar アドオンストア`;
+  document.title = `${pack.name} | ラボカレ アドオンストア`;
 
   let data;
   try {
@@ -410,7 +410,7 @@ async function renderPack(root) {
         el('span', {}, el('span', { class: 'dot fixed', style: 'display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--fixed)' }), 'ずらせない予定'),
       ),
       el('p', { class: 'desc', text: pack.description }),
-      el('div', { class: 'actions' }, openInApp(`pack/${pack.id}`, 'NeoCalendarに追加'), appStoreButton(catalog)),
+      el('div', { class: 'actions' }, openInApp(`pack/${pack.id}`, 'ラボカレに追加'), appStoreButton(catalog)),
       appNote(),
       el('p', { class: 'note', text: '時刻は開始からの時間です。カレンダーに入れるときに開始の日時を選びます。' }),
     ),
@@ -430,7 +430,7 @@ async function renderTheme(root) {
   const id = new URLSearchParams(location.search).get('id');
   const theme = catalog.themes.find((t) => t.id === id);
   if (!theme) return notFound(root, catalog, '着せかえが見つかりませんでした。');
-  document.title = `${theme.name} | NeoCalendar アドオンストア`;
+  document.title = `${theme.name} | ラボカレ アドオンストア`;
   const icon = catalog.icons.find((i) => i.id === theme.id);
 
   root.append(
@@ -447,7 +447,7 @@ async function renderTheme(root) {
       ),
       themeMock(theme, true),
       el('p', { class: 'desc', text: theme.description }),
-      el('div', { class: 'actions' }, themedButton(openInApp(`theme/${theme.id}`, 'NeoCalendarで着せかえる'), theme.primary), appStoreButton(catalog)),
+      el('div', { class: 'actions' }, themedButton(openInApp(`theme/${theme.id}`, 'ラボカレで着せかえる'), theme.primary), appStoreButton(catalog)),
       appNote(),
       el('p', { class: 'note', text: 'アドオン「着せかえ」で、角の丸みや予定の見た目はあとから変えられます。' }),
       icon

@@ -2,7 +2,7 @@ export type Energy = "HIGH" | "MEDIUM" | "LOW";
 
 /**
  * AI が扱う予定。start/end は UTC の ISO 文字列。
- * NeoCalendar の Block（users/{uid}/blocks）を、AI に見せやすい形にしたもの
+ * ラボカレの Block（users/{uid}/blocks）を、AI に見せやすい形にしたもの
  */
 export type Block = {
   id: string;
@@ -16,7 +16,7 @@ export type Block = {
   /** ToDo から入れた予定なら、その ToDo の id */
   todoId?: string;
   allDay?: boolean;
-  /** 毎日のルーティンの1回分（NeoCalendar には無いが、ほかのロジックとの互換のために残す） */
+  /** 毎日のルーティンの1回分（ラボカレには無いが、ほかのロジックとの互換のために残す） */
   routine?: boolean;
   energy?: Energy;
 };

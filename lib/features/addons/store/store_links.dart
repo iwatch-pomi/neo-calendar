@@ -60,7 +60,7 @@ class IconLink extends StoreLink {
   int get hashCode => Object.hash('icon', id);
 }
 
-/// リンクを読む。NeoCalendar のストアのリンクでなければ null。
+/// リンクを読む。ラボカレのストアのリンクでなければ null。
 StoreLink? parseStoreLink(Uri uri) {
   if (uri.scheme != 'neocalendar') return null;
   // neocalendar://addon/x は host が addon、neocalendar:///addon/x は path に入る

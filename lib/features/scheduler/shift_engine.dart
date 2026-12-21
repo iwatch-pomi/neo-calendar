@@ -13,7 +13,7 @@ class ShiftResult {
   bool get isEmpty => moved.isEmpty && overflow.isEmpty;
 }
 
-/// NeoCalendarの中核ロジック。UI・永続化に依存しない純粋関数群。
+/// ラボカレの中核ロジック。UI・永続化に依存しない純粋関数群。
 class ShiftEngine {
   const ShiftEngine._();
 

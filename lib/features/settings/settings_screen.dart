@@ -118,7 +118,7 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 _Row(
                   icon: Icons.check_circle_outline_rounded,
-                  title: 'NeoCalendar',
+                  title: 'ラボカレ',
                   subtitle: '予定が崩れても、計画を立て直せる。',
                 ),
               ],

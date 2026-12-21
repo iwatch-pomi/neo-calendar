@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
 import 'event_tint.dart';
 
-/// NeoCalendar独自の色トークン。
+/// ラボカレ独自の色トークン。
 ///
 /// 白をメインに、余白と文字のメリハリで見せるデザイン：
 /// - 背景は純白、アクセントは落ち着いたグリーン、文字はチャコール

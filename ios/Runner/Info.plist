@@ -40,7 +40,7 @@
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
 	<key>CFBundleDisplayName</key>
-	<string>NeoCalendar</string>
+	<string>ラボカレ</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

@@ -143,7 +143,7 @@ class _NotificationSettingsScreenState
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '端末の設定で、NeoCalendar の通知をオンにしてください。',
+                    '端末の設定で、ラボカレの通知をオンにしてください。',
                     style: TextStyle(color: neo.subtle, fontSize: 13),
                   ),
                   Align(

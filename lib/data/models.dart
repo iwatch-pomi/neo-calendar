@@ -1,4 +1,4 @@
-/// NeoCalendarのドメインモデル。
+/// ラボカレのドメインモデル。
 ///
 /// Firestore等に依存しない純粋なDartクラスとして定義し、
 /// `toMap` / `fromMap` で永続化層と受け渡す（日時は [DateTime] のまま扱い、
@@ -53,7 +53,7 @@ class Block {
   final String? groupId;
 
   /// 外部カレンダー（Googleカレンダー）の予定のイベントID。
-  /// 取り込んだ予定と、NeoCalendar で作って Google に追加した予定に付く。
+  /// 取り込んだ予定と、ラボカレで作って Google に追加した予定に付く。
   final String? externalId;
 
   /// 外部カレンダーのカレンダーID。

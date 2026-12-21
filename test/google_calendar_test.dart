@@ -362,7 +362,7 @@ void main() {
     });
   });
 
-  group('NeoCalendar での変更を Google に反映', () {
+  group('ラボカレでの変更を Google に反映', () {
     late MemoryRepository repo;
     late FakeRemote remote;
     late FakeAuthorizer authorizer;
@@ -530,14 +530,14 @@ void main() {
       expect(await controller.syncNow(), 0);
       expect((await all()).length, 3);
 
-      // 動かす → Google も動く（種類などは NeoCalendar のまま）
+      // 動かす → Google も動く（種類などはラボカレのまま）
       await actions.apply(
         ChangeSet(upsertBlocks: [(await byId('m')).movedTo(t(18))]),
       );
       await pumpEventQueue();
       expect(remote.calls.last, 'update me/new0 打ち合わせ 18:0');
 
-      // Google で消した → 同期で NeoCalendar からも消える
+      // Google で消した → 同期でラボカレからも消える
       remote.events['me']!.removeWhere((e) => e.id == 'new0');
       await controller.syncNow();
       expect((await all()).map((b) => b.id), isNot(contains('m')));
@@ -631,7 +631,7 @@ void main() {
       expect(controller.config.connected, isFalse);
     });
 
-    test('NeoCalendar で作った予定は、追加しない設定なら Google に送らない', () async {
+    test('ラボカレで作った予定は、追加しない設定なら Google に送らない', () async {
       final actions = container.read(calendarActionsProvider);
       await actions.apply(
         ChangeSet(
@@ -661,7 +661,7 @@ void main() {
         throwsA(isA<GoogleCalendarPlanRequired>()),
       );
 
-      // 取り込んだ予定は残り、NeoCalendar で動かしても Google には送らない
+      // 取り込んだ予定は残り、ラボカレで動かしても Google には送らない
       await container
           .read(calendarActionsProvider)
           .apply(ChangeSet(upsertBlocks: [b.movedTo(t(13))]));

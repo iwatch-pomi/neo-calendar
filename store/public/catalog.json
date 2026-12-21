@@ -1,5 +1,5 @@
 {
-  "appName": "NeoCalendar",
+  "appName": "ラボカレ",
   "appStoreUrl": "",
   "addons": [
     {
@@ -23,7 +23,7 @@
       "id": "google_calendar",
       "name": "Googleカレンダー連携",
       "tagline": "Googleの予定を取り込んで同期（有料）",
-      "description": "Googleカレンダーの予定を「ずらせない予定」として取り込みます。最初に「見るだけ」か「編集する」かを選べます。「編集する」なら、NeoCalendar で変えた時間やタイトル・削除がGoogleカレンダーにも反映され、NeoCalendar で作った予定をGoogleに追加することもできます（ずらせない予定だけ／ずらせる予定も）。有料プラン（ミニ 月150円から）で使えます。",
+      "description": "Googleカレンダーの予定を「ずらせない予定」として取り込みます。最初に「見るだけ」か「編集する」かを選べます。「編集する」なら、ラボカレで変えた時間やタイトル・削除がGoogleカレンダーにも反映され、ラボカレで作った予定をGoogleに追加することもできます（ずらせない予定だけ／ずらせる予定も）。有料プラン（ミニ 月150円から）で使えます。",
       "previews": [
         {
           "img": "img/google_calendar_1.webp",
@@ -199,7 +199,7 @@
     {
       "id": "mint",
       "name": "ミント",
-      "description": "いつもの NeoCalendar。白にさわやかなグリーン。",
+      "description": "いつものラボカレ。白にさわやかなグリーン。",
       "tags": [
         "定番"
       ],

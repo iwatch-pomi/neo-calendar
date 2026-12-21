@@ -19,7 +19,7 @@ String googleBlockId(String calendarId, String eventId) {
 /// このアプリで Googleカレンダーの予定をどう扱うか（アドオンの設定で最初に選ぶ）。
 enum GoogleSyncMode {
   /// 見るだけ：Google の予定は取り込むが、変えない。Google には何も書かない。
-  view('見るだけ', 'Googleの予定を取り込んで見るだけ。NeoCalendar からは変えません'),
+  view('見るだけ', 'Googleの予定を取り込んで見るだけ。ラボカレからは変えません'),
 
   /// 編集する：取り込んだ予定の変更・削除を Google にも反映する。
   edit('編集する', '時間やタイトルを変えると、Googleカレンダーにも反映します');
@@ -32,9 +32,9 @@ enum GoogleSyncMode {
       values.where((v) => v.name == name).firstOrNull;
 }
 
-/// 「編集する」のとき、NeoCalendar で作った予定のどれを Google に追加するか。
+/// 「編集する」のとき、ラボカレで作った予定のどれを Google に追加するか。
 enum GoogleAddFilter {
-  none('追加しない', 'NeoCalendar で作った予定は Google に入れません'),
+  none('追加しない', 'ラボカレで作った予定は Google に入れません'),
   fixed('ずらせない予定だけ', '会議や授業など、時間の決まった予定だけを入れます'),
   all('ずらせる予定も', '作業などのずらせる予定も入れます。ずらすと Google でも動きます');
 
@@ -64,7 +64,7 @@ enum GoogleAddFilter {
   bool widerThan(GoogleAddFilter other) => index > other.index;
 }
 
-/// Google から取り込んだ予定か（NeoCalendar で作って Google に追加した予定ではなく）。
+/// Google から取り込んだ予定か（ラボカレで作って Google に追加した予定ではなく）。
 bool isImportedFromGoogle(Block b) =>
     b.isExternal && b.addonId == googleCalendarAddonId;
 
@@ -72,12 +72,12 @@ String _key(String calendarId, String eventId) => '$calendarId\n$eventId';
 
 /// Googleの予定を取り込む差分を作る。
 ///
-/// - [existing]：同期する期間にある NeoCalendar の予定（すべて）
+/// - [existing]：同期する期間にあるラボカレの予定（すべて）
 /// - [events]：今回取得できたカレンダーごとの予定（キー＝カレンダーID）
 /// - [selected]：取り込む設定になっているカレンダーID
 ///
 /// 取り込むカレンダーの新しい予定は、ずらせない予定（fixed）として追加する。
-/// NeoCalendar から追加した予定（[GEvent.neoBlockId]）は、元の予定とつなぎ直す。
+/// ラボカレから追加した予定（[GEvent.neoBlockId]）は、元の予定とつなぎ直す。
 /// ただし [relink] が false（見るだけ）なら、つなぎ直さずに、重ならないよう取り込まない。
 /// 取り込まないカレンダーでも、つながっている予定の変更・削除は反映する。
 /// 取得できなかったカレンダーの予定は、通信エラーで消えないよう触らない。
@@ -93,7 +93,7 @@ ChangeSet planGoogleSync({
   final seen = <String>{};
 
   // Google の予定とつながっている予定。同じ予定に2つつながっていたら、
-  // 取り込んだほう（重複）を消して、NeoCalendar で作ったほうを残す。
+  // 取り込んだほう（重複）を消して、ラボカレで作ったほうを残す。
   final linked = <String, Block>{};
   for (final b in existing.where((b) => b.isExternal)) {
     final k = _key(b.externalCalendarId ?? '', b.externalId!);
@@ -148,7 +148,7 @@ ChangeSet planGoogleSync({
           local.start != e.start ||
           local.end != e.end ||
           local.note != e.description) {
-        // Googleが正。完了・ずらせるかなど NeoCalendar 側だけの状態はそのまま残す
+        // Googleが正。完了・ずらせるかなどラボカレ側だけの状態はそのまま残す
         upserts.add(
           local
               .copyWith(
@@ -171,7 +171,7 @@ ChangeSet planGoogleSync({
       // Google から消えた予定と、取り込むのをやめたカレンダーの予定は消す
       if (fetched || !selected.contains(cal)) deletes.add(b.id);
     } else if (fetched) {
-      // NeoCalendar から追加した予定を Google で消したら、こちらも消す
+      // ラボカレから追加した予定を Google で消したら、こちらも消す
       deletes.add(b.id);
     }
   }
@@ -179,7 +179,7 @@ ChangeSet planGoogleSync({
   return ChangeSet(upsertBlocks: upserts, deleteBlockIds: deletes.toList());
 }
 
-/// NeoCalendarでの変更のうち、Googleに反映すべきもの。
+/// ラボカレでの変更のうち、Googleに反映すべきもの。
 class GooglePush {
   const GooglePush({
     this.updates = const [],
@@ -189,7 +189,7 @@ class GooglePush {
   final List<Block> updates;
   final List<Block> deletes;
 
-  /// Google に新しく追加する予定（NeoCalendar で作ったもの）。
+  /// Google に新しく追加する予定（ラボカレで作ったもの）。
   final List<Block> inserts;
   bool get isEmpty => updates.isEmpty && deletes.isEmpty && inserts.isEmpty;
 }

@@ -15,7 +15,7 @@ class NeoCalendarApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
       scaffoldMessengerKey: rootMessengerKey,
-      title: 'NeoCalendar',
+      title: 'ラボカレ',
       debugShowCheckedModeBanner: false,
       // アドオン「着せかえ」の色とデザイン
       theme: buildTheme(ref.watch(neoColorsProvider)),

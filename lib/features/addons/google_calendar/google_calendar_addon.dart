@@ -15,8 +15,8 @@ import 'google_calendar_remote.dart';
 import 'google_calendar_sync.dart';
 
 /// Googleカレンダー連携：Googleの予定を「ずらせない予定」として取り込む。
-/// 「編集する」を選ぶと、NeoCalendar での編集・削除をGoogleにも反映し、
-/// NeoCalendar で作った予定をGoogleに追加することもできる。
+/// 「編集する」を選ぶと、ラボカレでの編集・削除をGoogleにも反映し、
+/// ラボカレで作った予定をGoogleに追加することもできる。
 class GoogleCalendarAddon extends CalendarAddon {
   const GoogleCalendarAddon();
 
@@ -30,8 +30,8 @@ class GoogleCalendarAddon extends CalendarAddon {
   String get description =>
       'Googleカレンダーの予定を「ずらせない予定」として取り込みます。'
       '最初に「見るだけ」か「編集する」かを選べます。'
-      '「編集する」なら、NeoCalendar で変えた時間やタイトル・削除がGoogleカレンダーにも反映され、'
-      'NeoCalendar で作った予定をGoogleに追加することもできます（ずらせない予定だけ／ずらせる予定も）。'
+      '「編集する」なら、ラボカレで変えた時間やタイトル・削除がGoogleカレンダーにも反映され、'
+      'ラボカレで作った予定をGoogleに追加することもできます（ずらせない予定だけ／ずらせる予定も）。'
       '有料プラン（ミニ 月150円から）で使えます。';
   @override
   IconData get icon => Icons.event_note_rounded;
@@ -160,7 +160,7 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'NeoCalendar のサインイン方法（Apple・メールなど）に関係なく、'
+            'ラボカレのサインイン方法（Apple・メールなど）に関係なく、'
             '予定を取り込みたいGoogleアカウントを選べます。',
             style: TextStyle(color: neo.subtle, fontSize: 12),
           ),
@@ -327,8 +327,8 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
         builder: (context) => AlertDialog(
           title: const Text('「見るだけ」にしますか？'),
           content: const Text(
-            'NeoCalendar での変更は、Googleカレンダーに反映されなくなります。'
-            'NeoCalendar から追加した予定は、Googleカレンダーにも NeoCalendar にもそのまま残ります'
+            'ラボカレでの変更は、Googleカレンダーに反映されなくなります。'
+            'ラボカレから追加した予定は、Googleカレンダーにもラボカレにもそのまま残ります'
             '（このあとは、別々の予定として扱います）。',
           ),
           actions: [
@@ -365,7 +365,7 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
         primary ??
         writable.firstOrNull;
     return [
-      const SectionLabel('NeoCalendar で作った予定をGoogleに追加'),
+      const SectionLabel('ラボカレで作った予定をGoogleに追加'),
       for (final f in GoogleAddFilter.values)
         _ChoiceCard(
           key: ValueKey('gcal-add-${f.name}'),
@@ -414,7 +414,7 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          '新しく作った予定を追加します。追加した予定を NeoCalendar で変えたり消したりすると、'
+          '新しく作った予定を追加します。追加した予定をラボカレで変えたり消したりすると、'
           'Googleカレンダーにも反映されます。',
           style: TextStyle(color: neo.subtle, fontSize: 12, height: 1.6),
         ),
@@ -469,8 +469,8 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
       builder: (context) => AlertDialog(
         title: const Text('接続を解除しますか？'),
         content: const Text(
-          '取り込んだ予定は NeoCalendar から消えます。Googleカレンダーの予定はそのまま残ります。'
-          'NeoCalendar から追加した予定は、どちらにも残ります。',
+          '取り込んだ予定はラボカレから消えます。Googleカレンダーの予定はそのまま残ります。'
+          'ラボカレから追加した予定は、どちらにも残ります。',
         ),
         actions: [
           TextButton(

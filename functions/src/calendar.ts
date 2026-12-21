@@ -1,13 +1,13 @@
 import type { Block, BlockInput, BlockPatch, InboxTodo } from "./types";
 
-// NeoCalendar の予定（users/{uid}/blocks）を AI が読み書きするための層。
+// ラボカレの予定（users/{uid}/blocks）を AI が読み書きするための層。
 // AI の変更は Firestore に直接書かず、メモリ上に重ねて記録し、最後に「変更の差分（ChangeSet）」としてアプリに返す。
 // アプリはそれを自分の apply で反映するので、［元に戻す］・Googleカレンダーへの反映もいつもどおり動く
 
 /** AI アシスタントのアドオン ID（AI が作った予定の addonId にも入れる） */
 export const AI_ADDON_ID = "ai_assistant";
 
-/** NeoCalendar の Block（Firestore のドキュメントの形。日時は Date） */
+/** ラボカレの Block（Firestore のドキュメントの形。日時は Date） */
 export type NeoBlock = {
   id: string;
   title: string;

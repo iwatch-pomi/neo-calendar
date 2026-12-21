@@ -109,7 +109,7 @@ function page(markdown) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#18A783">
-  <meta name="description" content="NeoCalendar のプライバシーポリシー">
+  <meta name="description" content="ラボカレのプライバシーポリシー">
   <title>${escape(title)}</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -117,7 +117,7 @@ function page(markdown) {
   <!-- docs/privacy-policy.md から store/scripts/build-privacy.mjs で作ったページ。直接は編集しない -->
   <header class="top">
     <div class="wrap">
-      <a class="logo" href="./"><span class="logo-mark">N</span><span>NeoCalendar<small>アドオンストア</small></span></a>
+      <a class="logo" href="./"><span class="logo-mark">ラ</span><span>ラボカレ<small>アドオンストア</small></span></a>
       <span class="spacer"></span>
     </div>
   </header>
@@ -127,7 +127,7 @@ ${render(markdown)}
   <footer>
     <div class="wrap">
       <p><a href="./">アドオンストアへ戻る</a></p>
-      <p>© NeoCalendar</p>
+      <p>© ラボカレ</p>
     </div>
   </footer>
 </body>

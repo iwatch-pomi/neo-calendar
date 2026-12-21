@@ -9,7 +9,7 @@ import { describeError, handleBrief, handleChat, handleQuote, handleStatus, type
 import { FirestoreStore } from "./store/firestore";
 import { FirestoreCalendarSource } from "./store/firestore-source";
 
-// NeoCalendar の AIアシスタント（有料アドオン）のサーバー。
+// ラボカレの AIアシスタント（有料アドオン）のサーバー。
 // アプリは Firebase の callable（ログインしたユーザーだけ）で呼ぶ。鍵（Anthropic・RevenueCat）はここにだけ置く。
 // 鍵は Secret Manager に入れる：firebase functions:secrets:set ANTHROPIC_API_KEY など（docs/ai-addon-setup.md）
 
