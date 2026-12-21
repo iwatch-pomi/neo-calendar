@@ -1,0 +1,123 @@
+# Google の確認（OAuth アプリの審査）の申請
+
+Googleカレンダー連携は、Google の確認が通るまで「テスト中」のままです。そのあいだの制限は次のとおりです。
+
+- 接続できるのは、テストユーザーに登録した人だけです（App Store の審査担当者も接続できません）。
+- 接続が7日ほどで切れ、つなぎ直しが必要になることがあります。
+
+ここでは、Google の確認を申請する手順をまとめます。作業はすべて Google Cloud コンソールで行います（プロジェクト：`neocalendar-b00ab`）。
+画面は「Google Auth Platform」（左のメニューの「API とサービス」→「OAuth 同意画面」から開く）です。
+
+> ラボカレが使う3つのスコープ（`calendar.calendarlist.readonly`・`calendar.events.readonly`・`calendar.events`）は、
+> Google の区分では「機密性の高いスコープ」（sensitive）です。審査にはデモ動画が必要ですが、外部のセキュリティ診断は要りません。
+> 通常は数日〜数週間かかります。途中で Google からメールで質問が来たら、そのメールに返信します。
+
+---
+
+## 1. ブランディング（アプリの情報）
+
+「Google Auth Platform」→「ブランディング」で、次のとおり入れて保存します。
+
+| 項目 | 入れる内容 |
+|---|---|
+| アプリ名 | `ラボカレ` |
+| ユーザー サポートメール | 問い合わせを受けるメールアドレス |
+| アプリのロゴ | `docs/google-verification/logo-120.png`（120×120。なくても申請できる） |
+| アプリのホームページ | `https://neocalendar-b00ab.web.app/` |
+| プライバシー ポリシー | `https://neocalendar-b00ab.web.app/privacy.html` |
+| 利用規約 | 空欄でよい |
+| 承認済みドメイン | `neocalendar-b00ab.web.app`・`labcale.web.app`（Web 版）・`neocalendar-b00ab.firebaseapp.com`（すでにあればそのまま） |
+| デベロッパーの連絡先 | Google から連絡を受けるメールアドレス |
+
+## 2. 対象（公開ステータス）
+
+「Google Auth Platform」→「対象」で、次の2つを確かめます。
+
+- ユーザーの種類が「外部」になっていること。
+- 公開ステータスの **「アプリを公開」** を押して、「本番環境」にすること。
+
+本番環境にすると、確認が通るまでのあいだ、次のようになります。
+
+- 接続するときに「Google はこのアプリを確認していません」という警告が出ます。「詳細」→「ラボカレ（安全ではないページ）に移動」で進めます。
+- テストユーザー以外の人も接続できます（確認が通るまでは100人まで）。App Store の審査担当者も接続できるようになります。
+- 7日で接続が切れる制限がなくなります。
+
+## 3. データアクセス（スコープの説明）
+
+「Google Auth Platform」→「データアクセス」に、次の3つのスコープが入っていることを確かめます（`docs/google-calendar-setup.md` で追加済みのはず）。
+
+- `.../auth/calendar.calendarlist.readonly`
+- `.../auth/calendar.events.readonly`
+- `.../auth/calendar.events`
+
+申請の画面では、スコープごとに「どう使うか」を書きます。審査担当者は英語で読むので、下の英文をそのまま貼ってください。
+
+**calendar.calendarlist.readonly**
+
+```
+LabCale (ラボカレ) is a schedule app for university lab members. In the optional "Google Calendar" add-on, the user chooses which of their own Google calendars to show in the app. We read the calendar list only to show the calendar names in this picker and to know which calendars the user can write to. The list is not used for any other purpose.
+```
+
+**calendar.events.readonly**
+
+```
+Used in "View only" mode, which is the default. After the user selects calendars, the app reads the events in those calendars (from one week ago to two months ahead) and shows them in the app's day, week and month views, so the user can plan lab work around existing commitments. In this mode the app never writes to Google Calendar, so we request read-only access instead of full access.
+```
+
+**calendar.events**
+
+```
+Requested only when the user explicitly switches the add-on to "Edit" mode (incremental authorization). In this mode, when the user moves, renames or deletes an imported event in the app, the same change is written back to Google Calendar, and events that the user created in the app (only the kinds the user chose) are added to the calendar the user selected. We need write access to events for this two-way sync. We do not need calendar settings or sharing (ACL) access, so we use calendar.events instead of the full calendar scope.
+```
+
+**データの扱い（説明欄があれば、あわせて貼る）**
+
+```
+Imported events are stored only in the user's own account data (Firebase) so that they can be shown on the user's devices, and they are deleted when the user disconnects the add-on. Google user data is never sold, used for advertising, or used to train AI/ML models. When the optional AI assistant is used, the titles and descriptions of events imported from Google Calendar are never sent to the AI; only the busy time ranges are used to find free time. Our privacy policy (https://neocalendar-b00ab.web.app/privacy.html, section 4) states that our use of Google user data complies with the Google API Services User Data Policy, including the Limited Use requirements.
+```
+
+## 4. デモ動画（YouTube の限定公開）
+
+iPhone の画面収録（コントロールセンターの録画ボタン）で撮ります。TestFlight で入れたラボカレを使ってください。
+1〜3分程度でかまいません。
+
+1. ホーム画面のアイコンからラボカレを開く（アプリ名が分かるように）。
+2. 「アドオン」→「Googleカレンダー連携」→「開く」。使い方で **「見るだけ」** を選び、Google に接続する。
+3. Google のアカウントを選び、**同意画面（アプリ名「ラボカレ」と、許可する内容の一覧）を2〜3秒止めて映す**。そのあと許可する。
+4. 取り込むカレンダーを選ぶ（ここが `calendarlist.readonly` の使い道）。
+5. ホームやカレンダーに Google の予定が出るところを映す（`events.readonly`）。
+6. 使い方を **「編集する」** に変え、もう一度出る同意画面を映して許可する。
+7. 取り込んだ予定の時間をアプリで変え、Google カレンダー（アプリか calendar.google.com）でも変わったことを映す（`calendar.events`）。
+8. 「接続を解除」を押す。
+
+撮った動画は YouTube に **「限定公開」** でアップロードし、その URL を申請の画面に入れます。
+画面が日本語なので、YouTube の説明欄に次の英文を貼っておくと伝わりやすくなります。
+
+```
+Demo of LabCale (ラボカレ) for Google OAuth verification. The app UI is in Japanese.
+0:00 Open the app → Add-ons → "Google Calendar" add-on.
+Choose "View only" (見るだけ) and connect: the OAuth consent screen shows the app name and the requested scopes.
+Pick calendars to import (calendar.calendarlist.readonly).
+Imported events are shown in the app's home and calendar views (calendar.events.readonly).
+Switch to "Edit" (編集する): a second consent screen asks for calendar.events.
+Moving an imported event in the app updates the same event in Google Calendar (calendar.events).
+Finally, "Disconnect" (接続を解除) removes the imported events from the app.
+```
+
+（動画の時間に合わせて、各行の頭に `0:15` のような時刻を足すと、なおよいです。）
+
+## 5. 申請する
+
+「Google Auth Platform」→「確認センター」（Verification Center）を開き、「確認のために送信」を押します。
+質問に答え、デモ動画の URL とスコープの説明（3）を入れて送信します。
+
+- **ドメインの所有確認を求められたら**：[Search Console](https://search.google.com/search-console) で `https://neocalendar-b00ab.web.app/` を「URL プレフィックス」で追加し、確認方法に「HTML タグ」を選びます。
+  表示される `<meta name="google-site-verification" content="……">` の **content の値** を教えてください。ストアサイトと Web 版に入れて公開します（秘密の値ではありません）。
+  `labcale.web.app` も同じように求められたら、その値も教えてください。
+- 送信したあとは、Google からのメール（デベロッパーの連絡先あて）を確認し、質問が来たら返信します。
+
+## 6. 確認が通ったら
+
+- 「確認されていません」の警告が出なくなり、だれでも接続できるようになります。
+- App Store の審査メモの「Google連携は Google の審査中」の一文は消してかまいません。
+- 旧サービスを止めて `labcale.com` を使うようになったら、承認済みドメインに `labcale.com` を足します（ドメインの確認が必要になります）。
