@@ -181,6 +181,7 @@ footer a { color: var(--primary); font-weight: 600; }
 .policy ul { padding-left: 1.3em; }
 .policy li { margin: 6px 0; }
 .policy a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.policy [id] { scroll-margin-top: 84px; }
 .policy code { background: var(--bg-soft); border-radius: 6px; padding: 1px 6px; font-size: 13px; }
 .policy .table { overflow-x: auto; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; }
 .policy table { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -274,3 +275,9 @@ footer a { color: var(--primary); font-weight: 600; }
 .sent-box .sent-sub { color: var(--subtle); font-size: 13px; font-weight: 400; margin-bottom: 18px; }
 .sent-box .btn { width: 100%; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 .sent-box .btn:focus:not(:focus-visible) { outline: none; }
+
+/* トップページ下のアプリの説明（JavaScript なしでも出る） */
+.site-about { border-top: 1px solid var(--line); padding: 24px 0 40px; font-size: 13px; color: var(--subtle); }
+.site-about h2 { font-size: 15px; margin: 0 0 8px; color: inherit; }
+.site-about p { margin: 6px 0; line-height: 1.7; }
+.site-about a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }

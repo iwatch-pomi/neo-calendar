@@ -287,6 +287,8 @@ class GoogleCalendarController {
     await _unlinkAdded();
     await _saveConfig({
       'account': null,
+      'calendars': null,
+      'writeCalendar': null,
       'lastSync': null,
       allDayConfigKey: null,
     });

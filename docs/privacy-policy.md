@@ -2,7 +2,9 @@
 
 最終更新日：2026年12月21日
 
-ラボカレ（以下「本アプリ」）は、利用者の個人情報を次のとおり取り扱います。
+ラボカレ（以下「本アプリ」。iPhone 版と Web 版があります）は、利用者の個人情報を次のとおり取り扱います。
+
+English version: [Privacy Policy (English)](#en)
 
 ## 1. 取得する情報
 
@@ -12,7 +14,7 @@
 | 名前（表示名） | Appleでサインイン、Googleでサインインのときに、各サービスから提供される場合 |
 | ユーザーID | サインインのときに認証サービスが発行する識別子 |
 | 予定・タスク・予定パック・培養の記録・アドオンの設定（着せかえの選択を含む） | 利用者が本アプリに入力したとき |
-| Googleカレンダーの予定（タイトル・日時・説明）、カレンダーの一覧、接続した Google アカウントのメールアドレス | アドオン「Googleカレンダー連携」で利用者が接続し、取り込むカレンダーを選んだとき |
+| Googleカレンダーの予定（タイトル・日時・説明。終日の予定を含む）、カレンダーの一覧（名前・ID・書き込めるか）、接続した Google アカウントのメールアドレス | アドオン「Googleカレンダー連携」で利用者が接続し、取り込むカレンダーを選んだとき |
 | AIへの依頼の文、AIの返事（チャット履歴）、AIのおすすめ、AIへのカスタム指示 | アドオン「AIアシスタント」を利用したとき |
 | アドオンの要望（ほしいアドオンの文、使う場面、端末の種類）と、送った人のユーザーID | 「他のアドオンを探す」から要望を送ったとき |
 | AIの利用量（費用の集計）、有料プランの契約状態（プランの種類・有効期限） | アドオン「AIアシスタント」「Googleカレンダー連携」を利用したとき、有料プランを購入・更新・解約したとき |
@@ -49,16 +51,47 @@
 
 本アプリが Google API から受け取った情報の利用と他のアプリへの移転は、[Google API サービスのユーザーデータに関するポリシー](https://developers.google.com/terms/api-services-user-data-policy)（「限定使用」の要件を含む）に従います。
 
-- Googleカレンダーの情報は、上記2の目的（予定の表示と、利用者が選んだ範囲での変更・追加の反映）だけに使います。
+### 4-1. アクセスする Google ユーザーデータ
+
+利用者がアドオン「Googleカレンダー連携」で Google アカウントを接続し、許可したときだけ、次の権限（スコープ）で Google Calendar API にアクセスします。
+
+| 権限（スコープ） | 使う場面 | アクセスする情報 |
+|---|---|---|
+| `calendar.calendarlist.readonly` | 常に | カレンダーの一覧（名前・ID・書き込めるか）。取り込むカレンダーを利用者が選ぶ画面と、予定を追加するカレンダーを選ぶ画面に表示するため |
+| `calendar.events.readonly` | 「見るだけ」を選んだとき | 利用者が選んだカレンダーの予定（タイトル・開始と終了の日時・説明）。過去7日から60日先まで |
+| `calendar.events` | 「編集する」を選んだとき | 上と同じ予定の読み取りと、本アプリでの変更・削除・追加の書き込み |
+
+Google アカウントのメールアドレスは、どのアカウントに接続しているかを画面に表示するために使います。
+
+### 4-2. 使い方
+
+- Googleカレンダーの情報は、上記2の目的（予定を本アプリのカレンダーに表示し、空き時間を計算すること、利用者が選んだ範囲での変更・追加の反映）だけに使います。
 - 広告、販売、AI・機械学習モデルの学習には使いません。
 - AIアシスタントを使うときも、Googleカレンダーから取り込んだ予定の **タイトルや説明は AI に送りません**。予定が入っている時間帯だけを、空き時間を計算するために使います。
 - 利用者がアドオンの設定で「編集する」を選んだときだけ、Googleカレンダーに書き込みます。書き込むのは、利用者が本アプリで行った予定の変更・削除と、利用者が「Googleに追加する」と設定した種類の、本アプリで作った予定（タイトル・日時・メモ）だけです。「見るだけ」を選んだときは、読み取りの権限だけを求め、Googleカレンダーには書き込みません。
-- アドオンの画面で「接続を解除」すると、取り込んだ予定を本アプリから削除し、Google へのアクセスも解除します（本アプリから追加した予定は、本アプリにも Googleカレンダーにも残ります）。
+
+### 4-3. 保存
+
+- 取り込んだ予定（タイトル・日時・説明）と、接続したアカウントのメールアドレス、選んだカレンダーの ID は、利用者の複数の端末で同じ予定を表示するために、利用者のアカウントのデータとして Cloud Firestore に保存します。通信と保存はどちらも暗号化され、利用者本人だけが読み書きできるようアクセスを制限しています。
+- Google のアクセストークンは、端末（iPhone では Google のサインイン機能、Web 版ではブラウザ）の中だけで扱い、本アプリのサーバーには送りません。本アプリのサーバーが Google API にアクセスすることはありません。
+
+### 4-4. 共有
+
+- Google ユーザーデータを第三者に販売・提供・移転することはありません。保存先の Firebase（Google LLC）を除き、他の会社やサービスに送りません。
+- AIアシスタント（Anthropic）にも、Googleカレンダーの予定のタイトルや説明は送りません（上記のとおり時間帯だけを使います）。
+- 開発者が Google ユーザーデータを読むことはありません。例外は、利用者が問い合わせなどで明示的に同意したとき、セキュリティ上の目的（不正利用の調査など）で必要なとき、法令に従うときだけです。
+
+### 4-5. 保存期間と削除
+
+- 取り込んだ予定は、Googleカレンダーで削除・変更されると次の同期で本アプリからも削除・変更されます。
+- アドオンの画面で「接続を解除」すると、取り込んだ予定とアカウントの情報を本アプリから削除し、Google へのアクセスも解除します（本アプリから追加した予定は、本アプリにも Googleカレンダーにも残ります）。
+- アカウントを削除すると、Google から取り込んだ情報もすべて削除します。
+- Google アカウントの [アクセス権の設定](https://myaccount.google.com/permissions) から、本アプリへのアクセスをいつでも取り消せます。
 
 ## 5. 保存期間と削除
 
 - 情報は、利用者がアカウントを削除するまで保存します。
-- 本アプリの **設定 → アカウントを削除** から、いつでもアカウントとすべてのデータ（予定・タスク・設定・AIのチャット履歴・AIの利用量とプランの記録・送ったアドオンの要望）を削除できます。削除したデータは元に戻せません。
+- 本アプリの **設定 → アカウントを削除** から、いつでもアカウントとすべてのデータ（予定・タスク・設定・Googleカレンダーから取り込んだ予定・AIのチャット履歴・AIの利用量とプランの記録・送ったアドオンの要望）を削除できます。削除したデータは元に戻せません。
 - 有料プランの契約は、アカウントを削除しても自動では解約されません。iPhone の「設定」＞ Apple ID ＞「サブスクリプション」から解約してください。
 - Anthropic に送った情報は、Anthropic の定める保存期間が過ぎると削除されます。
 - Appleでサインインを利用していた場合、アカウント削除と同時に Apple との連携も解除します。
@@ -78,3 +111,114 @@
 ## 9. お問い合わせ
 
 メール：iwase.workslab@gmail.com
+
+# LabCale (ラボカレ) Privacy Policy (English) {#en}
+
+Last updated: December 21, 2026
+
+LabCale (ラボカレ, "the App", available for iPhone and on the web) is a schedule app for university lab members. This policy explains what information the App collects and how it is used. The Japanese version above and this English version have the same content.
+
+## 1. Information we collect
+
+| Information | When it is collected |
+|---|---|
+| Email address | When you sign up with email, Sign in with Apple, or Sign in with Google |
+| Name (display name) | When Apple or Google provides it at sign-in |
+| User ID | An identifier issued by the sign-in service |
+| Events, tasks, event packs, culture records, add-on settings (including the selected theme) | When you enter them in the App |
+| Google Calendar events (title, start and end time, description, including all-day events), your calendar list (name, ID, whether you can write to it), and the email address of the connected Google account | Only when you connect your Google account in the "Google Calendar" add-on and choose calendars to import |
+| Requests you send to the AI, AI replies (chat history), AI suggestions, custom instructions for the AI | When you use the "AI Assistant" add-on |
+| Add-on requests (text, use case, device type) and the sender's user ID | When you send a request from "Find more add-ons" |
+| AI usage (cost totals) and subscription status (plan and expiry date) | When you use paid add-ons, or buy, renew or cancel a subscription |
+
+Event notifications are scheduled only on your device and are never sent anywhere.
+
+The App does not access your location, contacts, photos, or other calendars on your device, and does not collect information for advertising or tracking. Subscriptions are paid through Apple's App Store; the App never receives credit card or other payment details.
+
+## 2. How we use information
+
+- To identify you and let you sign in
+- To save your events and tasks and sync them across your devices
+- To investigate problems and answer your questions
+- To show your Google Calendar events in the App and, only if you choose "Edit", to apply the changes and deletions you make in the App, and the events you create in the App (only the kinds you choose), to Google Calendar
+- To build and suggest schedules with the AI Assistant at your request (including usage limits and abuse prevention)
+- To check your subscription status
+- To consider new add-ons based on the requests you send
+
+We do not use information for any other purpose.
+
+## 3. Where information is stored and who receives it
+
+- Information is stored in **Firebase** (Firebase Authentication and Cloud Firestore), provided by Google LLC. See [Firebase privacy and security](https://firebase.google.com/support/privacy).
+- If you use Sign in with Apple or Sign in with Google, information is exchanged with Apple Inc. or Google LLC to sign you in.
+- AI Assistant requests are processed in Firebase **Cloud Functions** (Tokyo region).
+- **When you use the AI Assistant** (only after you agree), your request, the titles and times of your events and to-dos (only the period the AI needs), your custom instructions, and the recent conversation are sent to **Anthropic, PBC** (USA, provider of the AI "Claude") to generate a reply. This data is used only to generate the reply and is not used to train Anthropic's models. See the [Anthropic Privacy Policy](https://www.anthropic.com/legal/privacy). You can withdraw consent at any time in the AI Assistant settings.
+- Subscriptions are managed with **RevenueCat, Inc.** (USA). RevenueCat receives your user ID and App Store purchase information (not your email address or events). See the [RevenueCat Privacy Policy](https://www.revenuecat.com/privacy).
+- When you add an event pack or theme from the add-on store website, the App sends only its name (ID) to the store to download it. Your user ID, email address and events are not sent. The store is hosted on Firebase Hosting.
+- We do not share information with third parties without your consent, except as required by law.
+- We never sell information or use it for advertising.
+
+## 4. Google user data
+
+The App's use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
+
+### 4-1. Data accessed
+
+The App accesses the Google Calendar API only after you connect your Google account in the "Google Calendar" add-on and grant permission, using these scopes:
+
+| Scope | When | Data accessed |
+|---|---|---|
+| `calendar.calendarlist.readonly` | Always | Your calendar list (name, ID, whether you can write to it), shown so you can choose which calendars to import and which calendar to add events to |
+| `calendar.events.readonly` | When you choose "View only" | Events in the calendars you choose (title, start and end time, description), from 7 days ago to 60 days ahead |
+| `calendar.events` | When you choose "Edit" | Reading the same events, and writing the changes, deletions and new events you make in the App |
+
+The email address of the Google account is used only to show which account is connected.
+
+### 4-2. How Google user data is used
+
+- Google Calendar data is used only to show your events in the App's calendar, to calculate your free time, and, if you choose "Edit", to apply the changes you make in the App to Google Calendar.
+- It is never used for advertising, never sold, and never used to train AI or machine learning models.
+- Even when you use the AI Assistant, **the titles and descriptions of events imported from Google Calendar are not sent to the AI**. Only the time ranges are used to find free time.
+- The App writes to Google Calendar only when you choose "Edit". It writes only the changes and deletions you make in the App, and the events you create in the App (title, time, note) of the kinds you choose to add. With "View only", the App asks for read-only access and never writes to Google Calendar.
+
+### 4-3. Storage
+
+- Imported events (title, time, description), the connected account's email address and the IDs of the calendars you chose are stored in Cloud Firestore as part of your account data, so that the same events appear on all your devices. Data is encrypted in transit and at rest, and access is restricted so that only you can read and write it.
+- Google access tokens stay on your device (handled by Google Sign-In on iPhone, or by your browser on the web) and are never sent to the App's servers. The App's servers never call Google APIs.
+
+### 4-4. Sharing
+
+- We do not sell, share or transfer Google user data to any third party. It is not sent to any company or service other than Firebase (Google LLC), where it is stored.
+- Titles and descriptions of Google Calendar events are not sent to the AI Assistant (Anthropic); only time ranges are used, as described above.
+- No human reads your Google user data, except with your explicit consent (for example, when you contact us for support), when necessary for security purposes such as investigating abuse, or to comply with the law.
+
+### 4-5. Retention and deletion
+
+- When an event is deleted or changed in Google Calendar, it is deleted or changed in the App at the next sync.
+- When you tap "Disconnect" in the add-on, the imported events and account information are deleted from the App and access to Google is revoked (events you added from the App remain in both the App and Google Calendar).
+- When you delete your account, all data imported from Google is deleted.
+- You can also revoke the App's access at any time from your Google Account's [third-party access settings](https://myaccount.google.com/permissions).
+
+## 5. Retention and deletion
+
+- Information is kept until you delete your account.
+- You can delete your account and all data (events, tasks, settings, events imported from Google Calendar, AI chat history, AI usage and plan records, and add-on requests you sent) at any time from **Settings → Delete account** in the App. Deleted data cannot be restored.
+- Deleting your account does not cancel your subscription. Cancel it in iPhone Settings > Apple ID > Subscriptions.
+- Data sent to Anthropic is deleted after Anthropic's retention period.
+- If you used Sign in with Apple, the link with Apple is also revoked when you delete your account.
+
+## 6. Security
+
+All communication is encrypted (HTTPS). Stored data is protected so that only you can read and write it.
+
+## 7. Children
+
+Users under 13 should use the App with a parent's or guardian's consent.
+
+## 8. Changes
+
+We will announce any changes to this policy on this page.
+
+## 9. Contact
+
+Email: iwase.workslab@gmail.com

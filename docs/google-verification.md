@@ -115,6 +115,11 @@ Finally, "Disconnect" (接続を解除) removes the imported events from the app
   表示される `<meta name="google-site-verification" content="……">` の **content の値** を教えてください。ストアサイトと Web 版に入れて公開します（秘密の値ではありません）。
   `labcale.web.app` も同じように求められたら、その値も教えてください。
 - 送信したあとは、Google からのメール（デベロッパーの連絡先あて）を確認し、質問が来たら返信します。
+- **「プライバシー ポリシー ページに十分なコンテンツがありません」と言われたら**：審査は英語で行われるため、
+  `privacy.html` には日本語版のあとに英語版（`privacy.html#en`）があります。英語版の「4. Google user data」に、
+  使うスコープ・使い方・保存・共有・削除と、「限定使用（Limited Use）」の一文を書いています。
+  トップページの下にも、JavaScript なしで読めるアプリの説明とポリシーへのリンクがあります。
+  直したら `npx firebase-tools deploy --only hosting` で公開し、ブランディングの画面で「問題は修正した」→「続行」を押します。
 
 ## 6. 確認が通ったら
 

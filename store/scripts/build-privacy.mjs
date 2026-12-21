@@ -3,7 +3,7 @@
 // 手で動かすとき：node store/scripts/build-privacy.mjs
 //
 // 元の文章は docs/privacy-policy.md だけ。ここで HTML を書き足さないこと。
-// 使える書き方：見出し（# ## ###）、段落、箇条書き（- ）、表、**太字**、[リンク](URL)、`コード`。
+// 使える書き方：見出し（# ## ###。末尾の {#id} でページ内リンクの行き先にできる）、段落、箇条書き（- ）、表、**太字**、[リンク](URL)、`コード`。
 // 文中のメールアドレスと https の URL は、そのままリンクになる。
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,7 +20,7 @@ const escape = (s) =>
 function inline(text) {
   const parts = [];
   const pattern =
-    /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+)\)|`([^`]+)`|(https?:\/\/[^\s）)、。]+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
+    /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+|#[\w-]+)\)|`([^`]+)`|(https?:\/\/[^\s）)、。]+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
   let last = 0;
   for (const m of text.matchAll(pattern)) {
     parts.push(escape(text.slice(last, m.index)));
@@ -59,10 +59,11 @@ function render(markdown) {
       i++;
       continue;
     }
-    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
+    const heading = /^(#{1,3})\s+(.*?)(?:\s+\{#([\w-]+)\})?$/.exec(line);
     if (heading) {
       const level = heading[1].length;
-      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      const id = heading[3] ? ` id="${heading[3]}"` : '';
+      out.push(`<h${level}${id}>${inline(heading[2])}</h${level}>`);
       i++;
       continue;
     }
@@ -109,7 +110,7 @@ function page(markdown) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#18A783">
-  <meta name="description" content="ラボカレのプライバシーポリシー">
+  <meta name="description" content="ラボカレ（LabCale）のプライバシーポリシー / Privacy Policy">
   <link rel="icon" href="favicon.png">
   <title>${escape(title)}</title>
   <link rel="stylesheet" href="style.css">
