@@ -7,7 +7,11 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <!-- Android 12・12L では、こちらで同じことをする -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <!-- allowBackup=false：予定などのキャッシュを、端末のバックアップ（PC への取り出し・クラウド）に含めない。
+         データはクラウド（Firestore）にあり、機種変更でもサインインし直せば戻る -->
     <application
+        android:allowBackup="false"
+        android:fullBackupContent="false"
         android:label="ラボカレ"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

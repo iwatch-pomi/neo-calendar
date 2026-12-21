@@ -59,3 +59,16 @@ store/public/img/
 store/public/privacy.html
 store/public/terms.html
 store/public/delete-account.html
+
+# 秘密の鍵・証明書（リポジトリに入れない）
+*.p8
+*.p12
+*.pem
+*.jks
+*.keystore
+*.mobileprovision
+.env
+.env.*
+**/service-account*.json
+**/*-service-account*.json
+**/key.properties

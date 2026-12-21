@@ -107,19 +107,21 @@ export const revenuecatWebhook = onRequest(
   },
 );
 
-/** アカウントを消したら、AI のデータ（使用量・プラン・履歴・おすすめ）と、送ったアドオンの要望も消す */
+/**
+ * アカウントを消したら、その人のデータをサーバーに残さない。
+ * アプリも消すが、途中で通信が切れたときや、これから増えるデータの消し忘れに備えて、
+ * users/{uid} の下をすべて・AI のデータ（使用量・プラン）・送ったアドオンの要望を消す。
+ */
 export const aiCleanupOnDelete = functionsV1
   .region(REGION)
   .auth.user()
   .onDelete(async (user) => {
     const uid = user.uid;
-    const userDoc = db.collection("users").doc(uid);
     // アドオンの要望（addonRequests）は本人が消せないので、ここで消す
     const requests = await db.collection("addonRequests").where("uid", "==", uid).get();
     await Promise.all([
       store.deleteAccount(uid),
-      db.recursiveDelete(userDoc.collection("aiMessages")),
-      db.recursiveDelete(userDoc.collection("aiBriefs")),
+      db.recursiveDelete(db.collection("users").doc(uid)),
       ...requests.docs.map((d) => d.ref.delete()),
     ]);
   });
