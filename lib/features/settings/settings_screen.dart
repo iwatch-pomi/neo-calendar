@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/env.dart';
+import '../../core/open_url.dart';
 import '../../core/settings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
+import '../addons/ai/ai_paywall.dart';
 import '../auth/auth_service.dart';
 import '../notifications/notification_settings.dart';
 import '../notifications/notification_settings_screen.dart';
@@ -56,6 +59,23 @@ class SettingsScreen extends ConsumerWidget {
                     destructive: true,
                     onTap: () => _deleteAccount(context, ref),
                   ),
+              ],
+            ),
+            const SectionLabel(
+              '有料プラン',
+              padding: EdgeInsets.fromLTRB(20, 24, 20, 8),
+            ),
+            _Group(
+              children: [
+                _Row(
+                  key: const ValueKey('settings-plan'),
+                  icon: Icons.workspace_premium_outlined,
+                  title: '有料プラン',
+                  // 加入中のプランは、開いた画面に「加入中」と出る
+                  // （ここでは問い合わせない。設定を開くたびにサーバーに聞かないため）
+                  subtitle: 'Googleカレンダー連携・AIアシスタント',
+                  onTap: () => openPaywall(context),
+                ),
               ],
             ),
             const SectionLabel(
@@ -131,6 +151,22 @@ class SettingsScreen extends ConsumerWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: neo.subtle),
               ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                TextButton(
+                  key: const ValueKey('settings-terms'),
+                  onPressed: () => openUrl(context, Env.termsUrl),
+                  child: const Text('利用規約'),
+                ),
+                TextButton(
+                  key: const ValueKey('settings-privacy'),
+                  onPressed: () => openUrl(context, Env.privacyPolicyUrl),
+                  child: const Text('プライバシーポリシー'),
+                ),
+              ],
             ),
           ],
         ),

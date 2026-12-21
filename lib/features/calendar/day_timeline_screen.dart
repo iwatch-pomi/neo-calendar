@@ -13,6 +13,7 @@ import '../addons/addon.dart';
 import '../addons/addon_registry.dart';
 import '../addons/ai/ai_home_card.dart';
 import '../addons/ai/ai_models.dart';
+import '../addons/google_calendar/google_all_day.dart';
 import '../addons/shift/shift_addon.dart';
 import '../search/search_screen.dart';
 import '../todo/schedule_todo_sheet.dart';
@@ -130,6 +131,8 @@ class DayTimelineScreen extends ConsumerWidget {
             ),
             const WeekStrip(),
             const SizedBox(height: 6),
+            // アドオン「Googleカレンダー連携」：終日の予定
+            AllDayStrip(day: day),
             _InboxNudge(day: day, blocks: blocks, now: now),
             // アドオン「AIアシスタント」：おすすめと「AIで更新」
             if (ref.watch(addonIsEnabledProvider(aiAddonId)))

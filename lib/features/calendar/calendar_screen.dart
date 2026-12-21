@@ -8,6 +8,7 @@ import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../addons/addon_registry.dart';
+import '../addons/google_calendar/google_all_day.dart';
 import '../home_shell.dart';
 import 'block_editor.dart';
 import 'week_view.dart';
@@ -113,6 +114,7 @@ class _MonthView extends ConsumerWidget {
     final dayBlocks = blocks
         .where((b) => b.overlaps(selected, addDays(selected, 1)))
         .toList();
+    final allDay = ref.watch(googleAllDayOnProvider(selected));
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
@@ -161,7 +163,7 @@ class _MonthView extends ConsumerWidget {
         Divider(height: 1, color: neo.line),
         SectionLabel(
           formatDay(selected),
-          count: dayBlocks.length,
+          count: dayBlocks.length + allDay.length,
           trailing: TextButton(
             style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
             onPressed: () =>
@@ -169,7 +171,11 @@ class _MonthView extends ConsumerWidget {
             child: const Text('この日を開く ›'),
           ),
         ),
-        if (dayBlocks.isEmpty)
+        AllDayStrip(
+          day: selected,
+          padding: const EdgeInsets.fromLTRB(4, 0, 0, 8),
+        ),
+        if (dayBlocks.isEmpty && allDay.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
             child: Text(
@@ -239,6 +245,7 @@ class _MonthCell extends ConsumerWidget {
     final mine = blocks.where((b) => b.overlaps(day, addDays(day, 1)));
     final hasFixed = mine.any((b) => b.isFixed);
     final hasFlex = mine.any((b) => b.isFlex);
+    final hasAllDay = ref.watch(googleAllDayOnProvider(day)).isNotEmpty;
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -277,9 +284,11 @@ class _MonthCell extends ConsumerWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (hasFixed) _dot(neo.blockMark(true)),
+                if (hasAllDay) _dot(neo.blockMark(true)),
+                if (hasFixed && !hasAllDay) _dot(neo.blockMark(true)),
                 if (hasFlex) _dot(neo.blockMark(false)),
-                if (!hasFixed && !hasFlex) _dot(Colors.transparent),
+                if (!hasFixed && !hasFlex && !hasAllDay)
+                  _dot(Colors.transparent),
               ],
             ),
           ],

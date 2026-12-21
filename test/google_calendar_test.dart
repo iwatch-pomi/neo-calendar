@@ -10,6 +10,7 @@ import 'package:neo_calendar/data/models.dart';
 import 'package:neo_calendar/data/providers.dart';
 import 'package:neo_calendar/features/addons/ai/ai_models.dart';
 import 'package:neo_calendar/features/addons/ai/ai_providers.dart';
+import 'package:neo_calendar/features/addons/google_calendar/google_all_day.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_controller.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_remote.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_sync.dart';
@@ -150,7 +151,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Google の予定の読み取り', () {
-    test('時間指定の予定は取り込み、終日・削除済みの予定は除く', () {
+    test('時間指定の予定と終日の予定を読み分け、削除済みの予定は除く', () {
       final timed = HttpGoogleCalendarRemote.parseEvent('me', {
         'id': 'a',
         'status': 'confirmed',
@@ -162,14 +163,25 @@ void main() {
       expect(timed.end.difference(timed.start), const Duration(minutes: 90));
       expect(timed.start.isUtc, isFalse);
 
-      expect(
-        HttpGoogleCalendarRemote.parseEvent('me', {
-          'id': 'b',
-          'start': {'date': '2026-12-01'},
-          'end': {'date': '2026-12-02'},
-        }),
-        isNull,
-      );
+      expect(timed.allDay, isFalse);
+
+      // 終日の予定：終わりの日付は含まない（12/1〜12/2 の2日間）
+      final allDay = HttpGoogleCalendarRemote.parseEvent('me', {
+        'id': 'b',
+        'summary': '学会',
+        'start': {'date': '2026-12-01'},
+        'end': {'date': '2026-12-03'},
+      });
+      expect(allDay!.allDay, isTrue);
+      expect(allDay.start, DateTime(2026, 12, 1));
+      expect(allDay.end, DateTime(2026, 12, 3));
+      final a = AllDayEvent.fromGEvent(allDay);
+      expect(a.isOn(DateTime(2026, 12, 2, 15)), isTrue);
+      expect(a.isOn(DateTime(2026, 12, 3)), isFalse);
+      final back = AllDayEvent.fromMap(a.toMap())!;
+      expect(back.start, a.start);
+      expect(back.end, a.end);
+      expect(back.title, '学会');
       expect(
         HttpGoogleCalendarRemote.parseEvent('me', {
           'id': 'c',
@@ -637,6 +649,45 @@ void main() {
       await controller.syncNow();
       expect((await byId('m')).externalId, 'new0');
       expect((await all()).length, 2);
+    });
+
+    test('終日の予定は予定にせず、日付の上に出すために残す', () async {
+      remote.events['me']!.add(
+        GEvent(
+          id: 'd1',
+          calendarId: 'me',
+          title: '学会',
+          start: DateTime(2026, 12, 1),
+          end: DateTime(2026, 12, 3),
+          allDay: true,
+        ),
+      );
+      // 取り込まない設定のカレンダーの終日の予定は出さない
+      remote.events['other'] = [
+        GEvent(
+          id: 'd2',
+          calendarId: 'other',
+          title: '祝日',
+          start: DateTime(2026, 12, 1),
+          end: DateTime(2026, 12, 2),
+          allDay: true,
+        ),
+      ];
+      final controller = container.read(googleCalendarControllerProvider);
+      expect(await controller.syncNow(), 1);
+      expect((await all()).map((b) => b.title), ['定例会議']);
+      await pumpEventQueue();
+
+      expect(container.read(googleAllDayOnProvider(t(0))).map((e) => e.title), [
+        '学会',
+      ]);
+      expect(container.read(googleAllDayOnProvider(t(0, 0, 2))), hasLength(1));
+      expect(container.read(googleAllDayOnProvider(t(0, 0, 3))), isEmpty);
+
+      // 接続を解除すると消える
+      await controller.disconnect();
+      await pumpEventQueue();
+      expect(container.read(googleAllDayEventsProvider), isEmpty);
     });
 
     test('接続を解除すると、取り込んだ予定は消え、追加した予定は残る', () async {

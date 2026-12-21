@@ -58,6 +58,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   bool _busy = false;
   bool _interrupt = false;
 
+  /// 下のタブから開いていて、データを送ることに同意しなかった。
+  bool _declined = false;
+
   @override
   void initState() {
     super.initState();
@@ -74,9 +77,16 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
 
   Future<void> _start() async {
     if (!await ensureAiConsent(context, ref)) {
-      if (mounted) Navigator.of(context).pop();
+      if (!mounted) return;
+      // 画面として開いたときは閉じる。下のタブのときは、同意の案内を出す
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        setState(() => _declined = true);
+      }
       return;
     }
+    if (_declined) setState(() => _declined = false);
     try {
       final history = await ref.read(aiStoreProvider).recentMessages();
       _entries.addAll([
@@ -195,6 +205,32 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     final status = ref.watch(aiStatusProvider);
     final config = ref.watch(aiConfigProvider);
     final plan = status.value?.plan ?? AiPlan.none;
+
+    if (_declined) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('AIアシスタント')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'AIアシスタントを使うには、予定などを AI の処理のために送ることへの同意が必要です。',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: neo.subtle, height: 1.6),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _start,
+                  child: const Text('内容を確認する'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(

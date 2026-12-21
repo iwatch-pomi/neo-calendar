@@ -47,9 +47,13 @@ Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref) async {
   return true;
 }
 
-Future<void> openPaywall(BuildContext context) =>
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const AiPaywallScreen()));
+/// 有料プランの画面を開く。[initial] は最初に選んでおくプラン。
+Future<void> openPaywall(BuildContext context, {AiPlan? initial}) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AiPaywallScreen(initial: initial),
+      ),
+    );
 
 final _offersProvider = FutureProvider.autoDispose<List<PlanOffer>>(
   (ref) => ref.read(billingServiceProvider).offers(),
@@ -57,14 +61,17 @@ final _offersProvider = FutureProvider.autoDispose<List<PlanOffer>>(
 
 /// 有料プランの選択と購入。
 class AiPaywallScreen extends ConsumerStatefulWidget {
-  const AiPaywallScreen({super.key});
+  const AiPaywallScreen({super.key, this.initial});
+
+  /// 最初に選んでおくプラン（なければおすすめのプラン）。
+  final AiPlan? initial;
 
   @override
   ConsumerState<AiPaywallScreen> createState() => _AiPaywallScreenState();
 }
 
 class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
-  AiPlan _selected = AiPlan.recommended;
+  late AiPlan _selected = widget.initial ?? AiPlan.recommended;
   bool _busy = false;
 
   Future<void> _run(Future<void> Function() action, String done) async {
@@ -185,10 +192,12 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
             alignment: WrapAlignment.center,
             children: [
               TextButton(
+                key: const ValueKey('paywall-terms'),
                 onPressed: () => openUrl(context, Env.termsUrl),
                 child: const Text('利用規約（EULA）'),
               ),
               TextButton(
+                key: const ValueKey('paywall-privacy'),
                 onPressed: () => openUrl(context, Env.privacyPolicyUrl),
                 child: const Text('プライバシーポリシー'),
               ),

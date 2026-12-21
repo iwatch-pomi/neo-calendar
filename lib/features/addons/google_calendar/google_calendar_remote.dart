@@ -19,7 +19,9 @@ class GCalendar {
   final bool writable;
 }
 
-/// Googleカレンダーの時間指定のある予定（終日の予定は扱わない）。
+/// Googleカレンダーの予定。
+///
+/// 終日の予定（[allDay]）は、[start] がその日の0時、[end] が最後の日の翌日0時。
 class GEvent {
   const GEvent({
     required this.id,
@@ -29,6 +31,7 @@ class GEvent {
     required this.end,
     this.description = '',
     this.neoBlockId,
+    this.allDay = false,
   });
 
   final String id;
@@ -37,6 +40,7 @@ class GEvent {
   final DateTime start;
   final DateTime end;
   final String description;
+  final bool allDay;
 
   /// ラボカレから追加した予定なら、元の予定（ブロック）の ID。
   final String? neoBlockId;
@@ -64,7 +68,7 @@ class GoogleCalendarException implements Exception {
 abstract class GoogleCalendarRemote {
   Future<List<GCalendar>> listCalendars();
 
-  /// [from]〜[to] に重なる、時間指定のある予定（繰り返しは1回ずつに展開）。
+  /// [from]〜[to] に重なる予定（終日の予定も含む。繰り返しは1回ずつに展開）。
   Future<List<GEvent>> listEvents(
     String calendarId,
     DateTime from,
@@ -190,22 +194,53 @@ class HttpGoogleCalendarRemote implements GoogleCalendarRemote {
     return result;
   }
 
-  /// APIの予定を [GEvent] にする。削除済み・終日の予定は null。
+  /// APIの予定を [GEvent] にする。削除済みの予定は null。
   static GEvent? parseEvent(String calendarId, Map<String, dynamic> m) {
     if (m['status'] == 'cancelled') return null;
-    final start = (m['start'] as Map?)?['dateTime'] as String?;
-    final end = (m['end'] as Map?)?['dateTime'] as String?;
-    if (start == null || end == null) return null; // 終日の予定
+    final startMap = m['start'] as Map?;
+    final endMap = m['end'] as Map?;
     final private = (m['extendedProperties'] as Map?)?['private'] as Map?;
+    final id = m['id'] as String;
+    final title = (m['summary'] as String?) ?? '（タイトルなし）';
+    final description = (m['description'] as String?) ?? '';
+
+    final start = startMap?['dateTime'] as String?;
+    final end = endMap?['dateTime'] as String?;
+    if (start != null && end != null) {
+      return GEvent(
+        id: id,
+        calendarId: calendarId,
+        title: title,
+        description: description,
+        start: DateTime.parse(start).toLocal(),
+        end: DateTime.parse(end).toLocal(),
+        neoBlockId: private?[neoBlockIdProperty] as String?,
+      );
+    }
+
+    // 終日の予定（日付だけ。終わりの日付は含まない）
+    final startDate = _parseDate(startMap?['date']);
+    if (startDate == null) return null;
+    var endDate = _parseDate(endMap?['date']) ?? startDate;
+    if (!endDate.isAfter(startDate)) {
+      endDate = DateTime(startDate.year, startDate.month, startDate.day + 1);
+    }
     return GEvent(
-      id: m['id'] as String,
+      id: id,
       calendarId: calendarId,
-      title: (m['summary'] as String?) ?? '（タイトルなし）',
-      description: (m['description'] as String?) ?? '',
-      start: DateTime.parse(start).toLocal(),
-      end: DateTime.parse(end).toLocal(),
-      neoBlockId: private?[neoBlockIdProperty] as String?,
+      title: title,
+      description: description,
+      start: startDate,
+      end: endDate,
+      allDay: true,
     );
+  }
+
+  /// "2026-12-01" をその日の0時（端末の時刻）にする。
+  static DateTime? _parseDate(Object? s) {
+    if (s is! String) return null;
+    final d = DateTime.tryParse(s);
+    return d == null ? null : DateTime(d.year, d.month, d.day);
   }
 
   Uri _eventUri(String calendarId, String eventId) => Uri.parse(

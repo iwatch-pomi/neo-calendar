@@ -14,6 +14,7 @@ import '../../../data/models.dart';
 import '../../../data/providers.dart';
 import '../addon_registry.dart';
 import '../ai/ai_providers.dart';
+import 'google_all_day.dart';
 import 'google_calendar_remote.dart';
 import 'google_calendar_sync.dart';
 
@@ -274,7 +275,11 @@ class GoogleCalendarController {
     await ref.read(googleCalendarAuthorizerProvider).disconnect();
     await _removeImported();
     await _unlinkAdded();
-    await _saveConfig({'account': null, 'lastSync': null});
+    await _saveConfig({
+      'account': null,
+      'lastSync': null,
+      allDayConfigKey: null,
+    });
   }
 
   /// ラボカレで作った予定のどれを Google に追加するかを変える。
@@ -396,8 +401,15 @@ class GoogleCalendarController {
         if (b.isExternal && !isImportedFromGoogle(b)) ?b.externalCalendarId,
     };
     final events = <String, List<GEvent>>{};
+    final allDay = <GEvent>[];
     for (final id in fetch) {
-      events[id] = await _remote.listEvents(id, from, to);
+      final list = await _remote.listEvents(id, from, to);
+      // 終日の予定は予定（ブロック）にせず、日付の上に出すために別に残す
+      events[id] = [
+        for (final e in list)
+          if (!e.allDay) e,
+      ];
+      if (selected.contains(id)) allDay.addAll(list.where((e) => e.allDay));
     }
     final changes = planGoogleSync(
       existing: existing,
@@ -409,6 +421,7 @@ class GoogleCalendarController {
     if (!changes.isEmpty) await repo.apply(changes);
     await _saveConfig({
       'lastSync': ref.read(clockProvider)().toIso8601String(),
+      allDayConfigKey: encodeAllDayEvents(allDay),
     });
     return changes.upsertBlocks.length + changes.deleteBlockIds.length;
   }

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neo_calendar/app.dart';
+import 'package:neo_calendar/features/home_shell.dart';
 import 'package:neo_calendar/data/demo_seed.dart';
 import 'package:neo_calendar/data/memory_repository.dart';
 import 'package:neo_calendar/data/models.dart';
@@ -259,13 +260,137 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('取り込むカレンダーを選べます。アプリを開くたびに自動で同期'), findsOneWidget);
 
+    // 有料のアドオンなので、未加入なら有料プランの画面が開き、まだオンにならない
     await tester.tap(find.byKey(const ValueKey('addon-preview-enable')));
+    await tester.pumpAndSettle();
+    expect(find.text('有料プラン'), findsOneWidget);
+    expect(
+      await repo.watchAddonEnabled().first,
+      isNot(containsPair('google_calendar', true)),
+    );
+    // ミニ（最初に選ばれている）に加入すると、そのままオンになる
+    expect(find.text('ミニに加入（¥150/月）'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('ai-purchase')));
     await tester.pumpAndSettle();
     expect(
       await repo.watchAddonEnabled().first,
       containsPair('google_calendar', true),
     );
     expect(find.text('開く'), findsOneWidget);
+  });
+
+  testWidgets('有料のアドオンは、未加入ならスイッチを入れずに有料プランの画面を開く', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('アドオン'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('addon-switch-ai_assistant')),
+      300,
+      scrollable: _addonList,
+    );
+    await tester.tap(find.byKey(const ValueKey('addon-switch-ai_assistant')));
+    await tester.pumpAndSettle();
+    expect(find.text('有料プラン'), findsOneWidget);
+    expect(find.text('ライトに加入（¥480/月）'), findsOneWidget);
+
+    // 加入せずに戻ると、オフのまま。下のタブも増えない
+    Navigator.of(tester.element(find.text('有料プラン'))).pop();
+    await tester.pumpAndSettle();
+    expect(
+      await repo.watchAddonEnabled().first,
+      isNot(containsPair('ai_assistant', true)),
+    );
+    expect(find.byKey(const ValueKey('tab-${HomeTab.ai}')), findsNothing);
+  });
+
+  testWidgets('AIアシスタントをオンにすると、下のタブに AI が増える', (tester) async {
+    await pumpApp(
+      tester,
+      setup: (repo) async {
+        await repo.setAddonEnabled('ai_assistant', true);
+        await repo.setAddonConfig('ai_assistant', {'consent': true});
+      },
+    );
+    expect(find.byKey(const ValueKey('tab-${HomeTab.ai}')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tab-${HomeTab.ai}')));
+    await tester.pumpAndSettle();
+    expect(find.text('AIアシスタント'), findsWidgets);
+    // 未加入なので、加入への案内が出る
+    expect(find.byKey(const ValueKey('ai-open-paywall')), findsOneWidget);
+
+    // オフにすると、タブは消えてホームに戻る
+    await repo.setAddonEnabled('ai_assistant', false);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tab-${HomeTab.ai}')), findsNothing);
+    expect(find.text('研究室ミーティング'), findsOneWidget);
+  });
+
+  testWidgets('Googleカレンダーの終日の予定は、ホームとカレンダーの日付の上に出る', (tester) async {
+    await pumpApp(
+      tester,
+      setup: (repo) async {
+        await repo.setAddonEnabled('google_calendar', true);
+        await repo.setAddonConfig('google_calendar', {
+          'account': 'me@example.com',
+          'allDay': [
+            {
+              'id': 'd1',
+              'c': 'me',
+              't': '学会',
+              's': '2026-12-01',
+              'e': '2026-12-03',
+            },
+            {
+              'id': 'd2',
+              'c': 'me',
+              't': '来週の休み',
+              's': '2026-12-08',
+              'e': '2026-12-09',
+            },
+          ],
+        });
+      },
+    );
+    expect(find.byKey(const ValueKey('all-day-strip')), findsOneWidget);
+    expect(find.text('学会'), findsOneWidget);
+    expect(find.text('来週の休み'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('all-day-d1')));
+    await tester.pumpAndSettle();
+    expect(find.text('12月1日(火)〜12月2日(水)（終日）'), findsOneWidget);
+    await tester.tap(find.text('閉じる'));
+    await tester.pumpAndSettle();
+
+    // カレンダー（月）でも、選んだ日の上に出る
+    await tester.tap(find.text('カレンダー'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('all-day-d1')), findsOneWidget);
+  });
+
+  testWidgets('設定から有料プランの画面を開け、利用規約とプライバシーポリシーがある', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('設定'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('settings-privacy')),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.byKey(const ValueKey('settings-terms')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('settings-plan')),
+      -300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.byKey(const ValueKey('settings-plan')));
+    await tester.pumpAndSettle();
+    expect(find.text('有料プラン'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('paywall-privacy')),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.byKey(const ValueKey('paywall-terms')), findsOneWidget);
   });
 
   testWidgets('培養管理：系統ツリーから継代すると、次回継代がずらせない予定になる', (tester) async {

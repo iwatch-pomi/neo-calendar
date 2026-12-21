@@ -15,6 +15,8 @@ class AiAssistantAddon extends CalendarAddon {
   @override
   String get name => 'AIアシスタント';
   @override
+  AiPlan? get requiredPlan => AiPlan.plus;
+  @override
   String get tagline => '話すだけで予定を組み立てる（有料）';
   @override
   String get description =>

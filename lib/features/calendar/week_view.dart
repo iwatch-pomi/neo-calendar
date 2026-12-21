@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../core/time_utils.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../addons/google_calendar/google_all_day.dart';
 import '../home_shell.dart';
 
 /// 週ビュー：7日分を俯瞰する簡易表示。日付をタップするとその日のタイムラインへ。
@@ -29,6 +30,8 @@ class WeekView extends ConsumerWidget {
         ref.watch(rangeBlocksProvider((start, end))).value ?? const <Block>[];
     final now = ref.watch(nowTickerProvider).value ?? ref.read(clockProvider)();
     final days = [for (var i = 0; i < 7; i++) addDays(start, i)];
+    // アドオン「Googleカレンダー連携」：終日の予定（週に1つもなければ行を出さない）
+    final allDay = [for (final d in days) ref.watch(googleAllDayOnProvider(d))];
 
     return Column(
       children: [
@@ -76,6 +79,61 @@ class WeekView extends ConsumerWidget {
               ),
           ],
         ),
+        if (allDay.any((l) => l.isNotEmpty))
+          Padding(
+            key: const ValueKey('week-all-day'),
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 36,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      '終日',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 10, color: neo.subtle),
+                    ),
+                  ),
+                ),
+                for (final list in allDay)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 1),
+                      child: Column(
+                        children: [
+                          for (final e in list.take(2))
+                            Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(bottom: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 3,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: neo.primarySoft,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                e.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.clip,
+                                style: TextStyle(fontSize: 10, color: neo.ink),
+                              ),
+                            ),
+                          if (list.length > 2)
+                            Text(
+                              '+${list.length - 2}',
+                              style: TextStyle(fontSize: 10, color: neo.subtle),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         Divider(height: 1, color: neo.grid),
         Expanded(
           child: SingleChildScrollView(

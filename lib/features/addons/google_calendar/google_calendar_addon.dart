@@ -26,6 +26,8 @@ class GoogleCalendarAddon extends CalendarAddon {
   @override
   String get name => 'Googleカレンダー連携';
   @override
+  AiPlan? get requiredPlan => AiPlan.mini;
+  @override
   String get tagline => 'Googleの予定を取り込んで同期（有料）';
   @override
   String get description =>
@@ -285,7 +287,7 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
           [
             if (config.lastSync != null)
               '最終同期：${formatDateTime(config.lastSync!)}',
-            '過去1週間〜2か月先の、時間の決まった予定を取り込みます（終日の予定は除く）。',
+            '過去1週間〜2か月先の予定を取り込みます。終日の予定は、日付の上に「終日」として表示します。',
             kIsWeb
                 ? 'ページを開いたときにも自動で同期します。Googleの確認は1時間ほどで切れるので、そのときは画面の上の「Googleと同期する」を押してください。'
                 : 'アプリを開いたとき・アプリに戻ったときにも自動で同期します。',

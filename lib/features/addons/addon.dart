@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'ai/ai_models.dart';
+
 /// タイムラインの「＋」メニューにアドオンが追加する操作。
 class QuickAction {
   const QuickAction({
@@ -51,6 +53,14 @@ abstract class CalendarAddon {
 
   /// まだユーザーが有効／無効を選んでいないときに有効とみなすか。
   bool get defaultEnabled => false;
+
+  /// オンにするのに必要な有料プラン（無料のアドオンは null）。
+  /// 加入していないときにオンにしようとすると、有料プランの画面を開く。
+  AiPlan? get requiredPlan => null;
+
+  /// [plan] でこのアドオンを使えるか。
+  bool availableOn(AiPlan plan) =>
+      requiredPlan == null || plan.index >= requiredPlan!.index;
 
   /// アドオンの専用画面。
   Widget buildHome(BuildContext context);

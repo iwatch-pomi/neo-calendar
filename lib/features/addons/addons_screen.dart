@@ -6,6 +6,7 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
 import 'addon.dart';
+import 'addon_switch.dart';
 import 'addon_request_screen.dart';
 import 'addon_registry.dart';
 
@@ -110,9 +111,9 @@ class _AddonRow extends ConsumerWidget {
                 ),
               ),
               Switch(
+                key: ValueKey('addon-switch-${addon.id}'),
                 value: enabled,
-                onChanged: (v) =>
-                    ref.read(repositoryProvider).setAddonEnabled(addon.id, v),
+                onChanged: (v) => setAddonOn(context, ref, addon, v),
               ),
             ],
           ),
@@ -301,10 +302,8 @@ class _AddonPreviewScreenState extends ConsumerState<AddonPreviewScreen> {
                   : FilledButton(
                       key: const ValueKey('addon-preview-enable'),
                       onPressed: () async {
-                        await ref
-                            .read(repositoryProvider)
-                            .setAddonEnabled(addon.id, true);
-                        if (context.mounted) {
+                        final on = await setAddonOn(context, ref, addon, true);
+                        if (on && context.mounted) {
                           showMessage(context, '${addon.name}をオンにしました');
                         }
                       },
