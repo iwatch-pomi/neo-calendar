@@ -1,8 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// リリース用の署名（アップロード鍵）。
+// - Codemagic：Code signing identities に登録したキーストアを android_signing で指定すると、
+//   CM_KEYSTORE_PATH などの環境変数が入る（codemagic.yaml）。
+// - 手元：android/key.properties（storeFile・storePassword・keyAlias・keyPassword）。リポジトリには入れない。
+val keyProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val releaseStoreFile: String? =
+    System.getenv("CM_KEYSTORE_PATH") ?: keyProperties.getProperty("storeFile")
 
 android {
     namespace = "com.iwatchsan.neocalendar"
@@ -17,7 +30,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Google Play のアプリの ID（iPhone 版の Bundle ID と同じ）。公開したあとは変えられない
         applicationId = "com.iwatchsan.neocalendar"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -31,11 +44,25 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword =
+                    System.getenv("CM_KEYSTORE_PASSWORD") ?: keyProperties.getProperty("storePassword")
+                keyAlias = System.getenv("CM_KEY_ALIAS") ?: keyProperties.getProperty("keyAlias")
+                keyPassword =
+                    System.getenv("CM_KEY_PASSWORD") ?: keyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // アップロード鍵がなければ、手元で試せるようデバッグ用の鍵で署名する（Google Play には出せない）
+            signingConfig =
+                if (releaseStoreFile != null) signingConfigs.getByName("release")
+                else signingConfigs.getByName("debug")
         }
     }
 }

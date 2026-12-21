@@ -1,11 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_platform.dart';
 import 'undo.dart';
 
 /// URL をブラウザなどで開く。開けなければメッセージを出す。
+///
+/// Android ではいつものブラウザ（Chrome など）で開く。アドオンストアの
+/// 「ラボカレで〜」を押すとアプリが前に出てくるので、アプリの中のブラウザが残らない。
 Future<void> openUrl(BuildContext context, String url) async {
-  if (url.isEmpty || !await launchUrl(Uri.parse(url))) {
+  final mode = AppPlatform.current == AppPlatform.android
+      ? LaunchMode.externalApplication
+      : LaunchMode.platformDefault;
+  if (url.isEmpty || !await launchUrl(Uri.parse(url), mode: mode)) {
     if (context.mounted) showMessage(context, 'ページを開けませんでした');
   }
 }

@@ -1,17 +1,37 @@
-// プライバシーポリシー（docs/privacy-policy.md）を、ストアのページ store/public/privacy.html にする。
+// プライバシーポリシー（docs/privacy-policy.md）・利用規約（docs/terms.md）・
+// アカウント削除の案内（docs/delete-account.md）を、ストアのページ（privacy.html など）にする。
 // firebase deploy の前に自動で動く（firebase.json の hosting.predeploy）。
 // 手で動かすとき：node store/scripts/build-privacy.mjs
 //
-// 元の文章は docs/privacy-policy.md だけ。ここで HTML を書き足さないこと。
-// 使える書き方：見出し（# ## ###。末尾の {#id} でページ内リンクの行き先にできる）、段落、箇条書き（- ）、表、**太字**、[リンク](URL)、`コード`。
+// 元の文章は docs の .md だけ。ここで HTML を書き足さないこと。
+// 使える書き方：見出し（# ## ###。末尾の {#id} でページ内リンクの行き先にできる）、
+// リンクは https・mailto・ページ内（#id）・同じサイトのページ（privacy.html など）、段落、箇条書き（- ）、表、**太字**、[リンク](URL)、`コード`。
 // 文中のメールアドレスと https の URL は、そのままリンクになる。
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const source = join(root, 'docs', 'privacy-policy.md');
-const target = join(root, 'store', 'public', 'privacy.html');
+const pages = [
+  {
+    source: join(root, 'docs', 'privacy-policy.md'),
+    target: join(root, 'store', 'public', 'privacy.html'),
+    description: 'ラボカレ（LabCale）のプライバシーポリシー / Privacy Policy',
+    done: 'プライバシーポリシーを作りました → store/public/privacy.html',
+  },
+  {
+    source: join(root, 'docs', 'delete-account.md'),
+    target: join(root, 'store', 'public', 'delete-account.html'),
+    description: 'ラボカレ（LabCale）のアカウントとデータの削除 / Delete your account',
+    done: 'アカウント削除の案内を作りました → store/public/delete-account.html',
+  },
+  {
+    source: join(root, 'docs', 'terms.md'),
+    target: join(root, 'store', 'public', 'terms.html'),
+    description: 'ラボカレ（LabCale）の利用規約 / Terms of Use',
+    done: '利用規約を作りました → store/public/terms.html',
+  },
+];
 
 const escape = (s) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -20,7 +40,7 @@ const escape = (s) =>
 function inline(text) {
   const parts = [];
   const pattern =
-    /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+|#[\w-]+)\)|`([^`]+)`|(https?:\/\/[^\s）)、。]+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
+    /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+|#[\w-]+|[\w-]+\.html(?:#[\w-]+)?)\)|`([^`]+)`|(https?:\/\/[^\s）)、。]+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
   let last = 0;
   for (const m of text.matchAll(pattern)) {
     parts.push(escape(text.slice(last, m.index)));
@@ -102,21 +122,21 @@ function render(markdown) {
   return out.join('\n');
 }
 
-function page(markdown) {
-  const title = /^#\s+(.*)$/m.exec(markdown)?.[1] ?? 'プライバシーポリシー';
+function page(markdown, description) {
+  const title = (/^#\s+(.*)$/m.exec(markdown)?.[1] ?? 'ラボカレ').replace(/\s+\{#[\w-]+\}$/, '');
   return `<!doctype html>
 <html lang="ja">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#18A783">
-  <meta name="description" content="ラボカレ（LabCale）のプライバシーポリシー / Privacy Policy">
+  <meta name="description" content="${escape(description)}">
   <link rel="icon" href="favicon.png">
   <title>${escape(title)}</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- docs/privacy-policy.md から store/scripts/build-privacy.mjs で作ったページ。直接は編集しない -->
+  <!-- docs の .md から store/scripts/build-privacy.mjs で作ったページ。直接は編集しない -->
   <header class="top">
     <div class="wrap">
       <a class="logo" href="./"><img class="logo-mark" src="logo.png" alt=""><span>ラボカレ<small>アドオンストア</small></span></a>
@@ -137,11 +157,15 @@ ${render(markdown)}
 `;
 }
 
-// Windows のメモ帳で保存したときの BOM を外す
-const markdown = readFileSync(source, 'utf8').replace(/^\uFEFF/, '');
-writeFileSync(target, page(markdown));
-console.log('プライバシーポリシーを作りました → store/public/privacy.html');
-if (markdown.includes('連絡先を記入')) {
+let privacy = '';
+for (const { source, target, description, done } of pages) {
+  // Windows のメモ帳で保存したときの BOM を外す
+  const markdown = readFileSync(source, 'utf8').replace(/^\uFEFF/, '');
+  writeFileSync(target, page(markdown, description));
+  console.log(done);
+  if (target.endsWith('privacy.html')) privacy = markdown;
+}
+if (privacy.includes('連絡先を記入')) {
   console.warn(
     '⚠ docs/privacy-policy.md の「お問い合わせ」に連絡先がまだありません。' +
       'App Store の審査と Google の審査で必要なので、書き足してからもう一度デプロイしてください。',

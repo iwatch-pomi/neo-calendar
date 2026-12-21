@@ -2,7 +2,7 @@
 
 最終更新日：2026年12月21日
 
-ラボカレ（以下「本アプリ」。iPhone 版と Web 版があります）は、利用者の個人情報を次のとおり取り扱います。
+ラボカレ（以下「本アプリ」。iPhone 版・Android 版・Web 版があります）は、利用者の個人情報を次のとおり取り扱います。
 
 English version: [Privacy Policy (English)](#en)
 
@@ -22,7 +22,7 @@ English version: [Privacy Policy (English)](#en)
 予定の通知は、端末の中だけで予約します（通知の設定と予約の内容を外部に送ることはありません）。
 
 本アプリは、位置情報、連絡先、写真、端末内の他のカレンダーには一切アクセスしません。広告やトラッキングのための情報も取得しません。
-有料プランの支払いは Apple の App Store で行われ、本アプリはクレジットカードなどの支払い情報を受け取りません。
+有料プランの支払いは App Store（iPhone 版）または Google Play（Android 版）で行われ、本アプリはクレジットカードなどの支払い情報を受け取りません。
 
 ## 2. 利用目的
 
@@ -42,7 +42,7 @@ English version: [Privacy Policy (English)](#en)
 - Appleでサインイン、Googleでサインインを利用した場合、サインインの処理のために Apple Inc.、Google LLC と情報をやり取りします。
 - AIアシスタントの処理は、Firebase の **Cloud Functions**（東京リージョン）で行います。
 - **AIアシスタントを使うとき**（利用者が同意したときだけ）、依頼の文、予定と ToDo のタイトル・日時（AI が読むのに必要な期間だけ）、AIへのカスタム指示、直近の会話を、AI の処理のために **Anthropic, PBC**（米国。AI「Claude」の提供元）に送ります。送った情報は返事を作るためにだけ使われ、Anthropic の AI の学習には使われません。取り扱いは [Anthropic のプライバシーポリシー](https://www.anthropic.com/legal/privacy) をご覧ください。同意はアプリの「AIアシスタントの設定」でいつでも取り消せます。
-- 有料プランの購入・契約状態の管理には **RevenueCat, Inc.**（米国）を使います。RevenueCat には、本アプリのユーザーID と App Store の購入情報が送られます（メールアドレスや予定は送りません）。取り扱いは [RevenueCat のプライバシーポリシー](https://www.revenuecat.com/privacy) をご覧ください。
+- 有料プランの購入・契約状態の管理には **RevenueCat, Inc.**（米国）を使います。RevenueCat には、本アプリのユーザーID と、App Store・Google Play の購入情報が送られます（メールアドレスや予定は送りません）。取り扱いは [RevenueCat のプライバシーポリシー](https://www.revenuecat.com/privacy) をご覧ください。
 - アドオンストア（Webサイト）から予定パックや着せかえを追加するとき、本アプリはストアにその名前（ID）だけを送って中身を受け取ります。ユーザーID、メールアドレス、予定は送りません。ストアは Firebase Hosting で公開しています。
 - 法令に基づく場合を除き、利用者の同意なく第三者に提供することはありません。
 - 情報を販売したり、広告に利用したりすることはありません。
@@ -73,7 +73,7 @@ Google アカウントのメールアドレスは、どのアカウントに接�
 ### 4-3. 保存
 
 - 取り込んだ予定（タイトル・日時・説明）と、接続したアカウントのメールアドレス、選んだカレンダーの ID は、利用者の複数の端末で同じ予定を表示するために、利用者のアカウントのデータとして Cloud Firestore に保存します。通信と保存はどちらも暗号化され、利用者本人だけが読み書きできるようアクセスを制限しています。
-- Google のアクセストークンは、端末（iPhone では Google のサインイン機能、Web 版ではブラウザ）の中だけで扱い、本アプリのサーバーには送りません。本アプリのサーバーが Google API にアクセスすることはありません。
+- Google のアクセストークンは、端末（iPhone・Android では Google のサインイン機能、Web 版ではブラウザ）の中だけで扱い、本アプリのサーバーには送りません。本アプリのサーバーが Google API にアクセスすることはありません。
 
 ### 4-4. 共有
 
@@ -92,7 +92,7 @@ Google アカウントのメールアドレスは、どのアカウントに接�
 
 - 情報は、利用者がアカウントを削除するまで保存します。
 - 本アプリの **設定 → アカウントを削除** から、いつでもアカウントとすべてのデータ（予定・タスク・設定・Googleカレンダーから取り込んだ予定・AIのチャット履歴・AIの利用量とプランの記録・送ったアドオンの要望）を削除できます。削除したデータは元に戻せません。
-- 有料プランの契約は、アカウントを削除しても自動では解約されません。iPhone の「設定」＞ Apple ID ＞「サブスクリプション」から解約してください。
+- 有料プランの契約は、アカウントを削除しても自動では解約されません。iPhone では「設定」＞ Apple ID ＞「サブスクリプション」、Android では Google Play ストアの「お支払いと定期購入」＞「定期購入」から解約してください。
 - Anthropic に送った情報は、Anthropic の定める保存期間が過ぎると削除されます。
 - Appleでサインインを利用していた場合、アカウント削除と同時に Apple との連携も解除します。
 
@@ -116,7 +116,7 @@ Google アカウントのメールアドレスは、どのアカウントに接�
 
 Last updated: December 21, 2026
 
-LabCale (ラボカレ, "the App", available for iPhone and on the web) is a schedule app for university lab members. This policy explains what information the App collects and how it is used. The Japanese version above and this English version have the same content.
+LabCale (ラボカレ, "the App", available for iPhone, Android and the web) is a schedule app for university lab members. This policy explains what information the App collects and how it is used. The Japanese version above and this English version have the same content.
 
 ## 1. Information we collect
 
@@ -133,7 +133,7 @@ LabCale (ラボカレ, "the App", available for iPhone and on the web) is a sche
 
 Event notifications are scheduled only on your device and are never sent anywhere.
 
-The App does not access your location, contacts, photos, or other calendars on your device, and does not collect information for advertising or tracking. Subscriptions are paid through Apple's App Store; the App never receives credit card or other payment details.
+The App does not access your location, contacts, photos, or other calendars on your device, and does not collect information for advertising or tracking. Subscriptions are paid through the App Store (iPhone) or Google Play (Android); the App never receives credit card or other payment details.
 
 ## 2. How we use information
 
@@ -153,7 +153,7 @@ We do not use information for any other purpose.
 - If you use Sign in with Apple or Sign in with Google, information is exchanged with Apple Inc. or Google LLC to sign you in.
 - AI Assistant requests are processed in Firebase **Cloud Functions** (Tokyo region).
 - **When you use the AI Assistant** (only after you agree), your request, the titles and times of your events and to-dos (only the period the AI needs), your custom instructions, and the recent conversation are sent to **Anthropic, PBC** (USA, provider of the AI "Claude") to generate a reply. This data is used only to generate the reply and is not used to train Anthropic's models. See the [Anthropic Privacy Policy](https://www.anthropic.com/legal/privacy). You can withdraw consent at any time in the AI Assistant settings.
-- Subscriptions are managed with **RevenueCat, Inc.** (USA). RevenueCat receives your user ID and App Store purchase information (not your email address or events). See the [RevenueCat Privacy Policy](https://www.revenuecat.com/privacy).
+- Subscriptions are managed with **RevenueCat, Inc.** (USA). RevenueCat receives your user ID and App Store or Google Play purchase information (not your email address or events). See the [RevenueCat Privacy Policy](https://www.revenuecat.com/privacy).
 - When you add an event pack or theme from the add-on store website, the App sends only its name (ID) to the store to download it. Your user ID, email address and events are not sent. The store is hosted on Firebase Hosting.
 - We do not share information with third parties without your consent, except as required by law.
 - We never sell information or use it for advertising.
@@ -184,7 +184,7 @@ The email address of the Google account is used only to show which account is co
 ### 4-3. Storage
 
 - Imported events (title, time, description), the connected account's email address and the IDs of the calendars you chose are stored in Cloud Firestore as part of your account data, so that the same events appear on all your devices. Data is encrypted in transit and at rest, and access is restricted so that only you can read and write it.
-- Google access tokens stay on your device (handled by Google Sign-In on iPhone, or by your browser on the web) and are never sent to the App's servers. The App's servers never call Google APIs.
+- Google access tokens stay on your device (handled by Google Sign-In on iPhone and Android, or by your browser on the web) and are never sent to the App's servers. The App's servers never call Google APIs.
 
 ### 4-4. Sharing
 
@@ -203,7 +203,7 @@ The email address of the Google account is used only to show which account is co
 
 - Information is kept until you delete your account.
 - You can delete your account and all data (events, tasks, settings, events imported from Google Calendar, AI chat history, AI usage and plan records, and add-on requests you sent) at any time from **Settings → Delete account** in the App. Deleted data cannot be restored.
-- Deleting your account does not cancel your subscription. Cancel it in iPhone Settings > Apple ID > Subscriptions.
+- Deleting your account does not cancel your subscription. Cancel it in iPhone Settings > Apple ID > Subscriptions, or on Android in the Google Play Store under Payments & subscriptions > Subscriptions.
 - Data sent to Anthropic is deleted after Anthropic's retention period.
 - If you used Sign in with Apple, the link with Apple is also revoked when you delete your account.
 

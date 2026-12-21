@@ -1,6 +1,7 @@
 {
   "appName": "ラボカレ",
   "appStoreUrl": "",
+  "googlePlayUrl": "",
   "addons": [
     {
       "id": "auto_shift",

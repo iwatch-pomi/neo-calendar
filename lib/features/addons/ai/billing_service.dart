@@ -3,13 +3,13 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 
 import 'ai_models.dart';
 
-/// App Store で売っているプランの1つ。
+/// App Store・Google Play で売っているプランの1つ。
 class PlanOffer {
   const PlanOffer({required this.plan, required this.priceLabel, this.package});
 
   final AiPlan plan;
 
-  /// App Store の値段（例：「¥480」）。
+  /// ストアの値段（例：「¥480」）。
   final String priceLabel;
 
   /// RevenueCat のパッケージ（デモ・テストでは null）。
@@ -27,7 +27,7 @@ class BillingException implements Exception {
   String toString() => message;
 }
 
-/// 有料プランの購入（App Store のアプリ内課金）。購入・解約・更新は RevenueCat が管理する。
+/// 有料プランの購入（App Store・Google Play のアプリ内課金）。購入・解約・更新は RevenueCat が管理する。
 /// どのプランが有効かは、アプリではなくサーバーが RevenueCat に問い合わせて決める。
 abstract class BillingService {
   /// 購入できるプラン（安い順）。
@@ -134,8 +134,8 @@ class RevenueCatBillingService implements BillingService {
   });
 }
 
-/// Web 版：購入はできない（App Store のアプリ内課金は iPhone だけ）。
-/// iPhone で加入したプランは、サーバーが同じアカウントで確認するので Web でも使える。
+/// Web 版：購入はできない（アプリ内課金はスマホのアプリだけ）。
+/// スマホのアプリで加入したプランは、サーバーが同じアカウントで確認するので Web でも使える。
 class WebBillingService implements BillingService {
   const WebBillingService();
 
@@ -159,7 +159,7 @@ class WebBillingService implements BillingService {
 
 /// Web 版で有料プランについて伝える文言。
 const webPurchaseMessage =
-    '有料プランには、iPhone アプリ（App Store）から加入できます。'
+    '有料プランには、iPhone アプリ（App Store）か Android アプリ（Google Play）から加入できます。'
     '加入すると、同じアカウントでサインインした Web 版でも使えます。';
 
 /// デモモード・テスト：購入すると、すぐそのプランになる。

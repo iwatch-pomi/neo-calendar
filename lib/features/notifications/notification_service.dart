@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:ui' show Color;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +72,8 @@ class LocalNotificationService implements NotificationService {
       channelDescription: '予定の時刻や、その少し前に届く通知',
       importance: Importance.high,
       priority: Priority.high,
+      // ステータスバーのアイコンは白一色なので、通知の中ではアプリの色を付ける
+      color: Color(0xFF18A783),
     ),
   );
 
@@ -82,7 +86,8 @@ class LocalNotificationService implements NotificationService {
           requestBadgePermission: false,
           requestSoundPermission: false,
         ),
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        // android/app/src/main/res/drawable/ic_notification.xml（白一色のアイコン）
+        android: AndroidInitializationSettings('@drawable/ic_notification'),
       ),
       onDidReceiveNotificationResponse: (r) {
         final p = r.payload;

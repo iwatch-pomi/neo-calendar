@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_platform.dart';
 import '../../../core/env.dart';
 import '../../../core/open_url.dart';
 import '../../../core/theme.dart';
@@ -179,11 +180,11 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              '・お支払いは Apple ID に請求されます。\n'
-              '・期間の終わる24時間前までに解約しない限り、毎月自動で更新されます。\n'
-              '・解約は iPhone の「設定」＞ Apple ID ＞「サブスクリプション」からできます。\n'
-              '・AI を使える量はプランごとに決まっており、毎日0時・毎月1日に戻ります。\n'
-              '・ミニは Googleカレンダー連携だけのプランです（AIアシスタントは使えません）。',
+              [
+                ...AppPlatform.current.billingNotes,
+                'AI を使える量はプランごとに決まっており、毎日0時・毎月1日に戻ります。',
+                'ミニは Googleカレンダー連携だけのプランです（AIアシスタントは使えません）。',
+              ].map((t) => '・$t').join('\n'),
               style: TextStyle(color: neo.subtle, fontSize: 11.5, height: 1.6),
             ),
           ],
@@ -194,7 +195,11 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
               TextButton(
                 key: const ValueKey('paywall-terms'),
                 onPressed: () => openUrl(context, Env.termsUrl),
-                child: const Text('利用規約（EULA）'),
+                child: Text(
+                  AppPlatform.current == AppPlatform.ios
+                      ? '利用規約（EULA）'
+                      : '利用規約',
+                ),
               ),
               TextButton(
                 key: const ValueKey('paywall-privacy'),

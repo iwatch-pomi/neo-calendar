@@ -41,9 +41,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     }
   }
 
+  // Android では、Apple の画面がブラウザで開く（iPhone で作ったアカウントにも入れるように）
   bool get _showApple =>
       kIsWeb ||
       defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.macOS;
 
   @override

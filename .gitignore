@@ -57,3 +57,5 @@ firebase_app_id_file.json
 store/public/img/
 # docs/privacy-policy.md から作る（store/scripts/build-privacy.mjs）
 store/public/privacy.html
+store/public/terms.html
+store/public/delete-account.html

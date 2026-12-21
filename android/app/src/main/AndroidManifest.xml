@@ -1,7 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- 予定の通知（flutter_local_notifications）：再起動後の予約し直しと、時刻ぴったりの通知（カレンダーアプリ） -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Android 13 以降：カレンダーアプリとして、時刻ぴったりの通知を使う（Play Console で申告が要る） -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <!-- Android 12・12L では、こちらで同じことをする -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
     <application
         android:label="ラボカレ"
         android:name="${applicationName}"

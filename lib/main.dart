@@ -29,10 +29,13 @@ Future<void> main() async {
       // Web：ビルド時に渡した設定を使う（なければデモモード）。
       // iOS：ビルド時に渡した設定（Codemagic の環境変数）を優先し、
       // なければ ios/Runner/GoogleService-Info.plist を読む。
-      // Android：android/app/google-services.json を読む。
+      // Android：ビルド時に渡した設定を使う（なければデモモード）。
       final options = kIsWeb
           ? (Env.webFirebaseOptions ??
                 (throw StateError('Web 版の Firebase 設定がありません')))
+          : defaultTargetPlatform == TargetPlatform.android
+          ? (Env.androidFirebaseOptions ??
+                (throw StateError('Android 版の Firebase 設定がありません')))
           : defaultTargetPlatform == TargetPlatform.iOS
           ? Env.iosFirebaseOptions
           : null;

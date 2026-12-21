@@ -47,7 +47,7 @@ firebase deploy --only hosting
 
 ### App Store のボタン
 
-アプリを公開したら、`store/public/catalog.json` の `appStoreUrl` に App Store のページの URL を入れて、もう一度デプロイしてください。
+アプリを公開したら、`store/public/catalog.json` の `appStoreUrl` に App Store のページの URL を（Android 版は `googlePlayUrl` に Google Play のページの URL を）入れて、もう一度デプロイしてください。
 空のあいだは「App Store で公開予定」と出ます。
 
 ## 予定パックを足す

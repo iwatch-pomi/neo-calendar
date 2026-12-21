@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/app_platform.dart';
 import '../../../core/env.dart';
 import '../../../data/models.dart';
 import '../../../data/providers.dart';
@@ -43,11 +44,14 @@ final billingServiceProvider = Provider<BillingService>((ref) {
       },
     );
   }
-  // Web では購入できない（iPhone で加入したプランは Web でも使える）
+  // Web では購入できない（スマホのアプリで加入したプランは Web でも使える）
   if (kIsWeb) return const WebBillingService();
   final user = ref.watch(currentUserProvider).value;
   return RevenueCatBillingService(
-    apiKey: Env.revenueCatIosApiKey,
+    // App Store と Google Play で、RevenueCat の公開 API キーが別になる
+    apiKey: AppPlatform.current == AppPlatform.android
+        ? Env.revenueCatAndroidApiKey
+        : Env.revenueCatIosApiKey,
     uid: user?.uid ?? '',
   );
 });

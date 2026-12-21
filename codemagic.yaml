@@ -22,6 +22,16 @@
 #      GOOGLE_WEB_CLIENT_ID          … Google Cloud の「ウェブ クライアント」の ID（Googleカレンダー連携用）
 #      FIREBASE_SERVICE_ACCOUNT_JSON … Firebase Hosting に公開するためのサービスアカウントの鍵（Secure にする）
 #      WEB_HOSTING_SITE              … （なくてもよい）公開先の Hosting のサイト ID。空なら labcale
+#
+#   Android 版（下の android-aab・android-google-play）で追加するもの（docs/android-setup.md）：
+#      FIREBASE_ANDROID_API_KEY      … google-services.json の client.api_key.current_key
+#      FIREBASE_ANDROID_APP_ID       … 同 client.client_info.mobilesdk_app_id
+#      GOOGLE_WEB_CLIENT_ID          … Web 版と同じ（Android の Googleでサインインにも使う）
+#      REVENUECAT_ANDROID_API_KEY    … RevenueCat の Android 用の公開 API キー（goog_ で始まる）
+#      GCLOUD_SERVICE_ACCOUNT_CREDENTIALS … （android-google-play だけ）Google Play に送るための
+#                                      サービスアカウントの鍵（JSON。Secure にする）
+#   キーストア（アップロード鍵）は Codemagic の Code signing identities → Android keystores に
+#   「neocalendar_upload」という名前で登録する。
 
 workflows:
   ios-testflight:
@@ -156,3 +166,76 @@ workflows:
 
     artifacts:
       - build/web/**
+
+  # Android 版：Google Play に出すための AAB を作る（ダウンロードして Play Console に手でアップロードする）。
+  # 最初の1回は、Google Play の決まりで手でアップロードする必要がある。
+  android-aab: &android
+    name: Android → AAB
+    max_build_duration: 60
+    # 無料プランで使えるのは Mac だけ（Mac でも Android 版をビルドできる）
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      java: 21
+      groups:
+        - neocalendar
+      android_signing:
+        - neocalendar_upload
+    scripts:
+      - name: 設定の確認
+        script: |
+          # Firebase の設定がないと、アプリがデモモードで起動してしまうので止める
+          for v in FIREBASE_ANDROID_API_KEY FIREBASE_ANDROID_APP_ID FIREBASE_PROJECT_ID \
+                   FIREBASE_MESSAGING_SENDER_ID GOOGLE_WEB_CLIENT_ID CM_KEYSTORE_PATH; do
+            if [ -z "${!v}" ]; then
+              echo "環境変数 $v が設定されていません（グループ neocalendar と、キーストア neocalendar_upload を確認）"
+              exit 1
+            fi
+          done
+
+      - name: パッケージを取得
+        script: flutter pub get
+
+      - name: テスト
+        script: flutter test
+
+      - name: AAB をビルド
+        script: |
+          # バージョンコード：Google Play にある最新 + 1。分からなければ Codemagic のビルド番号
+          LATEST=0
+          if [ -n "$GCLOUD_SERVICE_ACCOUNT_CREDENTIALS" ]; then
+            LATEST=$(google-play get-latest-build-number --package-name com.iwatchsan.neocalendar 2>/dev/null || echo 0)
+          fi
+          CODE=$((LATEST + 1))
+          if [ "$CODE" -le "$BUILD_NUMBER" ]; then CODE=$BUILD_NUMBER; fi
+          flutter build appbundle --release \
+            --build-number=$CODE \
+            --dart-define=FIREBASE_ANDROID_API_KEY="$FIREBASE_ANDROID_API_KEY" \
+            --dart-define=FIREBASE_ANDROID_APP_ID="$FIREBASE_ANDROID_APP_ID" \
+            --dart-define=FIREBASE_MESSAGING_SENDER_ID="$FIREBASE_MESSAGING_SENDER_ID" \
+            --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" \
+            --dart-define=FIREBASE_STORAGE_BUCKET="$FIREBASE_STORAGE_BUCKET" \
+            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
+            --dart-define=REVENUECAT_ANDROID_API_KEY="${REVENUECAT_ANDROID_API_KEY:-}" \
+            --dart-define=PRIVACY_POLICY_URL="${PRIVACY_POLICY_URL:-}" \
+            --dart-define=ADDON_STORE_URL="${ADDON_STORE_URL:-}"
+
+      - name: 署名の SHA-1 を表示（Google Cloud の Android クライアントに登録する）
+        script: |
+          keytool -list -v -keystore "$CM_KEYSTORE_PATH" -alias "$CM_KEY_ALIAS" \
+            -storepass "$CM_KEYSTORE_PASSWORD" | grep -E "SHA1|SHA-1" || true
+
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+
+  # 2回目からは、こちらで Google Play の「内部テスト」へ自動で送れる
+  # （GCLOUD_SERVICE_ACCOUNT_CREDENTIALS が必要。docs/android-setup.md の手順8）。
+  android-google-play:
+    <<: *android
+    name: Android → Google Play（内部テスト）
+    publishing:
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+        # 下書きとして送る（Play Console で内容を確かめてから公開する）
+        submit_as_draft: true

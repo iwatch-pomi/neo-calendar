@@ -239,8 +239,12 @@ iOS の Firebase 設定は `GoogleService-Info.plist` をリポジトリに置�
 ビルドと公開は Codemagic のワークフロー **Web → Firebase Hosting**（`codemagic.yaml`、設定は `firebase.web.json`）で行います。
 準備の手順は [docs/web-setup.md](docs/web-setup.md) にあります。
 
-## Android 版（今後）
-同じコードのまま動きます。追加で必要なのは次のとおりです。
-- `google-services.json` の配置（`flutterfire configure` で自動）
-- Google サインイン用に、デバッグ／リリース鍵の SHA-1 を Firebase に登録
-- Android での Appleサインイン（Web フロー）の設定
+## Android 版
+Codemagic のワークフロー **Android → AAB** で、Google Play に出す AAB を作ります（Mac も Android Studio もいりません）。
+- Firebase の設定は、iPhone 版と同じくビルド時に渡します（`FIREBASE_ANDROID_API_KEY`・`FIREBASE_ANDROID_APP_ID`）。`google-services.json` はリポジトリに入れません。
+- Googleでサインインは、ウェブ クライアントの ID（`GOOGLE_WEB_CLIENT_ID`）と、署名の SHA-1 の登録で動きます。
+- Appleでサインインは、ブラウザで Apple の画面が開きます（iPhone で作ったアカウントにも入れます）。
+- 有料プランは Google Play の定期購入（RevenueCat の `REVENUECAT_ANDROID_API_KEY`）。iPhone で入ったプランも同じアカウントなら使えます。
+- ホーム画面のアイコンの切り替えは iPhone だけです。
+
+準備から公開までの手順は [docs/android-setup.md](docs/android-setup.md)、ストアに載せる文章と画像は [docs/googleplay/](docs/googleplay/listing.md) にあります。

@@ -104,11 +104,19 @@ function themeMock(t, big = false) {
   );
 }
 
+/** この端末で開くストア（Android なら Google Play、それ以外は App Store）。 */
+function storeFor(catalog) {
+  return isAndroid()
+    ? { name: 'Google Play', url: catalog.googlePlayUrl }
+    : { name: 'App Store', url: catalog.appStoreUrl };
+}
+
 function appStoreButton(catalog) {
-  if (!catalog.appStoreUrl) {
-    return el('span', { class: 'btn ghost', 'aria-disabled': 'true', text: 'App Store で公開予定' });
+  const store = storeFor(catalog);
+  if (!store.url) {
+    return el('span', { class: 'btn ghost', 'aria-disabled': 'true', text: `${store.name} で公開予定` });
   }
-  return el('a', { class: 'btn ghost', href: catalog.appStoreUrl, rel: 'noopener', text: 'App Store で入手' });
+  return el('a', { class: 'btn ghost', href: store.url, rel: 'noopener', text: `${store.name} で入手` });
 }
 
 function openInApp(path, label) {
@@ -131,7 +139,11 @@ function showSentNotice() {
       { class: 'sent-box' },
       el('div', { class: 'sent-check', 'aria-hidden': 'true', text: '✓' }),
       el('h2', { id: 'sent-title', text: 'ラボカレに送りました！' }),
-      el('p', { text: '左上の × を押してアプリに戻ってください。' }),
+      el('p', {
+        text: isAndroid()
+          ? 'ラボカレが開かないときは、アプリを開いてください。'
+          : '左上の × を押してアプリに戻ってください。',
+      }),
       el('p', { class: 'sent-sub', text: 'アプリに出ている確認のボタンを押すと、すぐに使えるようになります。' }),
       close,
     ),
@@ -143,6 +155,10 @@ function showSentNotice() {
   close.focus();
 }
 
+function isAndroid() {
+  return /Android/i.test(navigator.userAgent);
+}
+
 function isMobile() {
   return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 }
@@ -152,13 +168,14 @@ function appNote() {
     class: 'note',
     text: isMobile()
       ? 'ラボカレが入っていると、アプリが開いて追加の確認が出ます。'
-      : 'ラボカレを入れた iPhone でこのページを開くと、アプリに追加できます。',
+      : 'ラボカレを入れたスマホでこのページを開くと、アプリに追加できます。',
   });
 }
 
 function header(catalog) {
-  const get = catalog.appStoreUrl
-    ? el('a', { class: 'get', href: catalog.appStoreUrl, rel: 'noopener', text: 'アプリを入手' })
+  const store = storeFor(catalog);
+  const get = store.url
+    ? el('a', { class: 'get', href: store.url, rel: 'noopener', text: 'アプリを入手' })
     : null;
   return el(
     'header',
@@ -187,7 +204,13 @@ function footer() {
       { class: 'wrap' },
       el('p', { text: '有料のアドオンは、アプリの中のプランで使えるようになります。このサイトでは購入できません。' }),
       el('p', { text: '予定パックと着せかえは無料です。予定パックは「複数予定の一括登録」に、着せかえは「着せかえ」に追加されます。' }),
-      el('p', {}, el('a', { class: 'policy-link', href: 'privacy.html', text: 'プライバシーポリシー' })),
+      el(
+        'p',
+        {},
+        el('a', { class: 'policy-link', href: 'privacy.html', text: 'プライバシーポリシー' }),
+        ' ・ ',
+        el('a', { class: 'policy-link', href: 'terms.html', text: '利用規約' }),
+      ),
       el('p', { text: '© ラボカレ' }),
     ),
   );

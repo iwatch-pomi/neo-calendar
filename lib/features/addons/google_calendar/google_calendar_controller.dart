@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_platform.dart';
 import '../../../core/env.dart';
 import '../../../core/google_sign_in_init.dart';
 import '../../../core/messenger.dart';
@@ -93,12 +94,13 @@ final googleCalendarConfigProvider = Provider<GoogleCalendarConfig>((ref) {
   return GoogleCalendarConfig.fromMap(all[googleCalendarAddonId]);
 });
 
-/// この端末でGoogleカレンダー連携を使えるか（iPhone版・Web版で、クライアントIDが設定済み）。
+/// この端末でGoogleカレンダー連携を使えるか（iPhone版・Android版・Web版で、クライアントIDが設定済み）。
 final googleCalendarSupportedProvider = Provider<bool>(
-  (ref) => kIsWeb
-      ? Env.googleWebClientId.isNotEmpty
-      : defaultTargetPlatform == TargetPlatform.iOS &&
-            Env.googleIosClientId.isNotEmpty,
+  (ref) => switch (AppPlatform.current) {
+    AppPlatform.ios => Env.googleIosClientId.isNotEmpty,
+    // Android も Web と同じウェブ クライアントの ID を使う
+    AppPlatform.android || AppPlatform.web => Env.googleWebClientId.isNotEmpty,
+  },
 );
 
 /// Web 版で、Google の確認（アクセストークン）を取り直す必要があるか。
@@ -120,7 +122,7 @@ final googleCalendarEntitledProvider = Provider<bool>(
   (ref) => ref.watch(aiStatusProvider).value?.plan.hasGoogleCalendar ?? false,
 );
 
-/// 自動同期・Googleへの反映をしてよいか（iPhone版・アドオンが有効・接続済み・有料プラン）。
+/// 自動同期・Googleへの反映をしてよいか（使える端末・アドオンが有効・接続済み・有料プラン）。
 /// 接続していない人には、プランを問い合わせない。
 final googleCalendarActiveProvider = Provider<bool>(
   (ref) =>
@@ -350,7 +352,7 @@ class GoogleCalendarController {
   }
 
   /// Web で、Google の確認が切れていたら取り直す（ボタンを押したときに呼ぶ）。
-  /// iPhone では何もしない（必要なときに画面を出さずに取り直せる）。
+  /// iPhone・Android では何もしない（必要なときに画面を出さずに取り直せる）。
   Future<void> ensureAuthorized() async {
     final auth = _authorizer;
     if (!auth.needsUserGesture || !config.connected) return;

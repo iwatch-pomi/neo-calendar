@@ -1,5 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 
+import 'app_platform.dart';
+
 /// ビルド時に `--dart-define` で渡す設定（Codemagic の環境変数から渡す）。
 ///
 /// iOS の Firebase 設定は `GoogleService-Info.plist` の値をそのまま使う：
@@ -17,8 +19,16 @@ import 'package:firebase_core/firebase_core.dart';
 /// - `GOOGLE_WEB_CLIENT_ID`   … Google Cloud の「ウェブ クライアント」の ID（Googleカレンダー連携用）
 /// messagingSenderId・projectId・storageBucket は iOS と同じものを使う。
 ///
+/// Android 版の Firebase 設定（Firebase コンソールで追加した「Android アプリ」の値。
+/// google-services.json を開くと書いてある）：
+/// - `FIREBASE_ANDROID_API_KEY` … client.api_key.current_key
+/// - `FIREBASE_ANDROID_APP_ID`  … client.client_info.mobilesdk_app_id
+/// - `GOOGLE_WEB_CLIENT_ID`     … Web 版と同じ。Android の Googleでサインインにも使う
+/// messagingSenderId・projectId・storageBucket は iOS と同じものを使う。
+///
 /// AIアシスタント（有料アドオン）：
 /// - `REVENUECAT_IOS_API_KEY` … RevenueCat の iOS 用の公開 API キー（appl_ で始まる。秘密の鍵ではない）
+/// - `REVENUECAT_ANDROID_API_KEY` … RevenueCat の Android 用の公開 API キー（goog_ で始まる）
 /// - `PRIVACY_POLICY_URL`     … プライバシーポリシーの URL。省くとストアの `/privacy.html` を使う
 ///
 /// アドオンストア（Webサイト。store/ を Firebase Hosting に公開したもの）：
@@ -27,6 +37,9 @@ class Env {
   const Env._();
 
   static const iosBundleId = 'com.iwatchsan.neocalendar';
+
+  /// Android のパッケージ名（Google Play のアプリの ID）。
+  static const androidPackage = 'com.iwatchsan.neocalendar';
 
   static const firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY');
   static const firebaseIosAppId = String.fromEnvironment('FIREBASE_IOS_APP_ID');
@@ -54,8 +67,18 @@ class Env {
     'GOOGLE_WEB_CLIENT_ID',
   );
 
+  static const firebaseAndroidApiKey = String.fromEnvironment(
+    'FIREBASE_ANDROID_API_KEY',
+  );
+  static const firebaseAndroidAppId = String.fromEnvironment(
+    'FIREBASE_ANDROID_APP_ID',
+  );
+
   static const revenueCatIosApiKey = String.fromEnvironment(
     'REVENUECAT_IOS_API_KEY',
+  );
+  static const revenueCatAndroidApiKey = String.fromEnvironment(
+    'REVENUECAT_ANDROID_API_KEY',
   );
   static const _privacyPolicyUrl = String.fromEnvironment('PRIVACY_POLICY_URL');
 
@@ -79,13 +102,41 @@ class Env {
       ? '$addonStoreUrl/privacy.html'
       : '';
 
-  /// 利用規約（Apple の標準の使用許諾契約）。
-  static const termsUrl =
+  /// Apple の標準の使用許諾契約（EULA）。iPhone 版の利用規約。
+  static const appleEulaUrl =
       'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 
-  /// App Store のサブスクリプションの管理画面。
-  static const manageSubscriptionsUrl =
-      'https://apps.apple.com/account/subscriptions';
+  /// 利用規約。iPhone 版は Apple の標準の使用許諾契約、
+  /// Android 版・Web 版はアドオンストアに載せたもの（docs/terms.md から作る `terms.html`）。
+  static String get termsUrl => AppPlatform.current == AppPlatform.ios
+      ? appleEulaUrl
+      : addonStoreUrl.isNotEmpty
+      ? '$addonStoreUrl/terms.html'
+      : appleEulaUrl;
+
+  /// サブスクリプションの管理画面（解約・お支払い）。
+  static String get manageSubscriptionsUrl =>
+      AppPlatform.current == AppPlatform.android
+      ? 'https://play.google.com/store/account/subscriptions?package=$androidPackage'
+      : 'https://apps.apple.com/account/subscriptions';
+
+  /// Android 用の Firebase 設定。渡されていなければ null（デモモードで起動する）。
+  static FirebaseOptions? get androidFirebaseOptions {
+    if (firebaseAndroidApiKey.isEmpty ||
+        firebaseAndroidAppId.isEmpty ||
+        firebaseProjectId.isEmpty) {
+      return null;
+    }
+    return FirebaseOptions(
+      apiKey: firebaseAndroidApiKey,
+      appId: firebaseAndroidAppId,
+      messagingSenderId: firebaseMessagingSenderId,
+      projectId: firebaseProjectId,
+      storageBucket: firebaseStorageBucket.isEmpty
+          ? null
+          : firebaseStorageBucket,
+    );
+  }
 
   /// iOS 用の Firebase 設定。渡されていなければ null（端末内の設定ファイルを使う）。
   static FirebaseOptions? get iosFirebaseOptions {

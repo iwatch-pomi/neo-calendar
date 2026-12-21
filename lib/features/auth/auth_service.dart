@@ -59,7 +59,8 @@ class FirebaseAuthService implements AuthService {
     if (kIsWeb) {
       await _auth.signInWithPopup(provider);
     } else {
-      // iOSではネイティブの「Appleでサインイン」シートが表示される。
+      // iOS ではネイティブの「Appleでサインイン」シート、
+      // Android ではブラウザで Apple の画面が開く（Firebase の Apple の設定にある Services ID を使う）。
       await _auth.signInWithProvider(provider);
     }
   }

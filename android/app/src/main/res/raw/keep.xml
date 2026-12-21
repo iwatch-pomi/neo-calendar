@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- リリースビルドで使っていないように見えるリソースが消されないようにする。
+     通知のアイコン（ic_notification）は Dart から名前で指定するため。 -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_notification" />

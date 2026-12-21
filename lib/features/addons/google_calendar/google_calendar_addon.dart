@@ -134,8 +134,8 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
           margin: const EdgeInsets.only(top: 16),
           child: Text(
             kIsWeb
-                ? 'Web 版の Googleカレンダー連携は、まだ設定が済んでいません。iPhone アプリで使えます。'
-                : 'この機能は iPhone 版で使えます（この画面では Googleアカウントに接続できません）。',
+                ? 'Web 版の Googleカレンダー連携は、まだ設定が済んでいません。スマホのアプリで使えます。'
+                : 'この端末の Googleカレンダー連携は、まだ設定が済んでいません。',
             style: TextStyle(color: neo.subtle),
           ),
         ),

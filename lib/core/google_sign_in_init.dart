@@ -16,5 +16,13 @@ Future<void> ensureGoogleSignInInitialized() {
               Env.googleIosClientId.isNotEmpty
         ? Env.googleIosClientId
         : null,
+    // Android：Firebase に渡す ID トークンの宛先として、ウェブ クライアントの ID が要る
+    // （端末側は、パッケージ名と署名の SHA-1 を登録した「Android」のクライアントで確認される）
+    serverClientId:
+        !kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.android &&
+            Env.googleWebClientId.isNotEmpty
+        ? Env.googleWebClientId
+        : null,
   );
 }
