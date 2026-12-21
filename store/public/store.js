@@ -141,7 +141,7 @@ function header(catalog) {
       el(
         'a',
         { class: 'logo', href: './' },
-        el('span', { class: 'logo-mark', text: 'ラ' }),
+        el('img', { class: 'logo-mark', src: 'logo.png', alt: '' }),
         el('span', {}, 'ラボカレ', el('small', { text: 'アドオンストア' })),
       ),
       el('span', { class: 'spacer' }),

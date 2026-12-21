@@ -110,6 +110,7 @@ function page(markdown) {
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#18A783">
   <meta name="description" content="ラボカレのプライバシーポリシー">
+  <link rel="icon" href="favicon.png">
   <title>${escape(title)}</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -117,7 +118,7 @@ function page(markdown) {
   <!-- docs/privacy-policy.md から store/scripts/build-privacy.mjs で作ったページ。直接は編集しない -->
   <header class="top">
     <div class="wrap">
-      <a class="logo" href="./"><span class="logo-mark">ラ</span><span>ラボカレ<small>アドオンストア</small></span></a>
+      <a class="logo" href="./"><img class="logo-mark" src="logo.png" alt=""><span>ラボカレ<small>アドオンストア</small></span></a>
       <span class="spacer"></span>
     </div>
   </header>
