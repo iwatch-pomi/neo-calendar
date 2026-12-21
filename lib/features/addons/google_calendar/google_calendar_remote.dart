@@ -60,6 +60,9 @@ class GoogleCalendarException implements Exception {
   /// 閲覧だけのカレンダーなど、書き込みが許されていないエラーか。
   bool get forbidden => statusCode == 403;
 
+  /// カレンダーが見つからない（別のアカウントのカレンダー・削除されたカレンダー）。
+  bool get calendarGone => statusCode == 404 || statusCode == 410;
+
   @override
   String toString() => 'GoogleCalendarException($statusCode): $message';
 }

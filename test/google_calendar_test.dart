@@ -31,17 +31,28 @@ class FakeRemote implements GoogleCalendarRemote {
   final Map<String, List<GEvent>> events = {};
   final List<String> calls = [];
 
-  @override
-  Future<List<GCalendar>> listCalendars() async => [
-    const GCalendar(id: 'me', name: 'メイン', primary: true),
+  /// 今つないでいるアカウントのカレンダー。
+  List<GCalendar> calendars = const [
+    GCalendar(id: 'me', name: 'メイン', primary: true),
   ];
+
+  /// true なら、[calendars] に無いカレンダーは Google と同じく Not Found になる。
+  bool strict = false;
+
+  @override
+  Future<List<GCalendar>> listCalendars() async => calendars;
 
   @override
   Future<List<GEvent>> listEvents(
     String calendarId,
     DateTime from,
     DateTime to,
-  ) async => events[calendarId] ?? const [];
+  ) async {
+    if (strict && !calendars.any((c) => c.id == calendarId)) {
+      throw const GoogleCalendarException(404, 'Not Found');
+    }
+    return events[calendarId] ?? const [];
+  }
 
   @override
   Future<void> updateEvent(
@@ -594,6 +605,10 @@ void main() {
       await pumpEventQueue();
       expect(remote.calls, isEmpty);
 
+      remote.calendars = const [
+        GCalendar(id: 'me', name: 'メイン', primary: true),
+        GCalendar(id: 'lab', name: '研究室'),
+      ];
       await controller.setAddFilter(GoogleAddFilter.all);
       await controller.setWriteCalendar('lab');
       await pumpEventQueue();
@@ -706,6 +721,63 @@ void main() {
       expect(left.single.isExternal, isFalse);
       expect(authorizer.calls, ['disconnect']);
       expect(controller.config.connected, isFalse);
+    });
+
+    test('別のアカウントにつなぎ直すと、前のアカウントのカレンダーは使わない', () async {
+      await configure({'addFilter': 'fixed', 'writeCalendar': 'me'});
+      final controller = container.read(googleCalendarControllerProvider);
+      await controller.syncNow();
+      await controller.disconnect();
+      await pumpEventQueue();
+
+      // 別のアカウント：前のカレンダー 'me' は Not Found になる
+      remote
+        ..strict = true
+        ..calendars = const [GCalendar(id: 'you', name: 'メイン', primary: true)]
+        ..events['you'] = [ev('y1', t(13), t(14), cal: 'you', title: 'ゼミ')];
+      await controller.connect();
+      await pumpEventQueue();
+
+      expect(controller.config.calendars, ['you']);
+      expect(controller.config.writeCalendar, isNull);
+      expect((await all()).map((b) => b.title), ['ゼミ']);
+
+      // ラボカレで作った予定は、新しいアカウントのカレンダーに追加する
+      await container
+          .read(calendarActionsProvider)
+          .apply(ChangeSet(upsertBlocks: [mine('m', '打ち合わせ', t(15))]));
+      await pumpEventQueue();
+      expect(remote.calls.last, 'insert you 打ち合わせ 15:0');
+    });
+
+    test('前のアカウントのカレンダーが残っていても、同期は止まらず設定から外す', () async {
+      final controller = container.read(googleCalendarControllerProvider);
+      await controller.syncNow();
+      await container
+          .read(calendarActionsProvider)
+          .apply(ChangeSet(upsertBlocks: [mine('m', '打ち合わせ', t(15))]));
+      // ラボカレから 'me' に追加した予定（つながりあり）
+      await repo.apply(
+        ChangeSet(upsertBlocks: [(await byId('m')).withExternal('me', 'x1')]),
+      );
+      await configure({
+        'account': 'you@example.com',
+        'calendars': ['me', 'you'],
+        'writeCalendar': 'me',
+      });
+      remote
+        ..strict = true
+        ..calendars = const [GCalendar(id: 'you', name: 'メイン', primary: true)]
+        ..events['you'] = [ev('y1', t(13), t(14), cal: 'you', title: 'ゼミ')];
+
+      await controller.syncNow();
+      await pumpEventQueue();
+
+      expect(controller.config.calendars, ['you']);
+      expect(controller.config.writeCalendar, isNull);
+      final left = await all();
+      expect(left.map((b) => b.title).toSet(), {'ゼミ', '打ち合わせ'});
+      expect((await byId('m')).isExternal, isFalse);
     });
 
     test('ラボカレで作った予定は、追加しない設定なら Google に送らない', () async {

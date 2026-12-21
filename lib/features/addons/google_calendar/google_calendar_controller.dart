@@ -252,19 +252,29 @@ class GoogleCalendarController {
         .connect(mode);
     _setWebAuthNeeded(false);
     final calendars = await _remote.listCalendars();
+    final ids = {for (final c in calendars) c.id};
     final primary = calendars.where((c) => c.primary).map((c) => c.id);
+    // 前に別のアカウントで選んだカレンダーは、このアカウントには無いので外す
+    final kept = [
+      for (final id in config.calendars)
+        if (ids.contains(id)) id,
+    ];
+    final writeCalendar = ids.contains(config.writeCalendar)
+        ? config.writeCalendar
+        : null;
     final next = GoogleCalendarConfig(
       // Web ではメールアドレスが分からないので、メインのカレンダーの ID（メールアドレス）にする
       account: email ?? primary.firstOrNull ?? 'Googleアカウント',
-      calendars: config.calendars.isEmpty ? primary.toList() : config.calendars,
+      calendars: kept.isEmpty ? primary.toList() : kept,
       mode: mode,
       addFilter: config.addFilter,
-      writeCalendar: config.writeCalendar,
+      writeCalendar: writeCalendar,
     );
     await _saveConfig({
       'account': next.account,
       'calendars': next.calendars,
       'mode': mode.name,
+      'writeCalendar': writeCalendar,
     });
     await syncNow(using: next);
   }
@@ -311,9 +321,14 @@ class GoogleCalendarController {
     await ensureAuthorized();
     final ids = {...config.calendars};
     selected ? ids.add(calendarId) : ids.remove(calendarId);
+    final c = config;
     final next = GoogleCalendarConfig(
-      account: config.account,
+      account: c.account,
       calendars: ids.toList(),
+      lastSync: c.lastSync,
+      mode: c.mode,
+      addFilter: c.addFilter,
+      writeCalendar: c.writeCalendar,
     );
     await _saveConfig({'calendars': next.calendars});
     await syncNow(using: next);
@@ -402,8 +417,17 @@ class GoogleCalendarController {
     };
     final events = <String, List<GEvent>>{};
     final allDay = <GEvent>[];
+    final missing = <String>{};
     for (final id in fetch) {
-      final list = await _remote.listEvents(id, from, to);
+      final List<GEvent> list;
+      try {
+        list = await _remote.listEvents(id, from, to);
+      } on GoogleCalendarException catch (e) {
+        // アカウントを変えた・カレンダーが消えたなど、もう無いカレンダーは飛ばす
+        if (!e.calendarGone) rethrow;
+        missing.add(id);
+        continue;
+      }
       // 終日の予定は予定（ブロック）にせず、日付の上に出すために別に残す
       events[id] = [
         for (final e in list)
@@ -411,19 +435,52 @@ class GoogleCalendarController {
       ];
       if (selected.contains(id)) allDay.addAll(list.where((e) => e.allDay));
     }
-    final changes = planGoogleSync(
+    selected.removeAll(missing);
+    var changes = planGoogleSync(
       existing: existing,
       events: events,
       selected: selected,
       relink: config.canEdit,
     );
+    if (missing.isNotEmpty) changes = _dropMissing(changes, existing, missing);
     // 取り込みは Google への書き戻しが起きないよう、リポジトリに直接反映する
     if (!changes.isEmpty) await repo.apply(changes);
     await _saveConfig({
       'lastSync': ref.read(clockProvider)().toIso8601String(),
       allDayConfigKey: encodeAllDayEvents(allDay),
+      if (missing.isNotEmpty) ...{
+        'calendars': [
+          for (final id in config.calendars)
+            if (!missing.contains(id)) id,
+        ],
+        if (missing.contains(config.writeCalendar)) 'writeCalendar': null,
+      },
     });
     return changes.upsertBlocks.length + changes.deleteBlockIds.length;
+  }
+
+  /// もう無いカレンダーの予定とのつながりを外す。取り込んだ予定は消し、
+  /// ラボカレで作って追加した予定は残す。
+  ChangeSet _dropMissing(
+    ChangeSet changes,
+    List<Block> existing,
+    Set<String> missing,
+  ) {
+    final deletes = {...changes.deleteBlockIds};
+    final upserts = {for (final b in changes.upsertBlocks) b.id: b};
+    for (final b in existing) {
+      if (!b.isExternal || !missing.contains(b.externalCalendarId)) continue;
+      if (isImportedFromGoogle(b)) {
+        deletes.add(b.id);
+        upserts.remove(b.id);
+      } else if (!deletes.contains(b.id)) {
+        upserts[b.id] = (upserts[b.id] ?? b).withExternal(null, null);
+      }
+    }
+    return ChangeSet(
+      upsertBlocks: upserts.values.toList(),
+      deleteBlockIds: deletes.toList(),
+    );
   }
 
   Future<List<Block>> _allBlocks() {
@@ -598,8 +655,8 @@ class GoogleCalendarController {
   /// 予定を追加するカレンダー（設定がなければ、メインのカレンダー）。
   Future<String> _writeCalendarId() async {
     final chosen = config.writeCalendar;
-    if (chosen != null) return chosen;
     final calendars = await _remote.listCalendars();
+    if (calendars.any((c) => c.id == chosen && c.writable)) return chosen!;
     return (calendars.where((c) => c.primary).firstOrNull ??
             calendars.where((c) => c.writable).first)
         .id;
