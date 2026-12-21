@@ -503,6 +503,9 @@ class _StatusChip extends StatelessWidget {
 }
 
 /// 継代の系統図。元株を上に、継代先を下に枝分かれさせて描く。
+///
+/// 画面の幅に収まらないときは、全体が見えるように縮小する。
+/// 「拡大して見る」で全画面にすると、ピンチで拡大・縮小できる。
 class CultureTree extends StatelessWidget {
   const CultureTree({
     super.key,
@@ -520,15 +523,18 @@ class CultureTree extends StatelessWidget {
   static const nodeHeight = 116.0;
   static const hGap = 10.0;
 
+  /// 葉（子のない培養）の数。横に並ぶカードの数になる。
+  static int leafCount(CultureLine line) => line.nodes
+      .where((n) => !line.nodes.any((k) => k.parentId == n.id))
+      .length;
+
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
     return LayoutBuilder(
       builder: (context, c) {
-        // 画面に収まるならカードを少し細くして全体を見せる。収まらなければ横スクロール
-        final leaves = line.nodes
-            .where((n) => !line.nodes.any((k) => k.parentId == n.id))
-            .length;
+        // まずカードを少し細くして収める。それでも入らなければ全体を縮小する
+        final leaves = leafCount(line);
         final fit = leaves == 0
             ? maxNodeWidth
             : (c.maxWidth - (leaves - 1) * hGap) / leaves;
@@ -539,45 +545,228 @@ class CultureTree extends StatelessWidget {
           nodeHeight: nodeHeight,
           hGap: hGap,
         );
-        final tree = SizedBox(
-          width: layout.width,
-          height: layout.height,
-          child: Stack(
+        final shrunk = layout.width > c.maxWidth;
+        final canvas = _TreeCanvas(
+          line: line,
+          layout: layout,
+          nodeWidth: nodeWidth,
+          selectedId: selectedId,
+          onSelect: onSelect,
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text(
+                  '系統図',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: neo.subtle,
+                  ),
+                ),
+                const Spacer(),
+                TextButton.icon(
+                  key: const ValueKey('culture-tree-zoom'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  onPressed: () => _openZoom(context),
+                  icon: const Icon(Icons.zoom_out_map_rounded, size: 18),
+                  label: const Text('拡大して見る'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: shrunk
+                  ? SizedBox(
+                      key: const ValueKey('culture-tree-fitted'),
+                      width: c.maxWidth,
+                      height: layout.height * c.maxWidth / layout.width,
+                      child: FittedBox(fit: BoxFit.contain, child: canvas),
+                    )
+                  : canvas,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _openZoom(BuildContext context) async {
+    final id = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) =>
+            _CultureTreeZoomScreen(line: line, selectedId: selectedId),
+      ),
+    );
+    final node = line.node(id);
+    if (node != null) onSelect(node);
+  }
+}
+
+/// カードと線を、決まった配置で描く。
+class _TreeCanvas extends StatelessWidget {
+  const _TreeCanvas({
+    required this.line,
+    required this.layout,
+    required this.nodeWidth,
+    required this.selectedId,
+    required this.onSelect,
+  });
+
+  final CultureLine line;
+  final TreeLayout layout;
+  final double nodeWidth;
+  final String? selectedId;
+  final ValueChanged<CultureNode> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: layout.width,
+      height: layout.height,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _EdgePainter(
+                layout: layout,
+                color: context.neo.line,
+                nodeWidth: nodeWidth,
+              ),
+            ),
+          ),
+          for (final n in line.nodes)
+            if (layout.positions[n.id] != null)
+              Positioned(
+                left: layout.positions[n.id]!.$1,
+                top: layout.positions[n.id]!.$2,
+                width: nodeWidth,
+                height: CultureTree.nodeHeight,
+                child: _NodeCard(
+                  key: ValueKey('culture-node-${n.id}'),
+                  node: n,
+                  selected: n.id == selectedId,
+                  onTap: () => onSelect(n),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 系統図の全画面表示。ピンチで拡大・縮小、ドラッグで移動。培養をタップすると選んで戻る。
+class _CultureTreeZoomScreen extends StatefulWidget {
+  const _CultureTreeZoomScreen({required this.line, required this.selectedId});
+
+  final CultureLine line;
+  final String? selectedId;
+
+  @override
+  State<_CultureTreeZoomScreen> createState() => _CultureTreeZoomScreenState();
+}
+
+class _CultureTreeZoomScreenState extends State<_CultureTreeZoomScreen> {
+  static const _margin = 16.0;
+  final _controller = TransformationController();
+  Size? _fittedTo;
+
+  late final TreeLayout _layout = layoutCultureTree(
+    widget.line,
+    nodeWidth: CultureTree.maxNodeWidth,
+    nodeHeight: CultureTree.nodeHeight,
+    hGap: CultureTree.hGap,
+  );
+
+  /// 画面の大きさで、全体が見える倍率。
+  double _fitScale(Size size) {
+    final sx = (size.width - _margin * 2) / _layout.width;
+    final sy = (size.height - _margin * 2) / _layout.height;
+    return [sx, sy, 1.0].reduce((a, b) => a < b ? a : b);
+  }
+
+  /// 全体が見えるように、縮小して真ん中に置く。
+  void _fit(Size size) {
+    final s = _fitScale(size);
+    final dx = (size.width - _layout.width * s) / 2;
+    final dy = (size.height - _layout.height * s) / 2;
+    _controller.value = Matrix4.identity()
+      ..setEntry(0, 0, s)
+      ..setEntry(1, 1, s)
+      ..setEntry(0, 3, dx < _margin ? _margin : dx)
+      ..setEntry(1, 3, dy < _margin ? _margin : dy);
+    _fittedTo = size;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.line.name),
+        actions: [
+          IconButton(
+            key: const ValueKey('culture-tree-fit'),
+            tooltip: '全体を表示',
+            icon: const Icon(Icons.fit_screen_rounded),
+            onPressed: () {
+              final size = _fittedTo;
+              if (size != null) _fit(size);
+            },
+          ),
+        ],
+      ),
+      body: LayoutBuilder(
+        builder: (context, c) {
+          final size = c.biggest;
+          if (_fittedTo != size) _fit(size);
+          final fit = _fitScale(size);
+          return Stack(
             children: [
               Positioned.fill(
-                child: CustomPaint(
-                  painter: _EdgePainter(
-                    layout: layout,
-                    color: neo.line,
-                    nodeWidth: nodeWidth,
+                child: InteractiveViewer(
+                  key: const ValueKey('culture-tree-viewer'),
+                  transformationController: _controller,
+                  constrained: false,
+                  boundaryMargin: EdgeInsets.all(size.longestSide),
+                  minScale: fit * 0.8,
+                  maxScale: 3,
+                  child: _TreeCanvas(
+                    line: widget.line,
+                    layout: _layout,
+                    nodeWidth: CultureTree.maxNodeWidth,
+                    selectedId: widget.selectedId,
+                    onSelect: (n) => Navigator.of(context).pop(n.id),
                   ),
                 ),
               ),
-              for (final n in line.nodes)
-                if (layout.positions[n.id] != null)
-                  Positioned(
-                    left: layout.positions[n.id]!.$1,
-                    top: layout.positions[n.id]!.$2,
-                    width: nodeWidth,
-                    height: nodeHeight,
-                    child: _NodeCard(
-                      key: ValueKey('culture-node-${n.id}'),
-                      node: n,
-                      selected: n.id == selectedId,
-                      onTap: () => onSelect(n),
-                    ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 16 + MediaQuery.paddingOf(context).bottom,
+                child: IgnorePointer(
+                  child: Text(
+                    'ピンチで拡大・縮小／培養をタップすると選べます',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: neo.subtle),
                   ),
+                ),
+              ),
             ],
-          ),
-        );
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: c.maxWidth),
-            child: Center(child: tree),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

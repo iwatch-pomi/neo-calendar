@@ -21,6 +21,8 @@ import 'package:neo_calendar/data/memory_repository.dart';
 import 'package:neo_calendar/data/providers.dart';
 import 'package:neo_calendar/features/addons/ai/ai_models.dart';
 import 'package:neo_calendar/features/addons/ai/ai_providers.dart';
+import 'package:neo_calendar/data/models.dart';
+import 'package:neo_calendar/features/addons/culture/culture_logic.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_controller.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_remote.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_calendar_sync.dart';
@@ -108,6 +110,32 @@ Future<void> main() async {
           },
       ],
     });
+  }
+  // ?culture=wide で、横に広がった継代の系統図の見本を入れる
+  if (Uri.base.queryParameters['culture'] == 'wide') {
+    const id = Uuid();
+    var line = newCultureLine(
+      id: id.v4(),
+      nodeId: id.v4(),
+      name: '培養',
+      firstNodeName: '培養1',
+      vessel: CultureVessel.tube,
+      startedAt: fixedNow,
+      intervalDays: 2,
+    );
+    CultureLine split(CultureLine l, String parent, List<String> names) =>
+        passage(
+          l,
+          l.nodes.firstWhere((n) => n.name == parent).id,
+          children: [for (final n in names) (n, CultureVessel.tube)],
+          at: fixedNow,
+          newId: id.v4,
+        );
+    line = split(line, '培養1', ['継代1', '継代2', '継代3']);
+    line = split(line, '継代1', ['継代4']);
+    line = split(line, '継代4', ['継代5']);
+    line = split(line, '継代5', ['継代6', '継代7', '継代8']);
+    await memory.saveCulture(line);
   }
   await memory.setAddonEnabled(themeAddonId, true);
   var themes = const ThemeSettings();

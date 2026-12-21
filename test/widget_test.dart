@@ -393,6 +393,59 @@ void main() {
     expect(find.byKey(const ValueKey('paywall-terms')), findsOneWidget);
   });
 
+  testWidgets('培養管理：横に広がった系統図は縮小して全体を見せ、全画面で拡大できる', (tester) async {
+    await pumpApp(tester);
+    final seeded = (await repo.watchCultures().first).single;
+    final root = seeded.roots.first;
+    // 1つの培養から8本に継代して、横に広げる
+    await repo.saveCulture(
+      CultureLine(
+        id: seeded.id,
+        name: seeded.name,
+        createdAt: seeded.createdAt,
+        nodes: [
+          root,
+          for (var i = 1; i <= 8; i++)
+            CultureNode(
+              id: 'wide$i',
+              name: '広げた$i',
+              parentId: root.id,
+              startedAt: now,
+            ),
+        ],
+      ),
+    );
+    await tester.tap(find.text('アドオン'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('微生物実験の培養管理'),
+      200,
+      scrollable: _addonList,
+    );
+    await tester.tap(find.text('微生物実験の培養管理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(seeded.name));
+    await tester.pumpAndSettle();
+
+    // 縮小されて、すべての培養が画面の幅に収まる
+    expect(find.byKey(const ValueKey('culture-tree-fitted')), findsOneWidget);
+    final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    for (var i = 1; i <= 8; i++) {
+      final r = tester.getRect(find.byKey(ValueKey('culture-node-wide$i')));
+      expect(r.left, greaterThanOrEqualTo(0));
+      expect(r.right, lessThanOrEqualTo(width));
+    }
+
+    // 全画面で開き、培養をタップすると選んで戻る
+    await tester.tap(find.byKey(const ValueKey('culture-tree-zoom')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('culture-tree-viewer')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('culture-node-wide8')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('culture-tree-viewer')), findsNothing);
+    expect(find.text('広げた8'), findsWidgets);
+  });
+
   testWidgets('培養管理：系統ツリーから継代すると、次回継代がずらせない予定になる', (tester) async {
     await pumpApp(tester);
     await tester.tap(find.text('アドオン'));
