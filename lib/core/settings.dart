@@ -11,13 +11,17 @@ enum HomeView {
   timeline,
 }
 
-/// ホームに出す期間（1日か1ヶ月か）。
+/// ホームに出す期間（1日・1週間・1ヶ月）。
 enum HomeSpan {
-  day('日'),
-  month('月');
+  day('日', '1日'),
+  week('週', '1週間'),
+  month('月', '1ヶ月');
 
-  const HomeSpan(this.label);
+  const HomeSpan(this.label, this.spokenLabel);
   final String label;
+
+  /// 読み上げ用の名前。
+  final String spokenLabel;
 }
 
 /// 端末ごとの表示設定。

@@ -22,6 +22,7 @@ import '../todo/schedule_todo_sheet.dart';
 import 'block_editor.dart';
 import 'calendar_actions.dart';
 import 'shift_bar.dart';
+import 'week_view.dart';
 import 'widgets/day_agenda.dart';
 import 'widgets/day_timeline.dart';
 import 'widgets/month_grid.dart';
@@ -45,6 +46,13 @@ class DayTimelineScreen extends ConsumerWidget {
     final addAt = isToday ? ceilTo(now) : morningOf(day);
     final span = ref.watch(settingsProvider.select((s) => s.homeSpan));
     final monthMode = span == HomeSpan.month;
+    final weekMode = span == HomeSpan.week;
+    // 1日の表示のときだけ出すもの（週の帯・終日・おすすめ・ずらしの操作）
+    final dayMode = span == HomeSpan.day;
+    final firstWeekday = ref.watch(
+      settingsProvider.select((s) => s.firstWeekday),
+    );
+    final thisWeekStart = weekStart(day, firstWeekday: firstWeekday);
     final settings = ref.read(settingsProvider.notifier);
     final locked = ref.watch(blockLockedProvider);
 
@@ -67,7 +75,18 @@ class DayTimelineScreen extends ConsumerWidget {
     }
 
     final Widget body;
-    if (monthMode) {
+    if (weekMode) {
+      body = WeekView(
+        onSwipe: (delta) => dayNotifier.shift(7 * delta),
+        onTapDay: (d) {
+          // 日付を押したら、その日の1日表示へ
+          dayNotifier.set(d);
+          settings.setHomeSpan(HomeSpan.day);
+        },
+        onTapBlock: (b) => showBlockEditor(context, block: b),
+        onTapEmpty: (t) => _showAddMenu(context, ref, dateOnly(t), t),
+      );
+    } else if (monthMode) {
       body = _HomeMonth(
         day: day,
         now: now,
@@ -114,6 +133,10 @@ class DayTimelineScreen extends ConsumerWidget {
     }
 
     final isThisMonth = day.year == now.year && day.month == now.month;
+    final isThisWeek = isSameDay(
+      thisWeekStart,
+      weekStart(now, firstWeekday: firstWeekday),
+    );
     final spanToggle = _SpanToggle(
       span: span,
       onChanged: (s) => settings.setHomeSpan(s),
@@ -122,12 +145,48 @@ class DayTimelineScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        // 1日の表示は読みやすい幅に、1ヶ月の表示は画面いっぱいに使う
+        // 1日の表示は読みやすい幅に、1週間・1ヶ月の表示は画面いっぱいに使う
         child: ReadableWidth(
-          maxWidth: monthMode ? 1400 : 900,
+          maxWidth: dayMode ? 900 : 1400,
           child: Column(
             children: [
-              if (monthMode)
+              if (weekMode)
+                PageHeader(
+                  overline: formatMonth(day),
+                  onOverlineTap: pickDate,
+                  // スマホの幅では「11/30〜12/6」と短く書く
+                  title: formatWeekRange(
+                    thisWeekStart,
+                    short: !Responsive.isWide(context),
+                  ),
+                  titleTrailing: isThisWeek
+                      ? null
+                      : TextButton(
+                          onPressed: dayNotifier.today,
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          child: const Text('今週へ'),
+                        ),
+                  actions: [
+                    spanToggle,
+                    IconButton(
+                      key: const ValueKey('home-week-prev'),
+                      tooltip: '前の週',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.chevron_left_rounded, color: neo.ink),
+                      onPressed: () => dayNotifier.shift(-7),
+                    ),
+                    IconButton(
+                      key: const ValueKey('home-week-next'),
+                      tooltip: '次の週',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.chevron_right_rounded, color: neo.ink),
+                      onPressed: () => dayNotifier.shift(7),
+                    ),
+                  ],
+                )
+              else if (monthMode)
                 PageHeader(
                   overline: '${day.year}年',
                   onOverlineTap: pickDate,
@@ -201,7 +260,7 @@ class DayTimelineScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-              if (!monthMode) ...[
+              if (dayMode) ...[
                 const WeekStrip(),
                 const SizedBox(height: 6),
                 // アドオン「Googleカレンダー連携」：終日の予定
@@ -217,11 +276,11 @@ class DayTimelineScreen extends ConsumerWidget {
         ),
       ),
       // ずらしの操作（アドオン「予定の自動調整」）。今日を表示中だけ出す
-      bottomNavigationBar: !monthMode && shiftDisplay == ShiftDisplay.bar
+      bottomNavigationBar: dayMode && shiftDisplay == ShiftDisplay.bar
           ? ShiftBar(blocks: blocks)
           : null,
       floatingActionButton: _Fabs(
-        showShift: !monthMode && shiftDisplay == ShiftDisplay.fab,
+        showShift: dayMode && shiftDisplay == ShiftDisplay.fab,
         shiftEnabled: pendingFlexCount(blocks, now) > 0,
         onAdd: () => _showAddMenu(context, ref, day, addAt),
       ),
@@ -431,7 +490,7 @@ class _InboxNudge extends ConsumerWidget {
   }
 }
 
-/// ホームの「日｜月」の切り替え。
+/// ホームの「日｜週｜月」の切り替え。
 class _SpanToggle extends StatelessWidget {
   const _SpanToggle({required this.span, required this.onChanged});
   final HomeSpan span;
@@ -467,7 +526,7 @@ class _SpanToggle extends StatelessWidget {
                     ),
                     child: Text(
                       s.label,
-                      semanticsLabel: s == HomeSpan.day ? '1日' : '1ヶ月',
+                      semanticsLabel: s.spokenLabel,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,

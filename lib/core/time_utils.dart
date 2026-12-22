@@ -73,5 +73,16 @@ String formatDayShortWithWeekday(DateTime d) =>
     DateFormat('M/d(E)', 'ja').format(d);
 String formatLongDate(DateTime d) => DateFormat('y年M月d日 EEEE', 'ja').format(d);
 String formatMonth(DateTime d) => '${d.year}年${d.month}月';
+
+/// 週の期間（例：12月1日〜7日、11月30日〜12月6日）。[start] は週の初日。
+/// [short] なら「12/1〜12/7」。
+String formatWeekRange(DateTime start, {bool short = false}) {
+  final end = addDays(start, 6);
+  if (short) return '${start.month}/${start.day}〜${end.month}/${end.day}';
+  return start.month == end.month
+      ? '${start.month}月${start.day}日〜${end.day}日'
+      : '${start.month}月${start.day}日〜${end.month}月${end.day}日';
+}
+
 String formatWeekday(DateTime d) => DateFormat('E', 'ja').format(d);
 String formatDateTime(DateTime d) => DateFormat('M/d(E) H:mm', 'ja').format(d);

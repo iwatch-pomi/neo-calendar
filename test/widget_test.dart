@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:neo_calendar/core/time_utils.dart';
+import 'package:neo_calendar/features/calendar/week_view.dart';
 import 'package:neo_calendar/app.dart';
 import 'package:neo_calendar/features/home_shell.dart';
 import 'package:neo_calendar/data/change_set.dart';
@@ -536,6 +538,110 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-month')), findsNothing);
     expect(find.text('12月4日(金)'), findsOneWidget);
+  });
+
+  testWidgets('ホームを1週間の表示にでき、予定を開く・日付で1日に戻る・前後の週へ動ける', (tester) async {
+    await pumpApp(
+      tester,
+      setup: (repo) async {
+        await repo.apply(
+          ChangeSet(
+            upsertBlocks: [
+              // 朝早い予定（ふだんの 7時より前）→ 時間の軸がそこまで広がる
+              Block(
+                id: 'early',
+                title: '早朝の観察',
+                start: DateTime(2026, 12, 3, 5),
+                end: DateTime(2026, 12, 3, 6),
+                kind: BlockKind.fixed,
+              ),
+              // 同じ時間に重なる2つ → 横に並ぶ
+              Block(
+                id: 'a',
+                title: '実験A',
+                start: DateTime(2026, 12, 4, 13),
+                end: DateTime(2026, 12, 4, 15),
+                kind: BlockKind.flex,
+              ),
+              Block(
+                id: 'b',
+                title: '実験B',
+                start: DateTime(2026, 12, 4, 14),
+                end: DateTime(2026, 12, 4, 16),
+                kind: BlockKind.flex,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    await tester.tap(find.byKey(const ValueKey('home-span-week')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('week-view')), findsOneWidget);
+    // 月曜はじまりの週（11/30〜12/6）
+    expect(find.text('11/30〜12/6'), findsOneWidget);
+    expect(find.byKey(const ValueKey('week-now-line')), findsOneWidget);
+    // 1日の表示だけのもの（週の帯・ずらしの操作）は出さない
+    expect(find.text('遅れた？'), findsNothing);
+
+    // 重なる予定は横に並び、同じ幅になる
+    final a = tester.getRect(find.byKey(const ValueKey('week-block-a')));
+    final b = tester.getRect(find.byKey(const ValueKey('week-block-b')));
+    expect(b.left, greaterThan(a.left));
+    expect(b.width, closeTo(a.width, 0.5));
+
+    // 早朝の予定も時間の軸に入る
+    expect(find.byKey(const ValueKey('week-block-early')), findsOneWidget);
+
+    // 予定を押すと編集が開く
+    await tester.tap(find.byKey(const ValueKey('week-block-a')));
+    await tester.pumpAndSettle();
+    expect(find.text('実験A'), findsWidgets);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-week-next')), findsOneWidget);
+
+    // 次の週・前の週
+    await tester.tap(find.byKey(const ValueKey('home-week-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('12/7〜12/13'), findsOneWidget);
+    expect(find.text('今週へ'), findsOneWidget);
+    await tester.tap(find.text('今週へ'));
+    await tester.pumpAndSettle();
+    expect(find.text('11/30〜12/6'), findsOneWidget);
+
+    // 日付を押すと、その日の1日表示になる
+    await tester.tap(find.byKey(const ValueKey('week-day-12-4')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('week-view')), findsNothing);
+    expect(find.text('12月4日(金)'), findsOneWidget);
+  });
+
+  test('週の表示の時間の軸は、その週の予定に合わせて広がる', () {
+    final start = DateTime(2026, 11, 30);
+    expect(WeekView.hourRange(const [], start), (7, 23));
+    Block at(DateTime s, DateTime e) =>
+        Block(id: '${s.hashCode}', title: 'x', start: s, end: e);
+    expect(
+      WeekView.hourRange([
+        at(DateTime(2026, 12, 1, 5, 30), DateTime(2026, 12, 1, 6)),
+        at(DateTime(2026, 12, 2, 22), DateTime(2026, 12, 2, 23, 30)),
+      ], start),
+      (5, 24),
+    );
+    // 週の外の予定は数えない
+    expect(
+      WeekView.hourRange([
+        at(DateTime(2026, 12, 8, 3), DateTime(2026, 12, 8, 4)),
+      ], start),
+      (7, 23),
+    );
+  });
+
+  test('週の期間の書き方', () {
+    expect(formatWeekRange(DateTime(2026, 12, 7)), '12月7日〜13日');
+    expect(formatWeekRange(DateTime(2026, 11, 30)), '11月30日〜12月6日');
+    expect(formatWeekRange(DateTime(2026, 11, 30), short: true), '11/30〜12/6');
   });
 
   testWidgets('PC など横に広い画面では、タブを左に縦に並べる', (tester) async {
