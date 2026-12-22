@@ -2,6 +2,7 @@
   "appName": "ラボカレ",
   "appStoreUrl": "",
   "googlePlayUrl": "",
+  "webAppUrl": "https://labcale.web.app",
   "addons": [
     {
       "id": "auto_shift",

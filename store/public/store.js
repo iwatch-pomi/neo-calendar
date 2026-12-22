@@ -119,16 +119,37 @@ function appStoreButton(catalog) {
   return el('a', { class: 'btn ghost', href: store.url, rel: 'noopener', text: `${store.name} で入手` });
 }
 
-function openInApp(path, label) {
+/** Web 版のラボカレの URL（末尾の / なし）。なければ空。 */
+function webAppUrl(catalog) {
+  return (catalog.webAppUrl || '').replace(/\/+$/, '');
+}
+
+/** PC などスマホ以外で、Web 版のラボカレに送るか。 */
+function useWebApp(catalog) {
+  return !isMobile() && webAppUrl(catalog) !== '';
+}
+
+/**
+ * ラボカレで開くボタン。スマホはアプリ（neocalendar://）、PC は Web 版（?store=）を開く。
+ * どちらも、アプリで確認のボタンを押すと使えるようになる。
+ */
+function openInApp(path, label, catalog) {
+  if (useWebApp(catalog)) {
+    const href = `${webAppUrl(catalog)}/?store=${encodeURIComponent(path)}`;
+    const link = el('a', { class: 'btn', href, target: '_blank', rel: 'noopener', 'data-web-link': '' }, label);
+    link.addEventListener('click', () => setTimeout(() => showSentNotice('web'), 300));
+    return link;
+  }
   const link = el('a', { class: 'btn', href: APP_SCHEME + path, 'data-app-link': '' }, label);
   // アプリに切り替わったことが分かるように、押したあとで次にすることを出す
   link.addEventListener('click', () => {
-    if (isMobile()) setTimeout(showSentNotice, 700);
+    if (isMobile()) setTimeout(() => showSentNotice('app'), 700);
   });
   return link;
 }
 
-function showSentNotice() {
+function showSentNotice(target) {
+  const web = target === 'web';
   if (document.querySelector('.sent-notice')) return;
   const close = el('button', { class: 'btn', type: 'button', text: 'OK' });
   const notice = el(
@@ -138,13 +159,20 @@ function showSentNotice() {
       'div',
       { class: 'sent-box' },
       el('div', { class: 'sent-check', 'aria-hidden': 'true', text: '✓' }),
-      el('h2', { id: 'sent-title', text: 'ラボカレに送りました！' }),
+      el('h2', { id: 'sent-title', text: web ? 'Web 版で開きました！' : 'ラボカレに送りました！' }),
       el('p', {
-        text: isAndroid()
-          ? 'ラボカレが開かないときは、アプリを開いてください。'
-          : '左上の × を押してアプリに戻ってください。',
+        text: web
+          ? '新しく開いたタブに切り替えてください。'
+          : isAndroid()
+            ? 'ラボカレが開かないときは、アプリを開いてください。'
+            : '左上の × を押してアプリに戻ってください。',
       }),
-      el('p', { class: 'sent-sub', text: 'アプリに出ている確認のボタンを押すと、すぐに使えるようになります。' }),
+      el('p', {
+        class: 'sent-sub',
+        text: web
+          ? '出ている確認のボタンを押すと、すぐに使えるようになります（サインインしていないときは、サインインのあとに出ます）。'
+          : 'アプリに出ている確認のボタンを押すと、すぐに使えるようになります。',
+      }),
       close,
     ),
   );
@@ -163,12 +191,14 @@ function isMobile() {
   return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 }
 
-function appNote() {
+function appNote(catalog) {
   return el('p', {
     class: 'note',
     text: isMobile()
       ? 'ラボカレが入っていると、アプリが開いて追加の確認が出ます。'
-      : 'ラボカレを入れたスマホでこのページを開くと、アプリに追加できます。',
+      : useWebApp(catalog)
+        ? 'Web 版のラボカレが開いて、追加の確認が出ます。スマホのアプリに追加するときは、スマホでこのページを開いてください。'
+        : 'ラボカレを入れたスマホでこのページを開くと、アプリに追加できます。',
   });
 }
 
@@ -401,8 +431,8 @@ async function renderAddon(root) {
         ),
       ),
       el('p', { class: 'desc', text: addon.description }),
-      el('div', { class: 'actions' }, openInApp(`addon/${addon.id}`, 'ラボカレで追加'), appStoreButton(catalog)),
-      appNote(),
+      el('div', { class: 'actions' }, openInApp(`addon/${addon.id}`, 'ラボカレで追加', catalog), appStoreButton(catalog)),
+      appNote(catalog),
       addon.paid
         ? el('p', { class: 'note', text: '有料のアドオンです。アプリでオンにしたあと、アプリの中でプランを選んで使えます。' })
         : null,
@@ -461,8 +491,8 @@ async function renderPack(root) {
         el('span', {}, el('span', { class: 'dot fixed', style: 'display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--fixed)' }), 'ずらせない予定'),
       ),
       el('p', { class: 'desc', text: pack.description }),
-      el('div', { class: 'actions' }, openInApp(`pack/${pack.id}`, 'ラボカレに追加'), appStoreButton(catalog)),
-      appNote(),
+      el('div', { class: 'actions' }, openInApp(`pack/${pack.id}`, 'ラボカレに追加', catalog), appStoreButton(catalog)),
+      appNote(catalog),
       el('p', { class: 'note', text: '時刻は開始からの時間です。カレンダーに入れるときに開始の日時を選びます。' }),
     ),
   );
@@ -498,16 +528,23 @@ async function renderTheme(root) {
       ),
       themeMock(theme, true),
       el('p', { class: 'desc', text: theme.description }),
-      el('div', { class: 'actions' }, themedButton(openInApp(`theme/${theme.id}`, 'ラボカレで着せかえる'), theme.primary), appStoreButton(catalog)),
-      appNote(),
+      el('div', { class: 'actions' }, themedButton(openInApp(`theme/${theme.id}`, 'ラボカレで着せかえる', catalog), theme.primary), appStoreButton(catalog)),
+      appNote(catalog),
       el('p', { class: 'note', text: 'アドオン「着せかえ」で、角の丸みや予定の見た目はあとから変えられます。' }),
       icon
         ? el(
             'div',
             { class: 'pair' },
             el('img', { src: icon.img, alt: '', width: 56, height: 56 }),
-            el('div', {}, el('strong', { text: `アイコンもおそろいに` }), el('p', { class: 'note', text: 'iPhone のホーム画面のアイコンを変えます。' })),
-            el('a', { class: 'btn ghost', href: `${APP_SCHEME}icon/${icon.id}`, text: 'アイコンを変える' }),
+            el(
+              'div',
+              {},
+              el('strong', { text: `アイコンもおそろいに` }),
+              el('p', { class: 'note', text: isMobile() ? 'ホーム画面のアイコンを変えます。' : 'スマホのアプリで、ホーム画面のアイコンを変えられます。' }),
+            ),
+            isMobile()
+              ? el('a', { class: 'btn ghost', href: `${APP_SCHEME}icon/${icon.id}`, text: 'アイコンを変える' })
+              : el('span', { class: 'btn ghost', 'aria-disabled': 'true', text: 'スマホで変えられます' }),
           )
         : null,
     ),

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/page_url/page_url.dart';
 import '../../../core/theme.dart';
 import '../../../core/time_utils.dart';
 import '../../../core/undo.dart';
@@ -79,6 +80,24 @@ StoreLink? parseStoreLink(Uri uri) {
   };
 }
 
+/// Web 版：ストアのページから開いたときの行き先。
+/// ストアは `https://<Web版>/?store=theme/<着せかえID>` のように、アプリのリンクと同じ形を `store` に入れて開く。
+/// アイコンの変更はスマホのアプリだけなので、Web では受け付けない。
+StoreLink? parseWebStoreLink(Uri page) {
+  final value = page.queryParameters['store'];
+  if (value == null || value.isEmpty || value.length > 100) return null;
+  final link = parseStoreLink(Uri(scheme: 'neocalendar', path: '/$value'));
+  return link is IconLink ? null : link;
+}
+
+/// Web 版で、このページを開いた URL（スマホのアプリでは null）。
+final pageUriProvider = Provider<Uri?>((ref) => kIsWeb ? Uri.base : null);
+
+/// Web 版で、使い終わったストアのリンクを URL から消す（テストでは差し替える）。
+final removePageQueryProvider = Provider<void Function()>(
+  (ref) => removePageQuery,
+);
+
 /// 届いたリンク（起動したときのリンクを含む）。iPhone・Android 以外では何も届かない。
 final storeLinkStreamProvider = Provider<Stream<Uri>>((ref) {
   if (kIsWeb) return const Stream.empty();
@@ -114,6 +133,14 @@ class _StoreLinkHandlerState extends ConsumerState<StoreLinkHandler> {
   void initState() {
     super.initState();
     _sub = ref.read(storeLinkStreamProvider).listen(_onUri);
+    // Web 版：ストアのページから開いたら、スマホと同じ確認を出す
+    // （サインインの前に開いても、URL に残っているので、サインインのあとに出る）
+    final page = ref.read(pageUriProvider);
+    final webLink = page == null ? null : parseWebStoreLink(page);
+    if (webLink != null) {
+      ref.read(removePageQueryProvider)();
+      _open(webLink);
+    }
   }
 
   @override
@@ -127,6 +154,10 @@ class _StoreLinkHandlerState extends ConsumerState<StoreLinkHandler> {
     if (link == null || !mounted) return;
     // アプリの中のブラウザでストアを開いていたら閉じて、確認の画面が見えるようにする
     ref.read(closeInAppBrowserProvider)();
+    _open(link);
+  }
+
+  void _open(StoreLink link) {
     // 画面の準備ができてから開く（何も動いていないときでも次の描画を起こす）
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
@@ -204,7 +235,7 @@ Future<void> showStorePackSheet(BuildContext context, String packId) async {
     builder: (_) => _StorePackSheet(packId: packId),
   );
   if (added == true && context.mounted) {
-    showMessage(context, '予定パックに追加しました');
+    showMessage(context, '予定パックが使えるようになりました！');
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const PlanPackHomeScreen()));
@@ -368,7 +399,7 @@ Future<void> showStoreThemeSheet(BuildContext context, String themeId) async {
     builder: (_) => _StoreThemeSheet(themeId: themeId),
   );
   if (added != null && context.mounted) {
-    showMessage(context, '着せかえを「$added」にしました');
+    showMessage(context, '着せかえ「$added」が使えるようになりました！');
   }
 }
 

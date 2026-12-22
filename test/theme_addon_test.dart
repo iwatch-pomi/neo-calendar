@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
@@ -213,7 +214,16 @@ void main() {
     late MemoryAppIconService icons;
     final now = DateTime(2026, 12, 1, 10, 40);
 
-    Future<void> start(WidgetTester tester, {bool iconSupported = true}) async {
+    var pageQueryRemoved = 0;
+
+    Future<void> start(
+      WidgetTester tester, {
+      bool iconSupported = true,
+      Uri? page,
+    }) async {
+      pageQueryRemoved = 0;
+      // 前のテストで読んだストアの見本（アセット）を使い回すと、読み込みが終わらないことがある
+      rootBundle.clear();
       tester.view.physicalSize = const Size(1179, 2556);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -231,6 +241,8 @@ void main() {
             memoryRepositoryProvider.overrideWithValue(repo),
             storeLinkStreamProvider.overrideWithValue(links.stream),
             demoAppIconServiceProvider.overrideWithValue(icons),
+            pageUriProvider.overrideWithValue(page),
+            removePageQueryProvider.overrideWithValue(() => pageQueryRemoved++),
           ],
           child: const NeoCalendarApp(),
         ),
@@ -328,7 +340,54 @@ void main() {
 
       expect((await repo.watchAddonEnabled().first)[themeAddonId], isTrue);
       expect(appPrimary(tester), const Color(0xFFD9577F));
-      expect(find.text('着せかえを「さくら」にしました'), findsOneWidget);
+      expect(find.text('着せかえ「さくら」が使えるようになりました！'), findsOneWidget);
+    });
+
+    testWidgets('Web 版：ストアから ?store=theme/... で開くと、スマホと同じ確認が出て追加できる', (
+      tester,
+    ) async {
+      await start(
+        tester,
+        page: Uri.parse('https://labcale.web.app/?store=theme%2Fsakura#/'),
+      );
+      expect(find.byKey(const ValueKey('store-theme-name')), findsOneWidget);
+      // 再読み込みでくり返さないように、URL からは消す
+      expect(pageQueryRemoved, 1);
+
+      await tester.tap(find.byKey(const ValueKey('store-theme-add')));
+      await tester.pumpAndSettle();
+      expect(appPrimary(tester), const Color(0xFFD9577F));
+      expect(find.text('着せかえ「さくら」が使えるようになりました！'), findsOneWidget);
+    });
+
+    testWidgets('Web 版：ストアのリンクがない URL では、何も出さない', (tester) async {
+      await start(tester, page: Uri.parse('https://labcale.web.app/#/'));
+      expect(find.byKey(const ValueKey('store-theme-name')), findsNothing);
+      expect(pageQueryRemoved, 0);
+    });
+
+    test('Web 版のストアのリンクを読む', () {
+      StoreLink? read(String url) => parseWebStoreLink(Uri.parse(url));
+      expect(
+        read('https://x/?store=theme%2Fsakura'),
+        const ThemeLink('sakura'),
+      );
+      expect(read('https://x/?store=theme/sakura'), const ThemeLink('sakura'));
+      expect(
+        read('https://x/?store=pack/pcr-electrophoresis'),
+        const PackLink('pcr-electrophoresis'),
+      );
+      expect(
+        read('https://x/?store=addon/auto_shift'),
+        const AddonLink('auto_shift'),
+      );
+      // アイコンの変更はスマホだけ。形のおかしいものは受け付けない
+      expect(read('https://x/?store=icon/night'), isNull);
+      expect(read('https://x/?store=theme/../x'), isNull);
+      expect(read('https://x/?store=theme/a/b'), isNull);
+      expect(read('https://x/?store=other/sakura'), isNull);
+      expect(read('https://x/?store='), isNull);
+      expect(read('https://x/'), isNull);
     });
 
     testWidgets('ない着せかえのリンクは、見つからないと出す', (tester) async {
