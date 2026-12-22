@@ -10,6 +10,7 @@ import '../../core/widgets.dart';
 import '../../data/providers.dart';
 import '../addons/ai/ai_paywall.dart';
 import '../auth/auth_service.dart';
+import '../import/import_screen.dart';
 import '../notifications/notification_settings.dart';
 import '../notifications/notification_settings_screen.dart';
 
@@ -127,6 +128,25 @@ class SettingsScreen extends ConsumerWidget {
                     options: const [(true, '月曜日'), (false, '日曜日')],
                     selected: settings.weekStartsOnMonday,
                     onSelected: notifier.setWeekStartsOnMonday,
+                  ),
+                ),
+              ],
+            ),
+            const SectionLabel(
+              'データ',
+              padding: EdgeInsets.fromLTRB(20, 24, 20, 8),
+            ),
+            _Group(
+              children: [
+                _Row(
+                  key: const ValueKey('settings-import'),
+                  icon: Icons.move_to_inbox_outlined,
+                  title: '旧ラボカレから引き継ぐ',
+                  subtitle: '書き出したファイル（.json / .ics）から取り込みます',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ImportScreen(),
+                    ),
                   ),
                 ),
               ],
