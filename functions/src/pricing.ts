@@ -1,15 +1,29 @@
-// Claude API の料金（米ドル / 100万トークン）。2026-11 時点の公式料金。料金が変わったらここを直す
+// Claude API の料金（米ドル / 100万トークン）。2026-12 時点の公式料金。料金が変わったらここを直す
 // cacheWrite は 5分キャッシュの書き込み（入力の1.25倍）、cacheRead はキャッシュの読み込み
-type Price = { input: number; output: number; cacheRead: number };
+// longPrompt：1回に送る入力（キャッシュを含む）が overTokens を超えると、すべての単価が factor 倍になる
+// （Haiku 5.5 は 10万トークンまで $0.10 / $0.50、それを超えると $0.50 / $2.50）
+type Price = {
+  input: number;
+  output: number;
+  cacheRead: number;
+  longPrompt?: { overTokens: number; factor: number };
+};
 
 const PRICES: Record<string, Price> = {
   "claude-fable-5-1": { input: 10, output: 50, cacheRead: 0.25 },
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
   "claude-opus-5": { input: 5, output: 25, cacheRead: 0.5 },
   "claude-opus-4-8": { input: 5, output: 25, cacheRead: 0.5 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1 },
   "claude-sonnet-5": { input: 2, output: 10, cacheRead: 0.2 },
-  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01 },
+  "claude-haiku-5-5": {
+    input: 0.1,
+    output: 0.5,
+    cacheRead: 0.01,
+    longPrompt: { overTokens: 100_000, factor: 5 },
+  },
 };
 // 表にないモデル（新しいモデルや、断られたときの代わりのモデル）は、高めに見積もる
 const UNKNOWN: Price = { input: 10, output: 50, cacheRead: 1 };
@@ -21,15 +35,20 @@ export type TokenUsage = {
   cache_read_input_tokens?: number | null;
 };
 
-function priceOf(model: string): Price {
-  return PRICES[model] ?? PRICES[model.replace(/-\d{8}$/, "")] ?? UNKNOWN;
+/** そのモデルの単価。[promptTokens]（1回に送る入力の合計）が長いときの割増も入れる */
+function priceOf(model: string, promptTokens = 0): Price {
+  const p = PRICES[model] ?? PRICES[model.replace(/-\d{8}$/, "")] ?? UNKNOWN;
+  const long = p.longPrompt;
+  if (!long || promptTokens <= long.overTokens) return p;
+  return { input: p.input * long.factor, output: p.output * long.factor, cacheRead: p.cacheRead * long.factor };
 }
 
 /** 1回の API 呼び出しの費用（米ドル） */
 export function costUsd(model: string, usage: TokenUsage | null | undefined): number {
   if (!usage) return 0;
-  const p = priceOf(model);
   const n = (v: number | null | undefined) => v ?? 0;
+  const prompt = n(usage.input_tokens) + n(usage.cache_creation_input_tokens) + n(usage.cache_read_input_tokens);
+  const p = priceOf(model, prompt);
   return (
     (n(usage.input_tokens) * p.input +
       n(usage.cache_creation_input_tokens) * p.input * 1.25 +
@@ -107,7 +126,7 @@ export class TimeUpError extends Error {
 
 /** 1回の呼び出しの最悪の費用（入力はキャッシュの書き込み 1.25倍、返事は max_tokens まで書いた場合） */
 export function worstCaseUsd(model: string, inputTokens: number, maxTokens: number): number {
-  const p = priceOf(model);
+  const p = priceOf(model, inputTokens);
   return (inputTokens * p.input * 1.25 + maxTokens * p.output) / 1_000_000;
 }
 
@@ -135,7 +154,7 @@ export const MIN_OUTPUT_TOKENS = 1024;
  * 入力はキャッシュの書き込み（1.25倍）として多めに見積もる。入らないときは OverBudgetError
  */
 export function fitMaxTokens(model: string, inputTokens: number, requested: number, budgetUsd: number): number {
-  const p = priceOf(model);
+  const p = priceOf(model, inputTokens);
   const left = budgetUsd - (inputTokens * p.input * 1.25) / 1_000_000;
   const fit = Math.floor((left * 1_000_000) / p.output);
   if (fit < Math.min(requested, MIN_OUTPUT_TOKENS)) throw new OverBudgetError();

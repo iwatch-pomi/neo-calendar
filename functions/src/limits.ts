@@ -21,7 +21,8 @@ function remainingPercent(used: number, budget: number): number {
   if (budget <= 0) return 0;
   const remaining = Math.max(0, 1 - used / budget);
   // 少しでも残っていれば 1% と出す（0% なのに送れる、を避ける）
-  return remaining === 0 ? 0 : Math.max(1, Math.floor(remaining * 100));
+  // 小数の計算の誤差（0.1 が 0.0999… になるなど）で1%少なく出ないよう、ごくわずかに足してから切り捨てる
+  return remaining === 0 ? 0 : Math.max(1, Math.floor(remaining * 100 + 1e-9));
 }
 
 export function usageOf(spent: Spent, plan: Plan): Usage {
