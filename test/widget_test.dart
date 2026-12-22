@@ -368,6 +368,104 @@ void main() {
     expect(find.byKey(const ValueKey('all-day-d1')), findsOneWidget);
   });
 
+  group('Googleカレンダーから取り込んだ予定', () {
+    final gStart = DateTime(2026, 12, 1, 11, 30);
+    Future<void> pumpWithGoogle(WidgetTester tester, String? mode) => pumpApp(
+      tester,
+      setup: (repo) async {
+        await repo.setAddonEnabled('google_calendar', true);
+        await repo.setAddonConfig('google_calendar', {
+          'account': 'me@example.com',
+          'mode': ?mode,
+        });
+        await repo.apply(
+          ChangeSet(
+            upsertBlocks: [
+              Block(
+                id: 'gcal_me_e1',
+                title: 'Googleの会議',
+                start: gStart,
+                end: gStart.add(const Duration(hours: 1)),
+                kind: BlockKind.fixed,
+                addonId: 'google_calendar',
+                externalId: 'e1',
+                externalCalendarId: 'me',
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    Future<Block> googleBlock() async =>
+        (await today()).firstWhere((b) => b.id == 'gcal_me_e1');
+
+    /// 予定を長押しして、1時間ぶん下へ動かす。
+    Future<void> longPressDrag(WidgetTester tester) async {
+      final g = await tester.startGesture(
+        tester.getCenter(find.text('Googleの会議')),
+      );
+      await tester.pump(const Duration(milliseconds: 700));
+      await g.moveBy(const Offset(0, 32));
+      await tester.pump();
+      await g.moveBy(const Offset(0, 32));
+      await tester.pump();
+      await g.up();
+      await tester.pumpAndSettle();
+    }
+
+    for (final mode in [null, 'view']) {
+      testWidgets('「見るだけ」（mode: $mode）では、編集も長押しの移動もできない', (tester) async {
+        await pumpWithGoogle(tester, mode);
+
+        await longPressDrag(tester);
+        expect((await googleBlock()).start, gStart);
+
+        await tester.tap(find.text('Googleの会議'));
+        await tester.pumpAndSettle();
+        final title = tester.widget<TextField>(
+          find.widgetWithText(TextField, 'Googleの会議'),
+        );
+        expect(title.enabled, isFalse);
+        expect(
+          tester
+              .widget<OutlinedButton>(
+                find.widgetWithText(OutlinedButton, '11:30'),
+              )
+              .onPressed,
+          isNull,
+        );
+        expect(find.text('削除'), findsNothing);
+        expect(find.textContaining('見るだけ'), findsOneWidget);
+        // 完了と通知はラボカレだけの情報なので、変えられる
+        expect(find.text('完了'), findsOneWidget);
+        await tester.tap(find.text('通知を保存'));
+        await tester.pumpAndSettle();
+        final b = await googleBlock();
+        expect(b.start, gStart);
+        expect(b.title, 'Googleの会議');
+      });
+    }
+
+    testWidgets('「編集する」なら、編集も長押しの移動もできる', (tester) async {
+      await pumpWithGoogle(tester, 'edit');
+
+      await longPressDrag(tester);
+      expect((await googleBlock()).start, gStart.add(const Duration(hours: 1)));
+
+      await tester.tap(find.text('Googleの会議'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'Googleの会議'))
+            .enabled,
+        isNot(isFalse),
+      );
+      expect(find.text('削除'), findsOneWidget);
+      expect(find.text('保存'), findsOneWidget);
+    });
+  });
+
   testWidgets('ホームを1ヶ月表示にすると、日をまたぐ予定と終日の予定がつながった帯で出る', (tester) async {
     await pumpApp(
       tester,

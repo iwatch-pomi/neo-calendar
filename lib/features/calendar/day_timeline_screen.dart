@@ -15,6 +15,7 @@ import '../addons/addon_registry.dart';
 import '../addons/ai/ai_home_card.dart';
 import '../addons/ai/ai_models.dart';
 import '../addons/google_calendar/google_all_day.dart';
+import '../addons/google_calendar/google_calendar_controller.dart';
 import '../addons/shift/shift_addon.dart';
 import '../search/search_screen.dart';
 import '../todo/schedule_todo_sheet.dart';
@@ -45,6 +46,7 @@ class DayTimelineScreen extends ConsumerWidget {
     final span = ref.watch(settingsProvider.select((s) => s.homeSpan));
     final monthMode = span == HomeSpan.month;
     final settings = ref.read(settingsProvider.notifier);
+    final locked = ref.watch(blockLockedProvider);
 
     /// 前後の月へ（日はできるだけそのまま）。
     void shiftMonth(int delta) {
@@ -95,6 +97,7 @@ class DayTimelineScreen extends ConsumerWidget {
         iconFor: (b) => addonById(b.addonId)?.icon,
         onTapBlock: (b) => showBlockEditor(context, block: b),
         onTapEmpty: (t) => _showAddMenu(context, ref, day, t),
+        canChange: (b) => !locked(b),
         onMove: (b, start) => applyWithUndo(
           context,
           ref,

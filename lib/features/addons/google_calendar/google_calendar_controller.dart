@@ -94,6 +94,14 @@ final googleCalendarConfigProvider = Provider<GoogleCalendarConfig>((ref) {
   return GoogleCalendarConfig.fromMap(all[googleCalendarAddonId]);
 });
 
+/// ラボカレから変えられない予定か：「見るだけ」のときに Google から取り込んだ予定。
+/// 変えても次の同期で Google の内容に戻ってしまうので、はじめから動かせない・編集できないようにする
+/// （完了と通知はラボカレだけの情報なので、変えられる）。
+final blockLockedProvider = Provider<bool Function(Block)>((ref) {
+  final canEdit = ref.watch(googleCalendarConfigProvider).canEdit;
+  return (b) => !canEdit && isImportedFromGoogle(b);
+});
+
 /// この端末でGoogleカレンダー連携を使えるか（iPhone版・Android版・Web版で、クライアントIDが設定済み）。
 final googleCalendarSupportedProvider = Provider<bool>(
   (ref) => switch (AppPlatform.current) {

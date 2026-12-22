@@ -122,8 +122,33 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
     });
   }
 
+  /// 「見るだけ」の Google の予定：タイトル・日時・メモは変えられない（完了と通知だけ）。
+  bool get _locked {
+    final b = widget.block;
+    return b != null && ref.read(blockLockedProvider)(b);
+  }
+
   Future<void> _save() async {
     final actions = ref.read(calendarActionsProvider);
+    if (_locked) {
+      final b = widget.block!;
+      final done = applyWithUndo(
+        context,
+        ref,
+        ChangeSet(
+          upsertBlocks: [
+            b.copyWith(
+              notifyOffsets: _notify,
+              clearNotifyOffsets: _notify == null,
+            ),
+          ],
+        ),
+        '「${b.title}」の通知を変えました',
+      );
+      Navigator.pop(context);
+      await done;
+      return;
+    }
     final title = _title.text.trim().isEmpty ? '無題の予定' : _title.text.trim();
     final block =
         (widget.block ??
@@ -186,6 +211,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
     final neo = context.neo;
     final b = widget.block;
     final actions = ref.read(calendarActionsProvider);
+    final locked = b != null && ref.watch(blockLockedProvider)(b);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -201,6 +227,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
             TextField(
               controller: _title,
               autofocus: _isNew,
+              enabled: !locked,
               decoration: const InputDecoration(labelText: 'タイトル'),
               textInputAction: TextInputAction.done,
             ),
@@ -242,14 +269,14 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _pickDate,
+                    onPressed: locked ? null : _pickDate,
                     icon: const Icon(Icons.event_rounded),
                     label: Text(formatDay(_start)),
                   ),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton(
-                  onPressed: () => _pickTime(start: true),
+                  onPressed: locked ? null : () => _pickTime(start: true),
                   child: Text(hm(_start)),
                 ),
                 const Padding(
@@ -257,7 +284,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
                   child: Text('–'),
                 ),
                 OutlinedButton(
-                  onPressed: () => _pickTime(start: false),
+                  onPressed: locked ? null : () => _pickTime(start: false),
                   child: Text(hm(_end)),
                 ),
               ],
@@ -265,6 +292,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
             const SizedBox(height: 16),
             TextField(
               controller: _note,
+              enabled: !locked,
               decoration: const InputDecoration(labelText: 'メモ'),
               maxLines: 2,
             ),
@@ -275,7 +303,16 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
               onChanged: (v) => setState(() => _notify = v),
             ),
             const SizedBox(height: 12),
-            FilledButton(onPressed: _save, child: Text(_isNew ? '追加' : '保存')),
+            FilledButton(
+              onPressed: _save,
+              child: Text(
+                _isNew
+                    ? '追加'
+                    : locked
+                    ? '通知を保存'
+                    : '保存',
+              ),
+            ),
             if (b != null) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -302,8 +339,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
                       icon: const Icon(Icons.inbox_rounded),
                       label: const Text('タスクに戻す'),
                     ),
-                  if (!isImportedFromGoogle(b) ||
-                      ref.watch(googleCalendarConfigProvider).canEdit)
+                  if (!locked)
                     TextButton.icon(
                       onPressed: () async {
                         if (b.isExternal && !await _confirmGoogleDelete()) {

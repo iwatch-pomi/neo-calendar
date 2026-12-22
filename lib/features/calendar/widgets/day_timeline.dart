@@ -24,6 +24,7 @@ class DayTimeline extends StatefulWidget {
     this.onTapEmpty,
     this.onMove,
     this.onResize,
+    this.canChange,
     this.iconFor,
     this.bottomPadding = 120,
   });
@@ -36,6 +37,9 @@ class DayTimeline extends StatefulWidget {
   final ValueChanged<DateTime>? onTapEmpty;
   final void Function(Block block, DateTime newStart)? onMove;
   final void Function(Block block, DateTime newEnd)? onResize;
+
+  /// 動かす・長さを変えるのを許すか（null ならすべて許す）。
+  final bool Function(Block block)? canChange;
   final IconData? Function(Block block)? iconFor;
   final double bottomPadding;
 
@@ -207,6 +211,9 @@ class _DayTimelineState extends State<DayTimeline> {
     );
     final laneWidth = laneArea / lb.laneCount;
     final isCurrent = !b.start.isAfter(widget.now) && b.end.isAfter(widget.now);
+    final changeable = widget.canChange?.call(b) ?? true;
+    final onMove = changeable ? widget.onMove : null;
+    final onResize = changeable ? widget.onResize : null;
 
     return AnimatedPositioned(
       key: ValueKey(b.id),
@@ -220,26 +227,24 @@ class _DayTimelineState extends State<DayTimeline> {
       height: height - 2,
       child: GestureDetector(
         onTap: () => widget.onTapBlock?.call(b),
-        onLongPressStart: widget.onMove == null
+        onLongPressStart: onMove == null
             ? null
             : (_) => setState(() {
                 _draggingId = b.id;
                 _dragDy = 0;
               }),
-        onLongPressMoveUpdate: widget.onMove == null
+        onLongPressMoveUpdate: onMove == null
             ? null
             : (d) => setState(() {
                 final snapped = _snapDelta(d.offsetFromOrigin.dy);
                 _dragDy = snapped.inMinutes * _perMinute;
               }),
-        onLongPressEnd: widget.onMove == null
+        onLongPressEnd: onMove == null
             ? null
             : (_) {
                 final delta = _snapDelta(_dragDy);
                 setState(() => _draggingId = null);
-                if (delta != Duration.zero) {
-                  widget.onMove!(b, b.start.add(delta));
-                }
+                if (delta != Duration.zero) onMove(b, b.start.add(delta));
               },
         child: Stack(
           children: [
@@ -250,7 +255,7 @@ class _DayTimelineState extends State<DayTimeline> {
               lifted: dragging,
               addonIcon: widget.iconFor?.call(b),
             ),
-            if (widget.onResize != null && height > 30)
+            if (onResize != null && height > 30)
               Positioned(
                 left: 0,
                 right: 0,
@@ -272,7 +277,7 @@ class _DayTimelineState extends State<DayTimeline> {
                       const Duration(minutes: TimeSettings.snapMinutes),
                     );
                     if (newEnd.isBefore(minEnd)) newEnd = minEnd;
-                    if (newEnd != b.end) widget.onResize!(b, newEnd);
+                    if (newEnd != b.end) onResize(b, newEnd);
                   },
                   child: Center(
                     child: Container(
