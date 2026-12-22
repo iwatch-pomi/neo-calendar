@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/open_url.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
@@ -10,6 +9,7 @@ import 'addon.dart';
 import 'addon_switch.dart';
 import 'addon_request_screen.dart';
 import 'addon_registry.dart';
+import 'store/store_entry.dart';
 import 'store/store_pack_service.dart';
 
 /// アドオン一覧：カレンダーを自分向けにカスタムする。
@@ -35,11 +35,10 @@ class AddonsScreen extends ConsumerWidget {
               actions: [
                 // アドオンストア（着せかえ・予定パックなど）への入口
                 if (storeUrl.isNotEmpty)
-                  TextButton.icon(
+                  StoreButton(
                     key: const ValueKey('addons-store'),
-                    onPressed: () => openUrl(context, storeUrl),
-                    icon: const Icon(Icons.storefront_rounded, size: 20),
-                    label: const Text('ストア'),
+                    url: storeUrl,
+                    label: 'アドオンストア',
                   ),
               ],
             ),

@@ -17,6 +17,7 @@ import 'package:neo_calendar/data/providers.dart';
 import 'package:neo_calendar/features/addons/addon_registry.dart';
 import 'package:neo_calendar/features/addons/addon_request_screen.dart';
 import 'package:neo_calendar/features/addons/addons_screen.dart';
+import 'package:neo_calendar/features/addons/theme/theme_addon.dart';
 import 'package:neo_calendar/features/addons/plan_pack/plan_pack_addon.dart';
 import 'package:neo_calendar/features/addons/store/store_links.dart';
 import 'package:neo_calendar/features/addons/store/store_pack_service.dart';
@@ -372,12 +373,30 @@ void main() {
       expect(find.byKey(const ValueKey('addons-store')), findsNothing);
     });
 
+    testWidgets('着せかえの画面に「ストアで探す」と、色の下の案内を出す', (tester) async {
+      await show(tester, const ThemeHomeScreen(), 'https://store.example');
+      expect(find.byKey(const ValueKey('theme-store')), findsOneWidget);
+      expect(find.byKey(const ValueKey('theme-store-banner')), findsOneWidget);
+
+      await show(tester, const ThemeHomeScreen(), '');
+      expect(find.byKey(const ValueKey('theme-store')), findsNothing);
+      expect(find.byKey(const ValueKey('theme-store-banner')), findsNothing);
+    });
+
     testWidgets('予定パックの画面に「ストアで探す」を出す', (tester) async {
       await show(tester, const PlanPackHomeScreen(), 'https://store.example');
       expect(find.byKey(const ValueKey('plan-pack-store')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('plan-pack-store-banner')),
+        findsOneWidget,
+      );
 
       await show(tester, const PlanPackHomeScreen(), '');
       expect(find.byKey(const ValueKey('plan-pack-store')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('plan-pack-store-banner')),
+        findsNothing,
+      );
     });
   });
 }

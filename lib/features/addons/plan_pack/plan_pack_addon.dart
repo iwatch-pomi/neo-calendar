@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/open_url.dart';
 import '../../../core/theme.dart';
 import '../../../core/time_utils.dart';
 import '../../../core/undo.dart';
@@ -9,6 +8,7 @@ import '../../../data/models.dart';
 import '../../../data/providers.dart';
 import '../../calendar/calendar_actions.dart';
 import '../addon.dart';
+import '../store/store_entry.dart';
 import '../store/store_pack_service.dart';
 import 'plan_pack_editor.dart';
 
@@ -133,17 +133,31 @@ class PlanPackHomeScreen extends ConsumerWidget {
         title: const Text('複数予定の一括登録'),
         actions: [
           if (storeUrl.isNotEmpty)
-            TextButton.icon(
+            StoreButton(
               key: const ValueKey('plan-pack-store'),
-              onPressed: () => openUrl(context, '$storeUrl/#packs'),
-              icon: const Icon(Icons.storefront_rounded, size: 18),
-              label: const Text('ストアで探す'),
+              url: '$storeUrl/#packs',
+              label: 'ストアで探す',
             ),
         ],
       ),
       body: packs.isEmpty
           ? Center(
-              child: Text('まだ予定パックがありません', style: TextStyle(color: neo.subtle)),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('まだ予定パックがありません', style: TextStyle(color: neo.subtle)),
+                    if (storeUrl.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: packStoreBanner(storeUrl),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             )
           : ListView(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 100),
@@ -217,6 +231,11 @@ class PlanPackHomeScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
+                  ),
+                if (storeUrl.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: packStoreBanner(storeUrl),
                   ),
               ],
             ),
@@ -410,3 +429,11 @@ class _ApplySheetState extends State<_ApplySheet> {
     );
   }
 }
+
+/// 予定パックの画面に出す、ストアへの案内。
+Widget packStoreBanner(String storeUrl) => StoreBanner(
+  key: const ValueKey('plan-pack-store-banner'),
+  url: '$storeUrl/#packs',
+  title: 'ほかの予定パックを探す',
+  subtitle: 'アドオンストアで、実験や授業の予定パックを無料で追加できます',
+);

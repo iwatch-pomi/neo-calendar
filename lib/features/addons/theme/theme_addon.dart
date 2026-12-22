@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/open_url.dart';
 import '../../../core/theme.dart';
 import '../../../core/undo.dart';
 import '../../../core/widgets.dart';
 import '../../../data/providers.dart';
 import '../addon.dart';
+import '../store/store_entry.dart';
 import '../store/store_pack_service.dart';
 import 'app_icons.dart';
 import 'app_theme.dart';
@@ -72,11 +72,10 @@ class ThemeHomeScreen extends ConsumerWidget {
         title: const Text('着せかえ'),
         actions: [
           if (storeUrl.isNotEmpty)
-            TextButton.icon(
+            StoreButton(
               key: const ValueKey('theme-store'),
-              onPressed: () => openUrl(context, '$storeUrl/#themes'),
-              icon: const Icon(Icons.storefront_rounded, size: 18),
-              label: const Text('ストアで探す'),
+              url: '$storeUrl/#themes',
+              label: 'ストアで探す',
             ),
         ],
       ),
@@ -100,14 +99,21 @@ class ThemeHomeScreen extends ConsumerWidget {
                 ),
             ],
           ),
-          if (storeUrl.isNotEmpty)
+          if (storeUrl.isNotEmpty) ...[
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: 8, bottom: 12),
               child: Text(
-                'アドオンストアで、ほかの着せかえを追加できます。長押しで消せます。',
+                '追加した着せかえは、長押しで消せます。',
                 style: TextStyle(color: neo.subtle, fontSize: 12),
               ),
             ),
+            StoreBanner(
+              key: const ValueKey('theme-store-banner'),
+              url: '$storeUrl/#themes',
+              title: 'ほかの着せかえを探す',
+              subtitle: 'アドオンストアで、色やアイコンを無料で追加できます',
+            ),
+          ],
           const SectionLabel('デザイン'),
           NeoCard(
             child: Column(
