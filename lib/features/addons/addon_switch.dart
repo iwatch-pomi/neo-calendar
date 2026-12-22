@@ -49,6 +49,7 @@ Future<bool> setAddonOn(
             : '${addon.name}は${required.label}プランで使えます',
       );
       await openPaywall(context, initial: required);
+      if (!context.mounted) return false;
       plan = ref.read(aiStatusProvider).value?.plan ?? AiPlan.none;
       if (!addon.availableOn(plan)) return false;
     }

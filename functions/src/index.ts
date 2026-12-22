@@ -1,9 +1,11 @@
 import { initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import * as functionsV1 from "firebase-functions/v1";
 import { defineSecret } from "firebase-functions/params";
 import { HttpsError, onCall, onRequest, type CallableRequest, type FunctionsErrorCode } from "firebase-functions/v2/https";
 import { currentPlan, refreshPlan, userIdsFromEvent, verifyWebhookAuth } from "./billing";
+import { cleanupUser } from "./cleanup";
 import { rateLimit } from "./guards";
 import { describeError, handleBrief, handleChat, handleQuote, handleStatus, type Deps } from "./handlers";
 import { FirestoreStore } from "./store/firestore";
@@ -20,6 +22,18 @@ const store = new FirestoreStore(db);
 const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
 /** RevenueCat の「シークレット API キー」（REST API v1 でプランを読む） */
 const REVENUECAT_SECRET_KEY = defineSecret("REVENUECAT_SECRET_KEY");
+/** そのユーザー（Firebase のアカウント）がいるか */
+async function userExists(uid: string): Promise<boolean> {
+  try {
+    await getAuth().getUser(uid);
+    return true;
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+    if (code === "auth/user-not-found" || code === "auth/invalid-uid") return false;
+    throw err;
+  }
+}
+
 /** RevenueCat の webhook の Authorization ヘッダーに入れる値（管理画面で同じ値を設定する） */
 const REVENUECAT_WEBHOOK_AUTH = defineSecret("REVENUECAT_WEBHOOK_AUTH");
 
@@ -96,6 +110,8 @@ export const revenuecatWebhook = onRequest(
     }
     try {
       for (const uid of userIdsFromEvent(req.body)) {
+        // 消したアカウントのお知らせ（解約前の更新・期限切れなど）で、データを作り直さない
+        if (!(await userExists(uid))) continue;
         await refreshPlan(store, uid, { apiKey: REVENUECAT_SECRET_KEY.value() });
       }
       res.status(200).send("ok");
@@ -114,14 +130,23 @@ export const revenuecatWebhook = onRequest(
  */
 export const aiCleanupOnDelete = functionsV1
   .region(REGION)
+  // 予定がとても多い人でも、途中で打ち切られないように長めにする
+  .runWith({ timeoutSeconds: 300 })
   .auth.user()
   .onDelete(async (user) => {
     const uid = user.uid;
-    // アドオンの要望（addonRequests）は本人が消せないので、ここで消す
-    const requests = await db.collection("addonRequests").where("uid", "==", uid).get();
-    await Promise.all([
-      store.deleteAccount(uid),
-      db.recursiveDelete(db.collection("users").doc(uid)),
-      ...requests.docs.map((d) => d.ref.delete()),
+    await cleanupUser([
+      { name: "aiAccounts", run: () => store.deleteAccount(uid) },
+      { name: "users", run: () => db.recursiveDelete(db.collection("users").doc(uid)) },
+      {
+        // アドオンの要望（addonRequests）は本人が消せないので、ここで消す
+        name: "addonRequests",
+        run: async () => {
+          const requests = await db.collection("addonRequests").where("uid", "==", uid).get();
+          const writer = db.bulkWriter();
+          for (const d of requests.docs) void writer.delete(d.ref);
+          await writer.close();
+        },
+      },
     ]);
   });

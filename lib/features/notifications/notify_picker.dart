@@ -146,7 +146,7 @@ class _EventNotifySheetState extends State<_EventNotifySheet> {
 
   Future<void> _add() async {
     final m = await showOffsetPicker(context, selected: _offsets);
-    if (m == null) return;
+    if (m == null || !mounted) return;
     setState(() => _offsets = normalizeOffsets([..._offsets, m]));
   }
 

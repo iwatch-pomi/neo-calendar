@@ -59,17 +59,19 @@ class CultureAddon extends CalendarAddon {
 /// 系統を保存し、カレンダーの継代予定を合わせる。
 Future<void> saveCultureLine(WidgetRef ref, CultureLine line) async {
   final repo = ref.read(repositoryProvider);
+  final actions = ref.read(calendarActionsProvider);
   await repo.saveCulture(line);
   final existing = await repo.getGroup(line.groupId);
   final changes = syncPassageBlocks(line, existing);
-  if (!changes.isEmpty) await ref.read(calendarActionsProvider).apply(changes);
+  if (!changes.isEmpty) await actions.apply(changes);
 }
 
 Future<void> deleteCultureLine(WidgetRef ref, CultureLine line) async {
   final repo = ref.read(repositoryProvider);
+  final actions = ref.read(calendarActionsProvider);
   final existing = await repo.getGroup(line.groupId);
   final changes = syncPassageBlocks(null, existing);
-  if (!changes.isEmpty) await ref.read(calendarActionsProvider).apply(changes);
+  if (!changes.isEmpty) await actions.apply(changes);
   await repo.deleteCulture(line.id);
 }
 
@@ -419,7 +421,7 @@ class _CultureLineScreenState extends ConsumerState<CultureLineScreen> {
     switch (action) {
       case 'rename':
         final name = await _askText('系統の名前', line.name);
-        if (name != null && name.isNotEmpty) {
+        if (name != null && name.isNotEmpty && mounted) {
           await saveCultureLine(ref, line.copyWith(name: name));
         }
       case 'root':
@@ -434,6 +436,7 @@ class _CultureLineScreenState extends ConsumerState<CultureLineScreen> {
           intervalDays: first?.intervalDays ?? 2,
         );
         await saveCultureLine(ref, line.copyWith(nodes: [...line.nodes, node]));
+        if (!mounted) return;
         setState(() => _selectedId = node.id);
       case 'finish':
         await saveCultureLine(ref, line.copyWith(finished: !line.finished));
@@ -1154,7 +1157,7 @@ class _DetailCard extends StatelessWidget {
                 context: context,
                 initialTime: TimeOfDay.fromDateTime(node.startedAt),
               );
-              if (t == null) return;
+              if (t == null || !context.mounted) return;
               onChange(
                 node.copyWith(
                   startedAt: DateTime(d.year, d.month, d.day, t.hour, t.minute),
@@ -1379,7 +1382,7 @@ class _NewLineSheetState extends State<_NewLineSheet> {
                   context: context,
                   initialTime: TimeOfDay.fromDateTime(_start),
                 );
-                if (t == null) return;
+                if (t == null || !context.mounted) return;
                 setState(
                   () => _start = DateTime(
                     d.year,
@@ -1493,7 +1496,7 @@ class _PassageSheetState extends State<_PassageSheet> {
                 context: context,
                 initialTime: TimeOfDay.fromDateTime(_at),
               );
-              if (t == null) return;
+              if (t == null || !context.mounted) return;
               setState(
                 () => _at = DateTime(d.year, d.month, d.day, t.hour, t.minute),
               );

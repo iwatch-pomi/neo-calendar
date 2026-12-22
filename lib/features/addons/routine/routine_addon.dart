@@ -679,7 +679,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
       context: context,
       initialTime: TimeOfDay(hour: (m ~/ 60) % 24, minute: m % 60),
     );
-    if (t == null) return;
+    if (t == null || !mounted) return;
     setState(() {
       final picked = t.hour * 60 + t.minute;
       if (start) {
@@ -700,7 +700,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
     );
-    if (d == null) return;
+    if (d == null || !mounted) return;
     setState(() => start ? _startDate = d : _endDate = d);
   }
 

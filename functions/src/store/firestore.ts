@@ -14,6 +14,9 @@ import type { AiSettings, PlanRecord, SavedBrief, Store, StoredChange } from "./
 // - users/{uid}/aiBriefs          AIブリーフ（本人のデータ）
 // - users/{uid}/addonSettings/ai_assistant  AI の設定（本人が書く）
 
+/** AI に渡す、過去の発言1件の長さの上限（依頼は1000文字まで。AI の返事が長いときの余裕を見る） */
+const MAX_HISTORY_CHARS = 4000;
+
 export class FirestoreStore implements Store {
   constructor(private db: Firestore) {}
 
@@ -122,7 +125,9 @@ export class FirestoreStore implements Store {
       .get();
     return snap.docs
       .map((d) => ({ role: d.get("role"), content: d.get("content") }))
-      .filter((m): m is ChatMessage => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+      // 履歴は本人が書き換えられるので、空のもの（AI がエラーになる）は除き、長すぎるもの（費用が増える）は切る
+      .filter((m): m is ChatMessage => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim() !== "")
+      .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_HISTORY_CHARS) }))
       .reverse();
   }
 

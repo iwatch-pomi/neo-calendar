@@ -43,7 +43,9 @@ class AuthGate extends ConsumerWidget {
           : HomeShell(key: ValueKey(u.uid)),
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
-      error: (e, _) => Scaffold(body: Center(child: Text('認証エラー: $e'))),
+      error: (e, _) => const Scaffold(
+        body: Center(child: Text('サインインの状態を読めませんでした。開き直してください')),
+      ),
     );
   }
 }

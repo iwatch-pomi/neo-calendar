@@ -91,7 +91,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
     );
-    if (d == null) return;
+    if (d == null || !mounted) return;
     final len = _end.difference(_start);
     setState(() {
       _start = DateTime(d.year, d.month, d.day, _start.hour, _start.minute);
@@ -105,7 +105,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(base),
     );
-    if (t == null) return;
+    if (t == null || !mounted) return;
     setState(() {
       if (start) {
         final len = _end.difference(_start);

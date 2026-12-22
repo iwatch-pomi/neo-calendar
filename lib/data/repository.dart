@@ -16,6 +16,10 @@ abstract class CalendarRepository {
   /// 差分をまとめて反映し、それを打ち消す差分（取り消し用）を返す。
   Future<ChangeSet> apply(ChangeSet changes);
 
+  /// 溜まっている書き込みが、すべてサーバーに届くまで待つ（引き継ぎのあとなど。
+  /// ほかの書き込みは、通信できないときは端末に保存した時点で終わる）。
+  Future<void> flush();
+
   Stream<Map<String, bool>> watchAddonEnabled();
   Future<void> setAddonEnabled(String addonId, bool enabled);
 

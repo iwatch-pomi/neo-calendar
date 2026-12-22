@@ -26,6 +26,8 @@ service cloud.firestore {
         && request.resource.data.detail.size() <= 1000
         && request.resource.data.scenes is list
         && request.resource.data.scenes.size() <= 5
+        // 中身も決まった言葉だけ（アプリの addonRequestScenes と同じ。好きな長さの文や入れ子のデータを入れられないように）
+        && request.resource.data.scenes.hasOnly(['研究・実験', '学習', '仕事', '日常', 'その他'])
         && request.resource.data.platform is string
         && request.resource.data.platform.size() <= 20
         && request.resource.data.createdAt == request.time;

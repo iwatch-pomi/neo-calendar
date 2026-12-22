@@ -371,6 +371,7 @@ class GoogleCalendarController {
       mode: c.mode,
       addFilter: c.addFilter,
       writeCalendar: c.writeCalendar,
+      importTint: c.importTint,
     );
     await _saveConfig({'calendars': next.calendars});
     await syncNow(using: next);
@@ -437,6 +438,14 @@ class GoogleCalendarController {
   Future<int> syncNow({GoogleCalendarConfig? using}) {
     if (!ref.read(googleCalendarEntitledProvider)) {
       return Future.error(const GoogleCalendarPlanRequired());
+    }
+    // 同期の途中で設定を変えたときは、今の同期が終わってから新しい設定でやり直す
+    // （途中の同期は前の設定で読んでいるので、選んだカレンダーの予定が入らないため）
+    final running = _running;
+    if (using != null && running != null) {
+      return running
+          .then<void>((_) {}, onError: (_) {})
+          .then((_) => syncNow(using: using));
     }
     return _running ??= _sync(using ?? config)
         .whenComplete(() => _running = null);

@@ -16,6 +16,10 @@ enum BlockKind {
 
 enum BlockStatus { planned, doing, done }
 
+/// 保存した名前から選ぶ。知らない名前（新しい版のアプリで増えたものなど）なら [fallback]。
+T _byName<T extends Enum>(List<T> values, Object? name, T fallback) =>
+    values.where((v) => v.name == name).firstOrNull ?? fallback;
+
 /// カレンダー上の1つの時間ブロック。
 class Block {
   const Block({
@@ -164,8 +168,8 @@ class Block {
     title: (m['title'] as String?) ?? '',
     start: m['start']! as DateTime,
     end: m['end']! as DateTime,
-    kind: BlockKind.values.byName((m['kind'] as String?) ?? 'flex'),
-    status: BlockStatus.values.byName((m['status'] as String?) ?? 'planned'),
+    kind: _byName(BlockKind.values, m['kind'], BlockKind.flex),
+    status: _byName(BlockStatus.values, m['status'], BlockStatus.planned),
     todoId: m['todoId'] as String?,
     addonId: m['addonId'] as String?,
     groupId: m['groupId'] as String?,
@@ -353,7 +357,7 @@ class TemplateItem {
     title: (m['title'] as String?) ?? '',
     offsetMin: (m['offsetMin'] as num?)?.toInt() ?? 0,
     durationMin: (m['durationMin'] as num?)?.toInt() ?? 30,
-    kind: BlockKind.values.byName((m['kind'] as String?) ?? 'flex'),
+    kind: _byName(BlockKind.values, m['kind'], BlockKind.flex),
   );
 }
 
@@ -415,9 +419,8 @@ enum CultureNodeStatus {
 
 DateTime _parseDate(Object? v) => v is DateTime
     ? v
-    : v is String
-    ? DateTime.parse(v)
-    : DateTime.fromMillisecondsSinceEpoch(0);
+    : (v is String ? DateTime.tryParse(v) : null) ??
+          DateTime.fromMillisecondsSinceEpoch(0);
 
 /// 系統の中の1つの培養。継代すると子の培養ができる。
 class CultureNode {

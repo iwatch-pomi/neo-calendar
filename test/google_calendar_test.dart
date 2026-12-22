@@ -769,6 +769,25 @@ void main() {
       );
     });
 
+    test('カレンダーを選び直しても、選んだ色で取り込む', () async {
+      remote.events['lab'] = [ev('L1', t(14), t(15), cal: 'lab', title: '輪講')];
+      final controller = container.read(googleCalendarControllerProvider);
+      await controller.setImportTint(EventTint.blue);
+      await pumpEventQueue();
+      await controller.setCalendarSelected('lab', true);
+      final b = await byId(googleBlockId('lab', 'L1'));
+      expect(BlockTint.decode(b.colorValue)?.tint, EventTint.blue);
+    });
+
+    test('同期の途中でカレンダーを選んでも、選んだカレンダーの予定が入る', () async {
+      remote.events['lab'] = [ev('L1', t(14), t(15), cal: 'lab', title: '輪講')];
+      final controller = container.read(googleCalendarControllerProvider);
+      final running = controller.syncNow();
+      await controller.setCalendarSelected('lab', true);
+      await running;
+      expect((await byId(googleBlockId('lab', 'L1'))).title, '輪講');
+    });
+
     testWidgets('アドオンの画面で、取り込む予定の色を選べる', (tester) async {
       tester.view.physicalSize = const Size(1179, 2556);
       tester.view.devicePixelRatio = 3;

@@ -156,7 +156,7 @@ class _TodoEditorState extends ConsumerState<_TodoEditor> {
                         .subtract(const Duration(days: 365)),
                     lastDate: DateTime(2100),
                   );
-                  if (d != null) {
+                  if (d != null && mounted) {
                     setState(
                       () => _due = DateTime(d.year, d.month, d.day, 23, 59),
                     );

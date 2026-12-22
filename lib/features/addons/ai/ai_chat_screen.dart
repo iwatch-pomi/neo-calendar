@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/messenger.dart';
 import '../../../core/theme.dart';
 import '../../../core/time_utils.dart';
 import '../../../core/undo.dart';
@@ -92,6 +93,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       return;
     }
     if (_declined) setState(() => _declined = false);
+    if (!mounted) return;
     try {
       final history = await ref.read(aiStoreProvider).recentMessages();
       _entries.addAll([
@@ -129,6 +131,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     final config = ref.read(aiConfigProvider);
     final status = ref.read(aiStatusProvider).value;
     final interrupt = _interrupt;
+    // 返事を待つあいだに画面を閉じても、AI が作った変更はカレンダーに入れる
+    // （閉じたあとは ref を使えないので、先に取っておく）
+    final service = ref.read(aiServiceProvider);
+    final actions = ref.read(calendarActionsProvider);
+    final notifier = ref.read(aiStatusProvider.notifier);
     setState(() {
       _busy = true;
       _entries.add(_Entry.user(interrupt ? '⚡割り込み：$message' : message));
@@ -139,18 +146,16 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       final mode = status != null && !status.canUse(config.mode)
           ? (status.modes.isEmpty ? AiMode.save : status.modes.last)
           : config.mode;
-      final result = await ref
-          .read(aiServiceProvider)
-          .chat(
-            message: message,
-            mode: mode,
-            tone: config.tone,
-            interrupt: interrupt ? config.interrupt : null,
-            prefs: config.interrupt,
-          );
+      final result = await service.chat(
+        message: message,
+        mode: mode,
+        tone: config.tone,
+        interrupt: interrupt ? config.interrupt : null,
+        prefs: config.interrupt,
+      );
       // 追加する予定は、設定の種類（ずらせる／ずらせない）にそろえる
       final created = createdByAi(result.items, result.changes.upsertBlocks);
-      final kind = ref.read(aiConfigProvider).newBlockKind;
+      final kind = config.newBlockKind;
       final createdIds = {for (final b in created.values) b.id};
       final changes = ChangeSet(
         upsertBlocks: [
@@ -163,10 +168,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       );
       ChangeSet? inverse;
       if (!changes.isEmpty) {
-        inverse = await ref.read(calendarActionsProvider).apply(changes);
+        inverse = await actions.apply(changes);
       }
       if (result.usage != null) {
-        ref.read(aiStatusProvider.notifier).setUsage(result.usage!);
+        notifier.setUsage(result.usage!);
       }
       final meta = result.local
           ? 'アプリで処理（AIの使用量は減っていません）'
@@ -175,7 +180,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
               if (result.costPercent > 0)
                 '今日のAIの${formatAiPercent(result.costPercent)}%',
             ].join('・');
-      if (!mounted) return;
+      if (!mounted) {
+        if (!changes.isEmpty) showGlobalMessage('AIが予定を変えました：${result.reply}');
+        return;
+      }
       setState(() {
         _entries.add(
           _Entry.assistant(
@@ -197,9 +205,15 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       // サーバーが「プランなし」と言ったら、アプリが覚えているプランも読み直す
       if (e.needsPlan || e.reason == 'budget') ref.invalidate(aiStatusProvider);
       if (e.needsPlan) await openPaywall(context);
+    } catch (e) {
+      debugPrint('AIの返事を反映できませんでした: $e');
+      if (!mounted) return;
+      setState(() => _entries.add(_Entry.error('うまくいきませんでした。もう一度お試しください')));
     } finally {
-      if (mounted) setState(() => _busy = false);
-      _scrollToEnd();
+      if (mounted) {
+        setState(() => _busy = false);
+        _scrollToEnd();
+      }
     }
   }
 
@@ -234,14 +248,21 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   Future<void> _undo(_Entry entry) async {
     final inverse = entry.inverse;
     if (inverse == null || entry.undone) return;
-    await ref.read(calendarActionsProvider).apply(inverse);
+    final store = ref.read(aiStoreProvider);
+    try {
+      await ref.read(calendarActionsProvider).apply(inverse);
+    } catch (e) {
+      debugPrint('元に戻せませんでした: $e');
+      if (mounted) showMessage(context, saveFailedMessage);
+      return;
+    }
     final first = entry.items.isEmpty ? '' : '「${entry.items.first.title}」';
     final rest = entry.items.length > 1 ? 'ほか${entry.items.length - 1}件' : '';
     final note =
         '$activityPrefixユーザーが画面の［元に戻す］で、AIの変更（$first$rest）を取り消した。'
         '取り消した予定は、ユーザーがもう一度はっきり頼まない限り入れ直さないこと。';
     // AI が次の依頼で読めるように、履歴に残す（残せなくても取り消しはできている）
-    await ref.read(aiStoreProvider).addActivity(note).catchError((_) {});
+    await store.addActivity(note).catchError((_) {});
     if (!mounted) return;
     setState(() {
       entry.undone = true;

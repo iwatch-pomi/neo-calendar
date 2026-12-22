@@ -163,8 +163,14 @@ export async function handleChat(deps: Deps, data: unknown): Promise<ChatResult>
 
 // ---------- AIで更新（AIブリーフ） ----------
 
+function isRealDate(s: string): boolean {
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
 export const briefInput = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  // 形だけでなく、ある日付か（2026-02-31 などは、日付の計算でエラーになる）
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate),
   tz: z.string().optional(),
   tone: z.enum(["soft", "stoic"]).default("soft"),
 });

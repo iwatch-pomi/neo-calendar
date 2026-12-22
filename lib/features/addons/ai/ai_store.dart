@@ -60,11 +60,16 @@ class FirestoreAiStore implements AiStore {
   }
 
   @override
-  Future<void> addActivity(String text) => _user.collection('aiMessages').add({
-    'role': 'user',
-    'content': text,
-    'createdAt': FieldValue.serverTimestamp(),
-  });
+  Future<void> addActivity(String text) => _user
+      .collection('aiMessages')
+      .add({
+        'role': 'user',
+        'content': text,
+        'createdAt': FieldValue.serverTimestamp(),
+      })
+      // 通信できないときは端末に溜まり、あとで送られる（待ち続けない）
+      .then<void>((_) {})
+      .timeout(const Duration(seconds: 3), onTimeout: () {});
 
   @override
   Stream<AiBrief?> watchBrief(String date, AiTone tone) => _user

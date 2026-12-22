@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import 'change_set.dart';
 import 'models.dart';
@@ -8,15 +11,69 @@ import 'repository.dart';
 ///
 /// Firestore はモバイルで既定でオフライン永続化が有効なので、
 /// 電波のない実験室などでも書き込みはローカルに溜まり、復帰時に同期される。
+///
+/// ただし、オフラインのあいだ「サーバーに届いた」は返ってこないので、書き込みは少しだけ待って
+/// 先へ進む（[_settle]）。待ち続けると「元に戻す」が出ない・画面が閉じないなどになる。
 class FirestoreRepository implements CalendarRepository {
-  FirestoreRepository({required this.uid, FirebaseFirestore? firestore})
-    : _db = firestore ?? FirebaseFirestore.instance;
+  FirestoreRepository({
+    required this.uid,
+    FirebaseFirestore? firestore,
+    this.wait = const Duration(seconds: 3),
+  }) : _db = firestore ?? FirebaseFirestore.instance;
 
   final String uid;
   final FirebaseFirestore _db;
 
-  /// 1つのブロックの最大長。範囲クエリの下限を広げるために使う。
-  static const _maxBlockLength = Duration(days: 2);
+  /// サーバーの返事を待つ時間の上限（過ぎたら、端末に保存できたものとして先へ進む）。
+  final Duration wait;
+
+  /// 1つのブロックの最大長。範囲クエリの下限を広げるために使う
+  /// （何日も続く Google の予定が、途中の日で消えないように。サーバーの MAX_BLOCK_MS と同じ）。
+  static const _maxBlockLength = Duration(days: 7);
+
+  /// 1回にまとめて書ける件数（Firestore の上限は 500）。
+  static const _batchLimit = 400;
+
+  /// 書き込みがサーバーに届くのを少しだけ待つ。断られたとき（権限がないなど）はエラーにする。
+  /// 時間切れのときは端末に溜まっていて、通信が戻ると Firestore が送る。
+  Future<void> _settle(Future<void> write) =>
+      // List などを返すものもあるので、void の Future にそろえてから時間を区切る
+      write.then<void>((_) {}).timeout(wait, onTimeout: () {});
+
+  /// 1件読む。通信できなければ端末に残っている内容を使い、それもなければ null（ないものとして扱う）。
+  Future<Map<String, dynamic>?> _read(
+    DocumentReference<Map<String, dynamic>> ref,
+  ) async {
+    try {
+      return (await ref.get().timeout(wait)).data();
+    } on TimeoutException {
+      // 下で端末の内容を読む
+    } on FirebaseException catch (e) {
+      if (e.code != 'unavailable') rethrow;
+    }
+    try {
+      return (await ref.get(const GetOptions(source: Source.cache))).data();
+    } on FirebaseException {
+      return null;
+    }
+  }
+
+  /// 読めないもの（壊れたデータ・新しい版のアプリの形式など）は飛ばす。
+  /// 1件のせいで、予定がすべて出なくならないように。
+  static List<T> _parse<T>(
+    QuerySnapshot<Map<String, dynamic>> snap,
+    T Function(String id, Map<String, Object?> data) fromMap,
+  ) {
+    final out = <T>[];
+    for (final d in snap.docs) {
+      try {
+        out.add(fromMap(d.id, _decode(d.data())));
+      } catch (e) {
+        debugPrint('読めないデータを飛ばしました（$T）: $e');
+      }
+    }
+    return out;
+  }
 
   DocumentReference<Map<String, dynamic>> get _user =>
       _db.collection('users').doc(uid);
@@ -46,7 +103,7 @@ class FirestoreRepository implements CalendarRepository {
     DateTime? from,
     DateTime? to,
   }) {
-    final list = snap.docs.map((d) => Block.fromMap(d.id, _decode(d.data())));
+    final list = _parse(snap, Block.fromMap);
     return sortBlocks(
       from == null || to == null
           ? list
@@ -73,7 +130,7 @@ class FirestoreRepository implements CalendarRepository {
       _toBlocks(await _blocks.where('groupId', isEqualTo: groupId).get());
 
   List<Todo> _toTodos(QuerySnapshot<Map<String, dynamic>> s) =>
-      s.docs.map((d) => Todo.fromMap(d.id, _decode(d.data()))).toList();
+      _parse(s, Todo.fromMap);
 
   @override
   Stream<List<Todo>> watchTodos() => _todos.snapshots().map(_toTodos);
@@ -94,34 +151,51 @@ class FirestoreRepository implements CalendarRepository {
     };
     final blocksBefore = <String, Block>{};
     final todosBefore = <String, Todo>{};
+    T? tryParse<T>(T Function() parse) {
+      try {
+        return parse();
+      } catch (_) {
+        return null; // 壊れたデータは「なかった」ものとして扱う
+      }
+    }
+
     await Future.wait([
       for (final id in blockIds)
-        _blocks.doc(id).get().then((d) {
-          if (d.exists) {
-            blocksBefore[id] = Block.fromMap(id, _decode(d.data()!));
-          }
+        _read(_blocks.doc(id)).then((d) {
+          if (d == null) return;
+          final b = tryParse(() => Block.fromMap(id, _decode(d)));
+          if (b != null) blocksBefore[id] = b;
         }),
       for (final id in todoIds)
-        _todos.doc(id).get().then((d) {
-          if (d.exists) todosBefore[id] = Todo.fromMap(id, _decode(d.data()!));
+        _read(_todos.doc(id)).then((d) {
+          if (d == null) return;
+          final t = tryParse(() => Todo.fromMap(id, _decode(d)));
+          if (t != null) todosBefore[id] = t;
         }),
     ]);
 
     final now = DateTime.now();
-    final batch = _db.batch();
-    for (final id in changes.deleteBlockIds) {
-      batch.delete(_blocks.doc(id));
+    final writes = <void Function(WriteBatch)>[
+      for (final id in changes.deleteBlockIds)
+        (batch) => batch.delete(_blocks.doc(id)),
+      for (final b in changes.upsertBlocks)
+        (batch) =>
+            batch.set(_blocks.doc(b.id), b.copyWith(updatedAt: now).toMap()),
+      for (final id in changes.deleteTodoIds)
+        (batch) => batch.delete(_todos.doc(id)),
+      for (final t in changes.upsertTodos)
+        (batch) => batch.set(_todos.doc(t.id), t.toMap()),
+    ];
+    // 多いときは分けて書く（1回にまとめられる件数に上限があるため）
+    final commits = <Future<void>>[];
+    for (var i = 0; i < writes.length; i += _batchLimit) {
+      final batch = _db.batch();
+      for (final write in writes.skip(i).take(_batchLimit)) {
+        write(batch);
+      }
+      commits.add(batch.commit());
     }
-    for (final b in changes.upsertBlocks) {
-      batch.set(_blocks.doc(b.id), b.copyWith(updatedAt: now).toMap());
-    }
-    for (final id in changes.deleteTodoIds) {
-      batch.delete(_todos.doc(id));
-    }
-    for (final t in changes.upsertTodos) {
-      batch.set(_todos.doc(t.id), t.toMap());
-    }
-    await batch.commit();
+    await _settle(Future.wait(commits));
     return changes.inverse(
       blocksBefore: blocksBefore,
       todosBefore: todosBefore,
@@ -138,8 +212,12 @@ class FirestoreRepository implements CalendarRepository {
   );
 
   @override
-  Future<void> setAddonEnabled(String addonId, bool enabled) =>
-      _addons.doc(addonId).set({'enabled': enabled}, SetOptions(merge: true));
+  Future<void> flush() => _db.waitForPendingWrites();
+
+  @override
+  Future<void> setAddonEnabled(String addonId, bool enabled) => _settle(
+    _addons.doc(addonId).set({'enabled': enabled}, SetOptions(merge: true)),
+  );
 
   @override
   Future<void> deleteAllUserData() async {
@@ -171,32 +249,29 @@ class FirestoreRepository implements CalendarRepository {
 
   @override
   Future<void> setAddonConfig(String addonId, Map<String, Object?> config) =>
-      _addons.doc(addonId).set({'config': config}, SetOptions(merge: true));
+      _settle(
+        _addons.doc(addonId).set({'config': config}, SetOptions(merge: true)),
+      );
 
   @override
-  Stream<List<PlanPack>> watchPlanPacks() => _packs.snapshots().map(
-    (s) =>
-        s.docs.map((d) => PlanPack.fromMap(d.id, _decode(d.data()))).toList(),
-  );
+  Stream<List<PlanPack>> watchPlanPacks() =>
+      _packs.snapshots().map((s) => _parse(s, PlanPack.fromMap));
 
   @override
   Future<void> savePlanPack(PlanPack pack) =>
-      _packs.doc(pack.id).set(pack.toMap());
+      _settle(_packs.doc(pack.id).set(pack.toMap()));
 
   @override
-  Future<void> deletePlanPack(String id) => _packs.doc(id).delete();
+  Future<void> deletePlanPack(String id) => _settle(_packs.doc(id).delete());
 
   @override
-  Stream<List<CultureLine>> watchCultures() => _cultures.snapshots().map(
-    (s) => s.docs
-        .map((d) => CultureLine.fromMap(d.id, _decode(d.data())))
-        .toList(),
-  );
+  Stream<List<CultureLine>> watchCultures() =>
+      _cultures.snapshots().map((s) => _parse(s, CultureLine.fromMap));
 
   @override
   Future<void> saveCulture(CultureLine line) =>
-      _cultures.doc(line.id).set(line.toMap());
+      _settle(_cultures.doc(line.id).set(line.toMap()));
 
   @override
-  Future<void> deleteCulture(String id) => _cultures.doc(id).delete();
+  Future<void> deleteCulture(String id) => _settle(_cultures.doc(id).delete());
 }

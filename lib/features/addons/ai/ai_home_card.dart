@@ -64,16 +64,17 @@ class _AiHomeCardState extends ConsumerState<AiHomeCard> {
   bool _busy = false;
 
   Future<void> _refresh() async {
-    if (!await ensureAiConsent(context, ref)) return;
+    if (!await ensureAiConsent(context, ref) || !mounted) return;
     setState(() => _busy = true);
     try {
       final tone = ref.read(aiConfigProvider).tone;
       final brief = await ref
           .read(aiServiceProvider)
           .brief(day: widget.day, tone: tone);
+      if (!mounted) return;
       ref.read(aiStatusProvider.notifier).setBriefsLeft(brief.briefsLeft);
       ref.invalidate(aiStatusProvider);
-      if (mounted) setState(() => _open = true);
+      setState(() => _open = true);
     } on AiException catch (e) {
       if (!mounted) return;
       showMessage(context, e.message);
@@ -81,6 +82,9 @@ class _AiHomeCardState extends ConsumerState<AiHomeCard> {
         ref.invalidate(aiStatusProvider);
         await openPaywall(context);
       }
+    } catch (e) {
+      debugPrint('AIのおすすめを作れませんでした: $e');
+      if (mounted) showMessage(context, 'うまくいきませんでした。もう一度お試しください');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

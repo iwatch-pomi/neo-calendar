@@ -351,7 +351,7 @@ class _ApplySheetState extends State<_ApplySheet> {
                       firstDate: DateTime(2020),
                       lastDate: DateTime(2100),
                     );
-                    if (d != null) {
+                    if (d != null && mounted) {
                       setState(
                         () => _anchor = DateTime(
                           d.year,
@@ -374,7 +374,7 @@ class _ApplySheetState extends State<_ApplySheet> {
                     context: context,
                     initialTime: TimeOfDay.fromDateTime(_anchor),
                   );
-                  if (t != null) {
+                  if (t != null && mounted) {
                     setState(
                       () => _anchor = DateTime(
                         _anchor.year,

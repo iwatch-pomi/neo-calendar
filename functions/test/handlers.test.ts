@@ -1,7 +1,7 @@
 import { BudgetExceededError } from "../src/budget";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setClaudeClientForTests } from "../src/claude";
-import { HandlerError, PlanRequiredError, handleBrief, handleChat, handleQuote, handleStatus, type Deps } from "../src/handlers";
+import { HandlerError, PlanRequiredError, briefInput, handleBrief, handleChat, handleQuote, handleStatus, type Deps } from "../src/handlers";
 import type { Plan } from "../src/plans";
 import { MemoryStore } from "../src/store/memory";
 import { at, block, date, source, todo, tz } from "./helpers";
@@ -139,5 +139,12 @@ describe("aiQuote・aiStatus", () => {
     expect(await handleStatus(deps("none"))).toMatchObject({ plan: "none", modes: [], briefsLeft: 0, googleCalendar: false });
     expect(await handleStatus(deps("mini"))).toMatchObject({ plan: "mini", modes: [], briefsLeft: 0, googleCalendar: true });
     expect(await handleStatus(deps("plus"))).toMatchObject({ plan: "plus", briefsLeft: null, usage: { remainingPercent: 100 } });
+  });
+});
+
+describe("入力の確認", () => {
+  it("ない日付は受け付けない", () => {
+    expect(briefInput.safeParse({ date: "2026-12-01", tz }).success).toBe(true);
+    for (const d of ["2026-02-31", "9999-99-99", "2026-13-01"]) expect(briefInput.safeParse({ date: d, tz }).success, d).toBe(false);
   });
 });

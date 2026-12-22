@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 
+import '../../../core/app_platform.dart';
 import 'ai_models.dart';
 
 /// App Store・Google Play で売っているプランの1つ。
@@ -51,6 +52,49 @@ AiPlan? planForIds(String packageId, String productId) {
     for (final p in AiPlan.paid) {
       if (parts.contains(p.name)) return p;
     }
+  }
+  return null;
+}
+
+/// 今ある定期購入の1つ（[planChangeFor] で使うところだけ）。
+typedef ActiveSubscription = ({String productId, Store store, bool willRenew});
+
+/// プランを買うときに、今の定期購入から「切り替える」ための指定を決める。
+///
+/// Google Play は、別の商品をそのまま買うと、前の定期購入も続いて**二重に請求される**。
+/// 前の商品を渡して切り替える（App Store は、同じグループの中なら自動で切り替わる）。
+/// - 上のプランへ：すぐに切り替え、残りの期間の差額だけを払う
+/// - 下のプランへ：次の更新日に切り替える（それまでは今のプランを使える）
+///
+/// もう一方のストアで加入しているときは切り替えられないので、[BillingException] で断る。
+StoreProductChangeInfo? planChangeFor({
+  required AiPlan plan,
+  required String productId,
+  required List<ActiveSubscription> active,
+  required bool android,
+}) {
+  final here = android ? Store.playStore : Store.appStore;
+  final other = android ? Store.appStore : Store.playStore;
+  if (active.any((s) => s.store == other && s.willRenew)) {
+    throw BillingException(
+      android
+          ? 'すでに App Store（iPhone）で加入しています。二重に請求されないように、プランの変更は iPhone のアプリで行うか、先に解約してください'
+          : 'すでに Google Play（Android）で加入しています。二重に請求されないように、プランの変更は Android のアプリで行うか、先に解約してください',
+    );
+  }
+  if (!android) return null;
+  // Google Play の商品 ID には「:基本プラン」が付くことがある
+  String base(String id) => id.split(':').first;
+  for (final s in active) {
+    if (s.store != here || base(s.productId) == base(productId)) continue;
+    final from = planForIds('', base(s.productId));
+    if (from == null) continue;
+    return StoreProductChangeInfo(
+      base(s.productId),
+      replacementMode: plan.index > from.index
+          ? StoreReplacementMode.chargeProratedPrice
+          : StoreReplacementMode.deferred,
+    );
   }
   return null;
 }
@@ -125,7 +169,24 @@ class RevenueCatBillingService implements BillingService {
     if (package is! Package) {
       throw const BillingException('このプランは今は購入できません');
     }
-    await Purchases.purchase(PurchaseParams.package(package));
+    final info = await Purchases.getCustomerInfo();
+    final change = planChangeFor(
+      plan: offer.plan,
+      productId: package.storeProduct.identifier,
+      active: [
+        for (final s in info.subscriptionsByProductIdentifier.values)
+          if (s.isActive)
+            (
+              productId: s.productIdentifier,
+              store: s.store,
+              willRenew: s.willRenew,
+            ),
+      ],
+      android: AppPlatform.current == AppPlatform.android,
+    );
+    await Purchases.purchase(
+      PurchaseParams.package(package, productChangeInfo: change),
+    );
   });
 
   @override

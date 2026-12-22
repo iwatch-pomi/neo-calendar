@@ -19,6 +19,7 @@ class ImportBundle {
     this.packs = const [],
     this.cultures = const [],
     this.skipped = 0,
+    this.recurring = 0,
   });
 
   /// どこから読んだか（画面に出す）。
@@ -30,6 +31,9 @@ class ImportBundle {
 
   /// 読めずに飛ばした予定の数（日時が壊れている・終日の予定など）。
   final int skipped;
+
+  /// くり返しの予定（.ics）の数。最初の1回だけを取り込む。
+  final int recurring;
 
   bool get isEmpty =>
       blocks.isEmpty && todos.isEmpty && packs.isEmpty && cultures.isEmpty;
@@ -353,17 +357,26 @@ ImportBundle parseIcs(String text) {
   );
   final blocks = <Block>[];
   var skipped = 0;
+  var recurring = 0;
   Map<String, _IcsProp>? event;
+  // 予定の中にある別のかたまり（通知の VALARM など）の深さ。その中の説明や長さは予定のものではない
+  var nested = 0;
   for (final line in lines) {
     final upper = line.toUpperCase();
     if (upper == 'BEGIN:VEVENT') {
       event = {};
+      nested = 0;
+    } else if (event != null && upper.startsWith('BEGIN:')) {
+      nested++;
+    } else if (nested > 0) {
+      if (upper.startsWith('END:')) nested--;
     } else if (upper == 'END:VEVENT') {
       final b = event == null ? null : _icsBlock(event, legacy: legacy);
       if (b == null) {
         skipped++;
       } else {
         blocks.add(b);
+        if (event!.containsKey('RRULE')) recurring++;
       }
       event = null;
     } else if (event != null) {
@@ -376,6 +389,7 @@ ImportBundle parseIcs(String text) {
     source: legacy ? ImportSource.legacyIcs : ImportSource.ics,
     blocks: blocks,
     skipped: skipped,
+    recurring: recurring,
   );
 }
 

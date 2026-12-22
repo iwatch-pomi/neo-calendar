@@ -232,6 +232,8 @@ String authErrorMessage(Object e) {
         return 'このメールアドレスは既に登録されています';
       case 'weak-password':
         return 'パスワードは6文字以上にしてください';
+      case 'user-mismatch':
+        return '今サインインしているアカウントとは別のアカウントです。同じアカウントを選んでください';
       case 'requires-recent-login':
         return 'もう一度サインインしてから、やり直してください';
       case 'missing-password':
@@ -251,5 +253,6 @@ String authErrorMessage(Object e) {
         return 'うまくいきませんでした。もう一度お試しください（${e.code}）';
     }
   }
-  return 'サインインに失敗しました: $e';
+  debugPrint('うまくいきませんでした: $e');
+  return 'うまくいきませんでした。通信を確かめて、もう一度お試しください';
 }

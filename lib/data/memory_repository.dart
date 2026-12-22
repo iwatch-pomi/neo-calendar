@@ -88,6 +88,9 @@ class MemoryRepository implements CalendarRepository {
   }
 
   @override
+  Future<void> flush() async {}
+
+  @override
   Stream<Map<String, bool>> watchAddonEnabled() =>
       _watch(() => Map<String, bool>.of(_addons));
 

@@ -12,7 +12,12 @@ Future<void> openUrl(BuildContext context, String url) async {
   final mode = AppPlatform.current == AppPlatform.android
       ? LaunchMode.externalApplication
       : LaunchMode.platformDefault;
-  if (url.isEmpty || !await launchUrl(Uri.parse(url), mode: mode)) {
-    if (context.mounted) showMessage(context, 'ページを開けませんでした');
+  var opened = false;
+  try {
+    opened = url.isNotEmpty && await launchUrl(Uri.parse(url), mode: mode);
+  } catch (e) {
+    // 開けるアプリがないときなどは、false ではなくエラーになることがある
+    debugPrint('ページを開けませんでした: $e');
   }
+  if (!opened && context.mounted) showMessage(context, 'ページを開けませんでした');
 }

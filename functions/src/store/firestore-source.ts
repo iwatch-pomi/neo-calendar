@@ -5,7 +5,7 @@ import type { CalendarSource, NeoBlock, NeoTodo } from "../calendar";
 // AI はここに書き込まない（変更は ChangeSet としてアプリに返し、アプリが反映する）
 
 /** 1つの予定の最大の長さ。範囲の検索の下限を広げるのに使う（アプリと同じ） */
-const MAX_BLOCK_MS = 2 * 24 * 60 * 60 * 1000;
+const MAX_BLOCK_MS = 7 * 24 * 60 * 60 * 1000;
 
 const toDate = (v: unknown): Date | null => (v instanceof Timestamp ? v.toDate() : v instanceof Date ? v : null);
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null);

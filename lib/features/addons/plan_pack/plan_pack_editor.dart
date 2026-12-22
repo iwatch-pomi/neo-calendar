@@ -227,7 +227,7 @@ class _ItemRowState extends State<_ItemRow> {
                         for (var x = 9 * 60; x <= 72 * 60; x += 60) x,
                       ],
                     );
-                    if (m != null) {
+                    if (m != null && mounted) {
                       setState(() => _update(_item.copyWith(offsetMin: m)));
                     }
                   },
@@ -244,7 +244,7 @@ class _ItemRowState extends State<_ItemRow> {
                       _item.durationMin,
                       const [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240],
                     );
-                    if (m != null) {
+                    if (m != null && mounted) {
                       setState(() => _update(_item.copyWith(durationMin: m)));
                     }
                   },

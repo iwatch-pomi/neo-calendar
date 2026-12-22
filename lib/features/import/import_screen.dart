@@ -58,6 +58,8 @@ Future<void> runImport(
     await steps[i]();
     onProgress?.call((i + 1) / steps.length);
   }
+  // 旧ラボカレのデータはいずれ消えるので、サーバーに届いてから「引き継ぎました」と出す
+  await repo.flush().timeout(const Duration(seconds: 60));
 }
 
 /// 旧ラボカレから書き出したデータを取り込む画面。
@@ -99,8 +101,9 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
         _step = _Step.confirm;
       });
     } on ImportFormatException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
     } on PickedFileTooLarge {
+      if (!mounted) return;
       setState(() => _error = 'ファイルが大きすぎます（10MB まで）');
     } catch (_) {
       if (mounted) setState(() => _error = 'ファイルを読めませんでした');
@@ -400,6 +403,15 @@ class _Counts extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 '日時が読めない・終日の予定 ${bundle.skipped}件は取り込みません',
+                style: TextStyle(color: neo.subtle, fontSize: 12),
+              ),
+            ),
+          if (bundle.recurring > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'くり返しの予定 ${bundle.recurring}件は、最初の1回だけを取り込みます',
+                key: const ValueKey('import-recurring'),
                 style: TextStyle(color: neo.subtle, fontSize: 12),
               ),
             ),

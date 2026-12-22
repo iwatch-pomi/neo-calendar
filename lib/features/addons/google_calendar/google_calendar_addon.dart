@@ -258,7 +258,7 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
                         ? null
                         : () => _run(() async {
                             await controller.ensureAuthorized();
-                            ref.invalidate(_calendarListProvider);
+                            if (mounted) ref.invalidate(_calendarListProvider);
                           }),
                     child: const Text('Googleを確認して読み込む'),
                   ),

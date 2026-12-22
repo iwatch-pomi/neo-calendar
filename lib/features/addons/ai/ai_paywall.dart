@@ -66,15 +66,17 @@ Future<void> openPaywall(BuildContext context, {AiPlan? initial}) async {
   }
 }
 
-/// サーバーに聞き直した今のプラン。[tries] 回まで、有料になるまで少し待って聞き直す
-/// （購入の直後は、App Store・Google Play からの反映が遅れることがある）。
-Future<AiStatus> refreshPlanUntilPaid(
+/// サーバーに聞き直した今のプラン。[tries] 回まで、[want]（買ったプラン。なければどれかの有料プラン）
+/// 以上になるまで少し待って聞き直す（購入の直後は、App Store・Google Play からの反映が遅れることがある）。
+Future<AiStatus> refreshPlanUntil(
   AiStatusNotifier notifier, {
+  AiPlan? want,
   int tries = 1,
   Duration wait = const Duration(seconds: 2),
 }) async {
+  final least = want ?? AiPlan.mini;
   var status = await notifier.refreshPlan();
-  for (var i = 1; i < tries && !status.plan.isPaid; i++) {
+  for (var i = 1; i < tries && status.plan.index < least.index; i++) {
     await Future<void>.delayed(wait);
     status = await notifier.refreshPlan();
   }
@@ -100,21 +102,27 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
   late AiPlan _selected = widget.initial ?? AiPlan.recommended;
   bool _busy = false;
 
-  /// [tries]：購入のあと、有料プランになったことをサーバーに確かめる回数。
+  /// [want]：買ったプラン。[tries]：そのプランになったことをサーバーに確かめる回数。
   Future<void> _run(
     Future<void> Function() action,
     String done, {
+    AiPlan? want,
     int tries = 1,
   }) async {
+    final notifier = ref.read(aiStatusProvider.notifier);
     setState(() => _busy = true);
     try {
       await action();
-      final status = await refreshPlanUntilPaid(
-        ref.read(aiStatusProvider.notifier),
-        tries: tries,
-      );
+      final status = await refreshPlanUntil(notifier, want: want, tries: tries);
       if (!mounted) return;
-      if (status.plan.isPaid) {
+      if (want != null && status.plan.index > want.index) {
+        // 下のプランへの変更は、次の更新日から（それまでは今のプランを使える）
+        showMessage(
+          context,
+          '${want.label}プランへの変更を受け付けました。次の更新日までは${status.plan.label}プランを使えます',
+        );
+        Navigator.of(context).pop();
+      } else if (status.plan.index >= (want ?? AiPlan.mini).index) {
         showMessage(context, '${status.plan.label}プランになりました');
         Navigator.of(context).pop();
       } else {
@@ -124,6 +132,11 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
       if (mounted && !e.cancelled) showMessage(context, e.message);
     } on AiException catch (e) {
       if (mounted) showMessage(context, e.message);
+    } catch (e) {
+      debugPrint('購入の処理に失敗しました: $e');
+      if (mounted) {
+        showMessage(context, 'うまくいきませんでした。購入できているときは「購入を復元」をお試しください');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -195,6 +208,7 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
                   : () => _run(
                       () => billing.purchase(selected),
                       '購入を確認しています。反映まで少しお待ちください',
+                      want: selected.plan,
                       tries: 4,
                     ),
               child: Padding(
@@ -204,7 +218,7 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
                       ? 'プランを選んでください'
                       : selected.plan == current
                       ? '加入中のプランです'
-                      : '${selected.plan.label}に加入（${selected.priceLabel}/月）',
+                      : '${selected.plan.label}に${current.isPaid ? '変更' : '加入'}（${selected.priceLabel}/月）',
                 ),
               ),
             ),

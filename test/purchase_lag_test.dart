@@ -157,4 +157,18 @@ void main() {
     expect(find.byKey(const ValueKey('ai-purchase')), findsNothing);
     expect(await aiEnabled(), isTrue);
   });
+
+  testWidgets('ミニからライトに変えたとき、ライトが反映されるまで待つ（ミニのままで閉じない）', (tester) async {
+    await pumpApp(tester, lag: 2);
+    ProviderScope.containerOf(tester.element(find.byType(NeoCalendarApp)))
+        .read(demoAiServiceProvider);
+    ai.plan = AiPlan.mini;
+    await openAddons(tester);
+    await tapAiSwitch(tester);
+    expect(find.textContaining('ライトに変更（'), findsOneWidget);
+    await buy(tester);
+    expect(ai.plan, AiPlan.plus);
+    expect(find.text('ミニプランになりました'), findsNothing);
+    expect(await aiEnabled(), isTrue);
+  });
 }

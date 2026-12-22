@@ -42,6 +42,9 @@ class _NotificationSchedulerState extends ConsumerState<NotificationScheduler>
     with WidgetsBindingObserver {
   List<PlannedNotification>? _applied;
   List<PlannedNotification>? _wanted;
+
+  /// 最後の予約に失敗したか（同じ内容でもやり直す）。
+  bool _failed = false;
   Timer? _debounce;
   Future<void> _queue = Future.value();
   StreamSubscription<String>? _taps;
@@ -80,7 +83,7 @@ class _NotificationSchedulerState extends ConsumerState<NotificationScheduler>
   void _apply() {
     final wanted = _wanted;
     if (wanted == null || !mounted) return;
-    if (_applied != null && listEquals(_applied, wanted)) return;
+    if (!_failed && _applied != null && listEquals(_applied, wanted)) return;
     // 一度も予約していなくて、通知もオフなら、何もしない
     if (_applied == null &&
         wanted.isEmpty &&
@@ -88,11 +91,14 @@ class _NotificationSchedulerState extends ConsumerState<NotificationScheduler>
       return;
     }
     _applied = wanted;
+    _failed = false;
     _queue = _queue.then((_) async {
       try {
         await _service.replaceAll(wanted);
       } catch (e) {
         debugPrint('通知を予約できませんでした: $e');
+        // 次に予定が変わったとき・アプリに戻ったときに、同じ内容でもやり直す
+        if (identical(_applied, wanted)) _failed = true;
       }
     });
   }
