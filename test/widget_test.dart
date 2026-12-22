@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:neo_calendar/core/event_tint.dart';
 import 'package:neo_calendar/core/time_utils.dart';
+import 'package:neo_calendar/features/calendar/block_editor.dart';
 import 'package:neo_calendar/features/calendar/week_view.dart';
 import 'package:neo_calendar/app.dart';
 import 'package:neo_calendar/features/home_shell.dart';
@@ -50,6 +52,39 @@ void main() {
 
   Future<List<Block>> today() =>
       repo.getBlocks(DateTime(2026, 12, 1), DateTime(2026, 12, 2));
+
+  testWidgets('新しい予定に色を付けられ、あとから「いつもの色」に戻せる', (tester) async {
+    await pumpApp(tester);
+    final ctx = tester.element(find.byType(HomeShell));
+    showBlockEditor(ctx, initialStart: DateTime(2026, 12, 1, 15));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('block-tint-label')), findsOneWidget);
+    expect(find.text('いつもの色'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'SDS-PAGE');
+    await tester.tap(find.byKey(const ValueKey('block-tint-blue')));
+    await tester.pump();
+    expect(find.text('ブルー'), findsOneWidget);
+    await tester.tap(find.text('追加'));
+    await tester.pumpAndSettle();
+
+    var added = (await today()).singleWhere((b) => b.title == 'SDS-PAGE');
+    expect(
+      BlockTint.decode(added.colorValue),
+      const BlockTint(EventTint.blue, TintStrength.normal),
+    );
+
+    // 開き直すと選んだ色が出ていて、「いつもの色」に戻せる
+    showBlockEditor(ctx, block: added);
+    await tester.pumpAndSettle();
+    expect(find.text('ブルー'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('block-tint-standard')));
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    added = (await today()).singleWhere((b) => b.title == 'SDS-PAGE');
+    expect(added.colorValue, isNull);
+  });
 
   testWidgets('ホームは既定でタイムライン表示。固定・ずらせる予定とずらしバーが出る', (tester) async {
     await pumpApp(tester);

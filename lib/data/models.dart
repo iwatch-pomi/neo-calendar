@@ -92,6 +92,7 @@ class Block {
     bool clearTodoId = false,
     bool clearGroupId = false,
     bool clearNotifyOffsets = false,
+    bool clearColorValue = false,
   }) {
     return Block(
       id: id,
@@ -105,7 +106,7 @@ class Block {
       groupId: clearGroupId ? null : (groupId ?? this.groupId),
       externalId: externalId,
       externalCalendarId: externalCalendarId,
-      colorValue: colorValue ?? this.colorValue,
+      colorValue: clearColorValue ? null : (colorValue ?? this.colorValue),
       note: note ?? this.note,
       updatedAt: updatedAt ?? this.updatedAt,
       notifyOffsets: clearNotifyOffsets

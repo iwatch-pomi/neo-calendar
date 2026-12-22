@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/event_tint.dart';
 import '../../core/theme.dart';
+import '../../core/tint_picker.dart';
 import '../../core/time_utils.dart';
 import '../../core/undo.dart';
 import '../../data/change_set.dart';
@@ -45,6 +47,10 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
   late DateTime _end;
   late BlockKind _kind;
 
+  /// 予定の色（濃さは、色を変えてもそのまま残す）。
+  late EventTint _tint;
+  late TintStrength _strength;
+
   /// この予定だけの通知（null ならいつもどおり）。
   List<int>? _notify;
 
@@ -65,6 +71,9 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
     _start = b?.start ?? widget.initialStart ?? ceilTo(DateTime.now());
     _end = b?.end ?? _start.add(const Duration(minutes: 30));
     _kind = b?.kind ?? BlockKind.flex;
+    final tint = BlockTint.decode(b?.colorValue);
+    _tint = tint?.tint ?? EventTint.standard;
+    _strength = tint?.strength ?? TintStrength.normal;
     _notify = b?.notifyOffsets;
   }
 
@@ -123,6 +132,11 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
   }
 
   /// 「見るだけ」の Google の予定：タイトル・日時・メモは変えられない（完了と通知だけ）。
+  /// ルーティンの予定の色は、ルーティンの設定で決まる（1件だけ変えても戻ってしまう）。
+  bool get _tintEditable => widget.block?.addonId != routineAddonId;
+
+  int? get _colorValue => BlockTint(_tint, _strength).value;
+
   bool get _locked {
     final b = widget.block;
     return b != null && ref.read(blockLockedProvider)(b);
@@ -140,10 +154,12 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
             b.copyWith(
               notifyOffsets: _notify,
               clearNotifyOffsets: _notify == null,
+              colorValue: _colorValue,
+              clearColorValue: _colorValue == null,
             ),
           ],
         ),
-        '「${b.title}」の通知を変えました',
+        '「${b.title}」を更新しました',
       );
       Navigator.pop(context);
       await done;
@@ -166,6 +182,8 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
               note: _note.text,
               notifyOffsets: _notify,
               clearNotifyOffsets: _notify == null,
+              colorValue: _tintEditable ? _colorValue : null,
+              clearColorValue: _tintEditable && _colorValue == null,
             );
     final done = applyWithUndo(
       context,
@@ -296,6 +314,13 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
               decoration: const InputDecoration(labelText: 'メモ'),
               maxLines: 2,
             ),
+            if (_tintEditable) ...[
+              const SizedBox(height: 14),
+              EventTintPicker(
+                value: _tint,
+                onChanged: (t) => setState(() => _tint = t),
+              ),
+            ],
             const SizedBox(height: 4),
             EventNotifyTile(
               value: _notify,
