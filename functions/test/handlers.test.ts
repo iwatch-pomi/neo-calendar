@@ -1,3 +1,4 @@
+import { BudgetExceededError } from "../src/budget";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setClaudeClientForTests } from "../src/claude";
 import { HandlerError, PlanRequiredError, handleBrief, handleChat, handleQuote, handleStatus, type Deps } from "../src/handlers";
@@ -100,18 +101,25 @@ describe("aiChat", () => {
 describe("aiBrief", () => {
   const brief = JSON.stringify({ suggestions: [{ icon: "calendar", text: "13:00から空いています。", prompt: "13:00から請求書を入れて" }] });
 
-  it("おすすめを作って保存する。ライトは1日1回まで", async () => {
+  it("おすすめを作って保存する。ライトは回数の制限なし（AI の予算の範囲で何回でも）", async () => {
     create.mockResolvedValue(text(brief));
     const r = await handleBrief(deps("plus"), { date, tz });
     expect(r.suggestions).toHaveLength(1);
-    expect(r.briefsLeft).toBe(0);
+    expect(r.briefsLeft).toBeNull();
     expect(store.savedBriefs.size).toBe(1);
     // 受信箱の ToDo も渡す
     expect(create.mock.calls[0][0].messages[0].content).toContain("請求書");
-    await expect(handleBrief(deps("plus"), { date, tz })).rejects.toBeInstanceOf(HandlerError);
-    expect(create).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 4; i++) expect((await handleBrief(deps("plus"), { date, tz })).briefsLeft).toBeNull();
+    expect(create).toHaveBeenCalledTimes(5);
   });
 
+
+  it("回数の制限はないが、今日の AI を使い切ったら止まる（AI は呼ばない）", async () => {
+    create.mockResolvedValue(text(brief));
+    await store.addCost("u1", date, 0.1);
+    await expect(handleBrief(deps("plus"), { date, tz })).rejects.toBeInstanceOf(BudgetExceededError);
+    expect(create).not.toHaveBeenCalled();
+  });
 
   it("読み取れない返事なら、数えた1回を戻す", async () => {
     create.mockResolvedValue(text("not json"));
@@ -130,6 +138,6 @@ describe("aiQuote・aiStatus", () => {
   it("プランと残りを返す", async () => {
     expect(await handleStatus(deps("none"))).toMatchObject({ plan: "none", modes: [], briefsLeft: 0, googleCalendar: false });
     expect(await handleStatus(deps("mini"))).toMatchObject({ plan: "mini", modes: [], briefsLeft: 0, googleCalendar: true });
-    expect(await handleStatus(deps("plus"))).toMatchObject({ plan: "plus", briefsLeft: 1, usage: { remainingPercent: 100 } });
+    expect(await handleStatus(deps("plus"))).toMatchObject({ plan: "plus", briefsLeft: null, usage: { remainingPercent: 100 } });
   });
 });

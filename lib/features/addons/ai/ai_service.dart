@@ -163,7 +163,7 @@ class DemoAiService implements AiService {
   AiStatus get _status => AiStatus(
     plan: plan,
     usage: AiUsage(remainingPercent: plan.hasAi ? 100 - _used : 0),
-    briefsLeft: plan.hasAi ? 1 : 0,
+    briefsLeft: plan.hasAi ? null : 0,
     modes: plan.hasAi ? AiMode.offered : const [],
   );
 
@@ -279,7 +279,7 @@ class DemoAiService implements AiService {
         ),
       ],
       at: now(),
-      briefsLeft: plan == AiPlan.plus ? 0 : null,
+      briefsLeft: null,
       costPercent: 1,
     );
     store.saveBrief(dateKey(day), tone, brief);

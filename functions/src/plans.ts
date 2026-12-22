@@ -87,7 +87,8 @@ export const PLANS: Record<Plan, PlanRule> = {
     dailyUsd: 0.1,
     guide: "1日5回・月60回ほど",
     modes: ["save", "normal", "boost"],
-    briefsPerDay: 1,
+    // 回数は決めない（1日・1か月の AI の予算の範囲で何回でも使える）
+    briefsPerDay: null,
     brief: "simple",
     customInstructions: true,
     googleCalendar: true,
