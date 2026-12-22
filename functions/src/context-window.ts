@@ -16,7 +16,11 @@ const ACTIVITY_MAX = 160;
 
 /** 古い順の履歴を、要約1つ＋直近 keep 件にする */
 export function compactHistory(messages: ChatMessage[], keep = KEEP_RECENT): ChatMessage[] {
-  if (messages.length <= keep) return messages;
+  if (messages.length <= keep) {
+    // 発言は1件ずつ消せるので、AI の返事から始まることがある。会話はユーザーの発言から始める決まりなので、省く
+    const first = messages.findIndex((m) => m.role === "user");
+    return first < 0 ? [] : messages.slice(first);
+  }
   const older = messages.slice(0, messages.length - keep);
   const recent = messages.slice(-keep);
   const lines = older.map((m) => {

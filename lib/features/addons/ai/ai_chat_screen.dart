@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +17,7 @@ import 'ai_models.dart';
 import 'ai_paywall.dart';
 import 'ai_providers.dart';
 import 'ai_settings_screen.dart';
+import 'ai_store.dart';
 
 Future<void> openAiChat(BuildContext context, {String? initialText}) =>
     Navigator.of(context).push(
@@ -24,11 +28,41 @@ Future<void> openAiChat(BuildContext context, {String? initialText}) =>
 
 /// チャットの1件。
 class _Entry {
-  _Entry.user(this.text) : role = 'user', items = const [], meta = null;
-  _Entry.note(this.text) : role = 'note', items = const [], meta = null;
-  _Entry.assistant(this.text, {this.items = const [], this.inverse, this.meta})
-    : role = 'assistant';
-  _Entry.error(this.text) : role = 'error', items = const [], meta = null;
+  _Entry.user(this.text, {this.id})
+    : role = 'user',
+      saved = text,
+      items = const [],
+      meta = null;
+
+  /// 「操作の記録」。[content] は保存した文（画面には AI 向けの注意書きを省いて出す）。
+  _Entry.note(String content, {this.id})
+    : role = 'note',
+      text = activityText(content),
+      saved = content,
+      items = const [],
+      meta = null;
+  _Entry.assistant(
+    this.text, {
+    this.id,
+    this.items = const [],
+    this.inverse,
+    this.meta,
+  }) : role = 'assistant',
+       saved = text;
+  _Entry.error(this.text)
+    : role = 'error',
+      saved = null,
+      items = const [],
+      meta = null;
+
+  /// 保存先での番号。送ったばかりで、まだ分からないときは null。
+  String? id;
+
+  /// 保存されている文（エラーの表示など、保存しないものは null）。
+  final String? saved;
+
+  /// 送れなかった発言（ふつうは保存されていない）。
+  bool failed = false;
 
   final String role;
   final String text;
@@ -43,6 +77,39 @@ class _Entry {
 
   /// 「Haiku・今日のAIの2%」など。
   final String? meta;
+
+  /// コピーする文：太字の記号を除き、変えた予定も付ける。
+  String get copyText => [
+    role == 'assistant' ? text.replaceAllMapped(_bold, (m) => m[1]!) : text,
+    for (final i in items) i.line,
+  ].join('\n');
+}
+
+/// AI の返事に入ることがある太字の記号（**太字**）。
+final _bold = RegExp(r'\*\*(.+?)\*\*');
+
+/// 太字の記号を、実際の太字にする。
+TextSpan _boldSpan(String text) {
+  final spans = <TextSpan>[];
+  var at = 0;
+  for (final m in _bold.allMatches(text)) {
+    if (m.start > at) spans.add(TextSpan(text: text.substring(at, m.start)));
+    spans.add(
+      TextSpan(
+        text: m[1],
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    );
+    at = m.end;
+  }
+  if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
+  return TextSpan(children: spans);
+}
+
+extension on AiChangeItem {
+  /// 「追加　12/22（火） 15:00〜17:30　勉強」
+  String get line =>
+      '$kindLabel　${formatDayShortWithWeekday(start)} ${formatRange(start, end)}　$title';
 }
 
 /// AIチャット秘書：話しかけるだけで、予定を作る・ずらす・振り返る。
@@ -99,11 +166,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       _entries.addAll([
         for (final m in history)
           if (m.isActivity)
-            _Entry.note(activityText(m.content))
+            _Entry.note(m.content, id: m.id)
           else if (m.role == 'user')
-            _Entry.user(m.content)
+            _Entry.user(m.content, id: m.id)
           else
-            _Entry.assistant(m.content),
+            _Entry.assistant(m.content, id: m.id),
       ]);
     } catch (_) {
       // 履歴を読めなくても、チャットは使える
@@ -136,9 +203,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     final service = ref.read(aiServiceProvider);
     final actions = ref.read(calendarActionsProvider);
     final notifier = ref.read(aiStatusProvider.notifier);
+    final sent = _Entry.user(interrupt ? '⚡割り込み：$message' : message);
     setState(() {
       _busy = true;
-      _entries.add(_Entry.user(interrupt ? '⚡割り込み：$message' : message));
+      _entries.add(sent);
       if (text == null) _input.clear();
     });
     _scrollToEnd();
@@ -200,6 +268,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
         _interrupt = false;
       });
     } on AiException catch (e) {
+      sent.failed = true;
       if (!mounted) return;
       setState(() => _entries.add(_Entry.error(e.message)));
       // サーバーが「プランなし」と言ったら、アプリが覚えているプランも読み直す
@@ -266,9 +335,90 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     if (!mounted) return;
     setState(() {
       entry.undone = true;
-      _entries.add(_Entry.note(activityText(note)));
+      _entries.add(_Entry.note(note));
     });
     _scrollToEnd();
+  }
+
+  /// 送ったばかりの発言に、保存先の番号を結びつける（番号はサーバーが付けるので、画面には無い）。
+  /// 新しいほうから順に、まだ結びついていない同じ文を探す。
+  Future<void> _linkIds(AiStore store) async {
+    final saved = (await store.recentMessages(
+      limit: math.max(50, _entries.length + 10),
+    )).reversed.toList();
+    final used = {for (final e in _entries) ?e.id};
+    // 送れなかった発言は後回しにする（同じ文を送り直したとき、送れたほうと取り違えないように）
+    final newestFirst = _entries.reversed.toList();
+    for (final e in [
+      ...newestFirst.where((e) => !e.failed),
+      ...newestFirst.where((e) => e.failed),
+    ]) {
+      if (e.id != null || e.saved == null) continue;
+      final role = e.role == 'assistant' ? 'assistant' : 'user';
+      final m = saved
+          .where(
+            (m) =>
+                !used.contains(m.id) && m.role == role && m.content == e.saved,
+          )
+          .firstOrNull;
+      if (m == null) continue;
+      e.id = m.id;
+      used.add(m.id);
+    }
+  }
+
+  Future<void> _copy(_Entry entry) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: entry.copyText));
+      if (mounted) showMessage(context, 'コピーしました');
+    } catch (e) {
+      debugPrint('コピーできませんでした: $e');
+      if (mounted) showMessage(context, 'コピーできませんでした');
+    }
+  }
+
+  /// チャットから1件消す。カレンダーの予定は変えない。
+  Future<void> _delete(_Entry entry) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final store = ref.read(aiStoreProvider);
+    Future<void> Function()? restore;
+    try {
+      if (entry.id == null && entry.saved != null) await _linkIds(store);
+      if (entry.id case final id?) restore = await store.deleteMessage(id);
+    } catch (e) {
+      debugPrint('チャットを削除できませんでした: $e');
+      if (mounted) showMessage(context, '削除できませんでした。通信を確かめて、もう一度お試しください');
+      return;
+    }
+    final index = _entries.indexOf(entry);
+    if (index < 0) return;
+    if (mounted) setState(() => _entries.removeAt(index));
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('チャットから削除しました（予定は変わりません）'),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 5),
+          persist: false,
+          action: SnackBarAction(
+            label: '元に戻す',
+            onPressed: () async {
+              try {
+                await restore?.call();
+              } catch (e) {
+                debugPrint('チャットを元に戻せませんでした: $e');
+                showGlobalMessage(saveFailedMessage);
+                return;
+              }
+              if (!mounted) return;
+              setState(
+                () => _entries.insert(index.clamp(0, _entries.length), entry),
+              );
+            },
+          ),
+        ),
+      );
   }
 
   @override
@@ -348,7 +498,14 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                           itemBuilder: (context, i) => i == _entries.length
                               ? const _Thinking()
                               : _Bubble(
+                                  key: ObjectKey(_entries[i]),
                                   entry: _entries[i],
+                                  menuKey: ValueKey('ai-menu-$i'),
+                                  onCopy: () => _copy(_entries[i]),
+                                  // 返事を待っている発言は、まだ保存されていないので消せない
+                                  onDelete: _busy && _entries[i].id == null
+                                      ? null
+                                      : () => _delete(_entries[i]),
                                   onUndo: () => _undo(_entries[i]),
                                   onToggleKind: (n) =>
                                       _toggleKind(_entries[i], n),
@@ -474,13 +631,87 @@ class _Thinking extends StatelessWidget {
 
 class _Bubble extends StatelessWidget {
   const _Bubble({
+    super.key,
     required this.entry,
+    required this.menuKey,
+    required this.onCopy,
+    required this.onDelete,
     required this.onUndo,
     required this.onToggleKind,
   });
   final _Entry entry;
+  final Key menuKey;
+  final VoidCallback onCopy;
+
+  /// null なら、今は消せない。
+  final VoidCallback? onDelete;
   final VoidCallback onUndo;
   final ValueChanged<int> onToggleKind;
+
+  List<PopupMenuEntry<VoidCallback>> _menuItems(BuildContext context) => [
+    PopupMenuItem(
+      value: onCopy,
+      child: const Row(
+        children: [
+          Icon(Icons.copy_rounded, size: 18),
+          SizedBox(width: 10),
+          Text('コピー'),
+        ],
+      ),
+    ),
+    PopupMenuItem(
+      value: onDelete,
+      enabled: onDelete != null,
+      child: const Row(
+        children: [
+          Icon(Icons.delete_outline_rounded, size: 18),
+          SizedBox(width: 10),
+          Text('チャットから削除'),
+        ],
+      ),
+    ),
+  ];
+
+  /// 長押しでも、同じメニューをその場所に出す。
+  Future<void> _openMenu(BuildContext context, Offset at) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final action = await showMenu<VoidCallback>(
+      context: context,
+      position: RelativeRect.fromRect(
+        at & Size.zero,
+        Offset.zero & overlay.size,
+      ),
+      items: _menuItems(context),
+    );
+    action?.call();
+  }
+
+  Widget _withMenu(BuildContext context, Widget child, {bool before = false}) {
+    final menu = SizedBox(
+      width: 32,
+      height: 40,
+      child: PopupMenuButton<VoidCallback>(
+        key: menuKey,
+        tooltip: 'コピー・削除',
+        padding: EdgeInsets.zero,
+        iconSize: 18,
+        icon: Icon(Icons.more_vert_rounded, color: context.neo.subtle),
+        onSelected: (action) => action(),
+        itemBuilder: _menuItems,
+      ),
+    );
+    final body = Flexible(
+      child: GestureDetector(
+        onLongPressStart: (d) => _openMenu(context, d.globalPosition),
+        child: child,
+      ),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: before ? [menu, body] : [body, menu],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -488,10 +719,15 @@ class _Bubble extends StatelessWidget {
     if (entry.role == 'note') {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Text(
-          entry.text,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: neo.subtle, fontSize: 11.5),
+        child: Center(
+          child: _withMenu(
+            context,
+            Text(
+              entry.text,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: neo.subtle, fontSize: 11.5),
+            ),
+          ),
         ),
       );
     }
@@ -499,52 +735,58 @@ class _Bubble extends StatelessWidget {
     final error = entry.role == 'error';
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.82,
-        ),
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
-          decoration: BoxDecoration(
-            color: mine
-                ? neo.primary
-                : error
-                ? const Color(0xFFFDECEA)
-                : neo.card,
-            borderRadius: BorderRadius.circular(14),
-            border: mine ? null : neo.outline,
+      child: _withMenu(
+        context,
+        before: mine,
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.82,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                entry.text,
-                style: TextStyle(
-                  color: mine
-                      ? Colors.white
-                      : error
-                      ? const Color(0xFFB3261E)
-                      : neo.ink,
-                  height: 1.5,
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+            decoration: BoxDecoration(
+              color: mine
+                  ? neo.primary
+                  : error
+                  ? const Color(0xFFFDECEA)
+                  : neo.card,
+              borderRadius: BorderRadius.circular(14),
+              border: mine ? null : neo.outline,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  mine || error
+                      ? TextSpan(text: entry.text)
+                      : _boldSpan(entry.text),
+                  style: TextStyle(
+                    color: mine
+                        ? Colors.white
+                        : error
+                        ? const Color(0xFFB3261E)
+                        : neo.ink,
+                    height: 1.5,
+                  ),
                 ),
-              ),
-              if (entry.items.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                _ResultCard(
-                  entry: entry,
-                  onUndo: onUndo,
-                  onToggleKind: onToggleKind,
-                ),
+                if (entry.items.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _ResultCard(
+                    entry: entry,
+                    onUndo: onUndo,
+                    onToggleKind: onToggleKind,
+                  ),
+                ],
+                if (entry.meta != null && entry.meta!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    entry.meta!,
+                    style: TextStyle(fontSize: 10.5, color: neo.subtle),
+                  ),
+                ],
               ],
-              if (entry.meta != null && entry.meta!.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  entry.meta!,
-                  style: TextStyle(fontSize: 10.5, color: neo.subtle),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),
@@ -581,7 +823,7 @@ class _ResultCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '${i.kindLabel}　${formatDayShortWithWeekday(i.start)} ${formatRange(i.start, i.end)}　${i.title}',
+                      i.line,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

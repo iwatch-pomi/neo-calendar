@@ -10,6 +10,10 @@ abstract class AiStore {
   /// 古い順に、直近 [limit] 件。
   Future<List<AiMessage>> recentMessages({int limit = 50});
 
+  /// 履歴から1件消す（予定は変わらない。AI も次の依頼からは読まない）。
+  /// 戻り値を呼ぶと、同じ場所に戻る。
+  Future<Future<void> Function()> deleteMessage(String id);
+
   /// 「操作の記録」を足す（AI は次の依頼でこれを読む）。
   Future<void> addActivity(String text);
 
@@ -52,6 +56,7 @@ class FirestoreAiStore implements AiStore {
     return [
       for (final d in snap.docs.reversed)
         AiMessage(
+          id: d.id,
           role: d.data()['role'] as String? ?? 'user',
           content: d.data()['content'] as String? ?? '',
           at: (d.data()['createdAt'] as Timestamp?)?.toDate(),
@@ -59,17 +64,28 @@ class FirestoreAiStore implements AiStore {
     ];
   }
 
-  @override
-  Future<void> addActivity(String text) => _user
-      .collection('aiMessages')
-      .add({
-        'role': 'user',
-        'content': text,
-        'createdAt': FieldValue.serverTimestamp(),
-      })
-      // 通信できないときは端末に溜まり、あとで送られる（待ち続けない）
+  /// 書き込みを少しだけ待つ。通信できないときは端末に溜まり、あとで送られる（待ち続けない）。
+  static Future<void> _settle(Future<Object?> write) => write
       .then<void>((_) {})
       .timeout(const Duration(seconds: 3), onTimeout: () {});
+
+  @override
+  Future<Future<void> Function()> deleteMessage(String id) async {
+    final doc = _user.collection('aiMessages').doc(id);
+    final data = (await doc.get()).data();
+    if (data == null) return () async {};
+    await _settle(doc.delete());
+    return () => _settle(doc.set(data));
+  }
+
+  @override
+  Future<void> addActivity(String text) => _settle(
+    _user.collection('aiMessages').add({
+      'role': 'user',
+      'content': text,
+      'createdAt': FieldValue.serverTimestamp(),
+    }),
+  );
 
   @override
   Stream<AiBrief?> watchBrief(String date, AiTone tone) => _user
@@ -91,16 +107,31 @@ class MemoryAiStore implements AiStore {
       ? [...messages]
       : messages.sublist(messages.length - limit);
 
+  int _nextId = 0;
+
+  void _add(String role, String content) => messages.add(
+    AiMessage(
+      id: 'm${_nextId++}',
+      role: role,
+      content: content,
+      at: DateTime.now(),
+    ),
+  );
+
   @override
-  Future<void> addActivity(String text) async =>
-      messages.add(AiMessage(role: 'user', content: text, at: DateTime.now()));
+  Future<Future<void> Function()> deleteMessage(String id) async {
+    final i = messages.indexWhere((m) => m.id == id);
+    if (i < 0) return () async {};
+    final m = messages.removeAt(i);
+    return () async => messages.insert(i.clamp(0, messages.length), m);
+  }
+
+  @override
+  Future<void> addActivity(String text) async => _add('user', text);
 
   void addExchange(String user, String assistant) {
-    messages
-      ..add(AiMessage(role: 'user', content: user, at: DateTime.now()))
-      ..add(
-        AiMessage(role: 'assistant', content: assistant, at: DateTime.now()),
-      );
+    _add('user', user);
+    _add('assistant', assistant);
   }
 
   void saveBrief(String date, AiTone tone, AiBrief brief) {

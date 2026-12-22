@@ -327,7 +327,15 @@ String formatAiPercent(double v) =>
 /// チャット履歴の1件。
 @immutable
 class AiMessage {
-  const AiMessage({required this.role, required this.content, this.at});
+  const AiMessage({
+    this.id = '',
+    required this.role,
+    required this.content,
+    this.at,
+  });
+
+  /// 保存先での番号（1件ずつ消すのに使う）。
+  final String id;
 
   /// 'user' / 'assistant'
   final String role;
