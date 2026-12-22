@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme.dart';
+import '../../../core/tint_picker.dart';
 import '../../../core/time_utils.dart';
 import '../../../core/undo.dart';
 import '../../../core/widgets.dart';
@@ -262,6 +263,28 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
                 ],
               ],
             ),
+          ),
+        ),
+        const SectionLabel('取り込む予定の色'),
+        NeoCard(
+          key: const ValueKey('gcal-color'),
+          margin: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              EventTintPicker(
+                value: config.importTint,
+                onChanged: (t) {
+                  if (!_busy) _run(() => controller.setImportTint(t));
+                },
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Googleから取り込んだ予定（終日の予定も）をこの色で表示します。'
+                '1件ずつ色を変えた予定はそのままです。色はラボカレの中だけで、Googleカレンダーの色は変わりません。',
+                style: TextStyle(color: neo.subtle, fontSize: 12, height: 1.5),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 16),

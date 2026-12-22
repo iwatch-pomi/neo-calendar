@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_platform.dart';
 import '../../../core/env.dart';
+import '../../../core/event_tint.dart';
 import '../../../core/google_sign_in_init.dart';
 import '../../../core/messenger.dart';
 import '../../../core/time_utils.dart';
@@ -48,6 +49,7 @@ class GoogleCalendarConfig {
     this.mode,
     this.addFilter = GoogleAddFilter.none,
     this.writeCalendar,
+    this.importTint = EventTint.standard,
   });
 
   /// 接続しているGoogleアカウントのメールアドレス。未接続なら null。
@@ -65,6 +67,12 @@ class GoogleCalendarConfig {
 
   /// 予定を追加する Google のカレンダー（null ならメインのカレンダー）。
   final String? writeCalendar;
+
+  /// 取り込んだ Google の予定の色（いつもの色なら、ずらせない予定と同じ白）。
+  final EventTint importTint;
+
+  /// 取り込んだ予定に付ける `colorValue`（いつもの色なら null）。
+  int? get importColorValue => BlockTint(importTint, TintStrength.normal).value;
 
   bool get connected => account != null;
 
@@ -85,6 +93,7 @@ class GoogleCalendarConfig {
       mode: GoogleSyncMode.byName(m['mode']),
       addFilter: GoogleAddFilter.byName(m['addFilter']) ?? GoogleAddFilter.none,
       writeCalendar: m['writeCalendar'] as String?,
+      importTint: EventTint.byName(m['color']),
     );
   }
 }
@@ -279,6 +288,7 @@ class GoogleCalendarController {
       mode: mode,
       addFilter: config.addFilter,
       writeCalendar: writeCalendar,
+      importTint: config.importTint,
     );
     await _saveConfig({
       'account': next.account,
@@ -307,6 +317,26 @@ class GoogleCalendarController {
   /// ラボカレで作った予定のどれを Google に追加するかを変える。
   Future<void> setAddFilter(GoogleAddFilter filter) =>
       _saveConfig({'addFilter': filter.name});
+
+  /// 取り込んだ Google の予定の色を変える。
+  /// 取り込み済みの予定も、1件ずつ色を変えていなければ（前の設定の色のままなら）新しい色にする。
+  Future<void> setImportTint(EventTint tint) async {
+    final before = config.importColorValue;
+    final after = BlockTint(tint, TintStrength.normal).value;
+    await _saveConfig({'color': tint.name});
+    if (before == after) return;
+    final recolored = [
+      for (final b in await _allBlocks())
+        if (isImportedFromGoogle(b) && b.colorValue == before)
+          b.copyWith(colorValue: after, clearColorValue: after == null),
+    ];
+    if (recolored.isNotEmpty) {
+      // 色はラボカレの中だけの情報なので、Google には書き戻さない
+      await ref
+          .read(repositoryProvider)
+          .apply(ChangeSet(upsertBlocks: recolored));
+    }
+  }
 
   /// 予定を追加する Google のカレンダーを変える。
   Future<void> setWriteCalendar(String calendarId) =>
@@ -453,6 +483,7 @@ class GoogleCalendarController {
       events: events,
       selected: selected,
       relink: config.canEdit,
+      colorValue: config.importColorValue,
     );
     if (missing.isNotEmpty) changes = _dropMissing(changes, existing, missing);
     // 取り込みは Google への書き戻しが起きないよう、リポジトリに直接反映する

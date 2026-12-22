@@ -74,6 +74,7 @@ class WeekView extends ConsumerWidget {
     final days = [for (var i = 0; i < 7; i++) addDays(start, i)];
     // アドオン「Googleカレンダー連携」：終日の予定（週に1つもなければ行を出さない）
     final allDay = [for (final d in days) ref.watch(googleAllDayOnProvider(d))];
+    final allDayTint = ref.watch(googleImportTintProvider);
     final (startHour, endHour) = hourRange(blocks, start);
     // 広い画面では1時間を高くして、予定の名前を読みやすくする
     final hourHeight = Responsive.isWide(context) ? 48.0 : 36.0;
@@ -185,7 +186,7 @@ class WeekView extends ConsumerWidget {
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: neo.primarySoft,
+                                      color: allDayFill(neo, allDayTint),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Text(

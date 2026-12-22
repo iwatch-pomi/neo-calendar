@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/event_tint.dart';
 import '../../../core/theme.dart';
 import '../../../core/time_utils.dart';
 import '../../../data/providers.dart';
@@ -109,6 +110,24 @@ final googleAllDayEventsProvider = Provider<List<AllDayEvent>>((ref) {
   return [for (final m in raw) ?AllDayEvent.fromMap(m)];
 });
 
+/// 取り込んだ Google の予定の色（アドオンの設定「取り込む予定の色」）。
+final googleImportTintProvider = Provider<EventTint>((ref) {
+  final config =
+      (ref.watch(addonConfigProvider).value ?? const {})[googleCalendarAddonId];
+  return EventTint.byName(config?['color']);
+});
+
+/// 終日の予定の塗り（いつもの色なら、メインカラーの薄い色）。
+Color allDayFill(NeoColors neo, EventTint tint) {
+  final c = tint.color;
+  return c == null
+      ? neo.primarySoft
+      : Color.lerp(neo.timelineBg, c, TintStrength.normal.fill)!;
+}
+
+/// 終日の予定の濃い色（月の表示の帯など）。
+Color allDayAccent(NeoColors neo, EventTint tint) => tint.color ?? neo.primary;
+
 /// [day] にかかっている終日の予定。
 final googleAllDayOnProvider = Provider.family<List<AllDayEvent>, DateTime>(
   (ref, day) => [
@@ -166,16 +185,16 @@ class AllDayStrip extends ConsumerWidget {
   }
 }
 
-class _AllDayChip extends StatelessWidget {
+class _AllDayChip extends ConsumerWidget {
   const _AllDayChip({super.key, required this.event});
 
   final AllDayEvent event;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final neo = context.neo;
     return Material(
-      color: neo.primarySoft,
+      color: allDayFill(neo, ref.watch(googleImportTintProvider)),
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),

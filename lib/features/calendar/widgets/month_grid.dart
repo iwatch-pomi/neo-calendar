@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme.dart';
@@ -415,7 +416,7 @@ class _DayCell extends StatelessWidget {
   }
 }
 
-class _ItemChip extends StatelessWidget {
+class _ItemChip extends ConsumerWidget {
   const _ItemChip({
     required this.slot,
     required this.weekStart,
@@ -429,16 +430,20 @@ class _ItemChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final neo = context.neo;
     final item = slot.item;
     final b = item.block;
     final done = b?.isDone ?? false;
+    // 終日の Google の予定は、アドオンで選んだ色にする
+    final allDayTint = ref.watch(googleImportTintProvider);
 
     // 帯：日をまたいでつながる。続いている側の角は丸めない
     if (item.bar) {
       const r = Radius.circular(4);
-      final color = b == null ? neo.primary : neo.eventAccent(b);
+      final color = b == null
+          ? allDayAccent(neo, allDayTint)
+          : neo.eventAccent(b);
       return GestureDetector(
         key: ValueKey(
           'month-item-${item.id}-${weekStart.month}-${weekStart.day}',
@@ -473,14 +478,16 @@ class _ItemChip extends StatelessWidget {
     }
 
     // 1日の中の予定：色の付いた小さな行
-    final accent = b == null ? neo.primary : neo.eventAccent(b);
+    final accent = b == null
+        ? allDayAccent(neo, allDayTint)
+        : neo.eventAccent(b);
     return GestureDetector(
       key: ValueKey('month-item-${item.id}'),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 3),
         decoration: BoxDecoration(
-          color: b == null ? neo.primarySoft : neo.eventFill(b),
+          color: b == null ? allDayFill(neo, allDayTint) : neo.eventFill(b),
           borderRadius: BorderRadius.circular(3),
           border: Border(left: BorderSide(color: accent, width: 2)),
         ),

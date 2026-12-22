@@ -76,7 +76,7 @@ String _key(String calendarId, String eventId) => '$calendarId\n$eventId';
 /// - [events]：今回取得できたカレンダーごとの予定（キー＝カレンダーID）
 /// - [selected]：取り込む設定になっているカレンダーID
 ///
-/// 取り込むカレンダーの新しい予定は、ずらせない予定（fixed）として追加する。
+/// 取り込むカレンダーの新しい予定は、ずらせない予定（fixed）として、[colorValue] の色で追加する。
 /// ラボカレから追加した予定（[GEvent.neoBlockId]）は、元の予定とつなぎ直す。
 /// ただし [relink] が false（見るだけ）なら、つなぎ直さずに、重ならないよう取り込まない。
 /// 取り込まないカレンダーでも、つながっている予定の変更・削除は反映する。
@@ -86,6 +86,7 @@ ChangeSet planGoogleSync({
   required Map<String, List<GEvent>> events,
   required Set<String> selected,
   bool relink = true,
+  int? colorValue,
 }) {
   final byId = {for (final b in existing) b.id: b};
   final upserts = <Block>[];
@@ -135,6 +136,7 @@ ChangeSet planGoogleSync({
             addonId: googleCalendarAddonId,
             externalId: e.id,
             externalCalendarId: e.calendarId,
+            colorValue: colorValue,
             note: e.description,
           ),
         );

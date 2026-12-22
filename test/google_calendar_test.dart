@@ -4,6 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:neo_calendar/core/theme.dart';
+import 'package:neo_calendar/features/addons/google_calendar/google_calendar_addon.dart';
+import 'package:neo_calendar/core/event_tint.dart';
 import 'package:neo_calendar/data/change_set.dart';
 import 'package:neo_calendar/data/memory_repository.dart';
 import 'package:neo_calendar/data/models.dart';
@@ -703,6 +707,102 @@ void main() {
       await controller.disconnect();
       await pumpEventQueue();
       expect(container.read(googleAllDayEventsProvider), isEmpty);
+    });
+
+    test('取り込む予定の色：新しい予定はその色で取り込み、色を変えていない予定は塗り替える', () async {
+      remote.events['me']!.add(ev('e2', t(14), t(15), title: '面談'));
+      final controller = container.read(googleCalendarControllerProvider);
+      // ブルーにしてから取り込む → 2件ともブルー
+      await controller.setImportTint(EventTint.blue);
+      await pumpEventQueue();
+      expect(container.read(googleImportTintProvider), EventTint.blue);
+      expect(await controller.syncNow(), 2);
+      const blue = BlockTint(EventTint.blue, TintStrength.normal);
+      for (final b in (await all()).where(isImportedFromGoogle)) {
+        expect(BlockTint.decode(b.colorValue), blue);
+      }
+
+      // 1件だけ自分でピンクに変える（色だけなので Google には送らない）
+      final calls = remote.calls.length;
+      final mtg = await byId(googleBlockId('me', 'e1'));
+      await container
+          .read(calendarActionsProvider)
+          .apply(
+            ChangeSet(
+              upsertBlocks: [
+                mtg.copyWith(
+                  colorValue: const BlockTint(
+                    EventTint.pink,
+                    TintStrength.normal,
+                  ).value,
+                ),
+              ],
+            ),
+          );
+      await pumpEventQueue();
+      expect(remote.calls.length, calls);
+
+      // 設定をオレンジにする → 色を変えていない「面談」だけオレンジ
+      await controller.setImportTint(EventTint.orange);
+      await pumpEventQueue();
+      expect(
+        BlockTint.decode((await byId(googleBlockId('me', 'e2'))).colorValue)
+            ?.tint,
+        EventTint.orange,
+      );
+      expect(
+        BlockTint.decode((await byId(googleBlockId('me', 'e1'))).colorValue)
+            ?.tint,
+        EventTint.pink,
+      );
+
+      // いつもの色に戻すと、色の指定が消える。次の同期でも色は残る
+      await controller.setImportTint(EventTint.standard);
+      await pumpEventQueue();
+      expect((await byId(googleBlockId('me', 'e2'))).colorValue, isNull);
+      remote.events['me']![0] = ev('e1', t(10), t(12), title: '定例会議');
+      await controller.syncNow();
+      expect(
+        BlockTint.decode((await byId(googleBlockId('me', 'e1'))).colorValue)
+            ?.tint,
+        EventTint.pink,
+      );
+    });
+
+    testWidgets('アドオンの画面で、取り込む予定の色を選べる', (tester) async {
+      tester.view.physicalSize = const Size(1179, 2556);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildTheme(),
+            home: const GoogleCalendarScreen(),
+          ),
+        ),
+      );
+      // カレンダーの一覧の読み込みを待つ（読み込むと、色の欄が下にずれる）
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+      final green = find.byKey(const ValueKey('block-tint-green'));
+      await tester.dragUntilVisible(
+        green,
+        find.byType(ListView),
+        const Offset(0, -150),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('取り込む予定の色'), findsOneWidget);
+      await tester.tap(green);
+      await tester.pumpAndSettle();
+      // 保存は本物の非同期の処理なので、待ってから画面を更新する
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(googleCalendarConfigProvider).importTint,
+        EventTint.green,
+      );
+      expect(find.text('グリーン'), findsOneWidget);
     });
 
     test('接続を解除すると、取り込んだ予定は消え、追加した予定は残る', () async {
