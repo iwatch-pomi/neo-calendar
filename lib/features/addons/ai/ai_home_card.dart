@@ -222,6 +222,16 @@ class _AiHomeCardState extends ConsumerState<AiHomeCard> {
                     style: TextStyle(fontSize: 12.5, color: neo.subtle),
                   ),
                 ),
+              // 「AIで更新」で使った AI の割合（ここで「今日のAI 残り◯%」が減ったと分かるように）
+              if (briefCostLabel(brief) case final cost?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    cost,
+                    key: const ValueKey('ai-brief-cost'),
+                    style: TextStyle(fontSize: 11, color: neo.subtle),
+                  ),
+                ),
             ],
           ),
         ),
@@ -229,3 +239,9 @@ class _AiHomeCardState extends ConsumerState<AiHomeCard> {
     );
   }
 }
+
+/// AI のおすすめを作るのに使った AI の割合（チャットの返事の下と同じ書き方）。分からなければ null
+String? briefCostLabel(AiBrief? brief) =>
+    brief == null || brief.costPercent <= 0
+    ? null
+    : '今日のAIの${formatAiPercent(brief.costPercent)}%';

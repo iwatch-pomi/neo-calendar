@@ -312,6 +312,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('AIのおすすめ・'), findsOneWidget);
       expect(find.textContaining('午前の空き時間に'), findsOneWidget);
+      // 使った AI の割合も、チャットと同じ書き方で出す
+      expect(find.byKey(const ValueKey('ai-brief-cost')), findsOneWidget);
+      expect(find.text('今日のAIの1%'), findsOneWidget);
 
       // おすすめをタップすると、依頼文の入ったチャットを開く
       await tester.tap(find.textContaining('午前の空き時間に'));
@@ -320,6 +323,14 @@ void main() {
         find.byKey(const ValueKey('ai-input')),
       );
       expect(field.controller!.text, '午前の空き時間に集中する作業を60分入れて');
+    });
+
+    test('「今日のAIの◯%」の数字：1%未満は小数1桁（最低0.1）、それ以上は整数', () {
+      expect(formatAiPercent(0.5), '0.5');
+      // ごくわずかでも「0.0%」とは出さない
+      expect(formatAiPercent(0.04), '0.1');
+      expect(formatAiPercent(1.4), '1');
+      expect(formatAiPercent(2.6), '3');
     });
 
     testWidgets('設定でストイックにすると、ホームに時間帯のひと言が出る', (tester) async {

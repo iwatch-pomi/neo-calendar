@@ -173,7 +173,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
           : [
               ?result.model,
               if (result.costPercent > 0)
-                '今日のAIの${_percent(result.costPercent)}%',
+                '今日のAIの${formatAiPercent(result.costPercent)}%',
             ].join('・');
       if (!mounted) return;
       setState(() {
@@ -349,9 +349,6 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     );
   }
 }
-
-String _percent(double v) =>
-    v < 1 ? v.toStringAsFixed(1) : v.round().toString();
 
 class _Locked extends StatelessWidget {
   const _Locked({required this.plan, required this.onRetry});

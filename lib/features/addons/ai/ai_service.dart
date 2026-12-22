@@ -129,6 +129,7 @@ class CloudAiService implements AiService {
           DateTime.tryParse(m['at'] as String? ?? '')?.toLocal() ??
           DateTime.now(),
       briefsLeft: (m['briefsLeft'] as num?)?.toInt(),
+      costPercent: (m['costPercent'] as num?)?.toDouble() ?? 0,
     );
   }
 
@@ -279,6 +280,7 @@ class DemoAiService implements AiService {
       ],
       at: now(),
       briefsLeft: plan == AiPlan.plus ? 0 : null,
+      costPercent: 1,
     );
     store.saveBrief(dateKey(day), tone, brief);
     return brief;

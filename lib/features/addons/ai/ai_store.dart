@@ -28,6 +28,7 @@ AiBrief? _briefFrom(Map<String, dynamic>? d) {
         AiSuggestion.fromJson(i),
     ],
     at: at?.toLocal() ?? DateTime.now(),
+    costPercent: (d['costPercent'] as num?)?.toDouble() ?? 0,
   );
 }
 

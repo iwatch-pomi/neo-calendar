@@ -56,9 +56,7 @@ Future<void> openPaywall(BuildContext context, {AiPlan? initial}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final before = container.read(aiStatusProvider).value?.plan;
   await Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => AiPaywallScreen(initial: initial),
-    ),
+    MaterialPageRoute<void>(builder: (_) => AiPaywallScreen(initial: initial)),
   );
   if (container.read(aiStatusProvider).value?.plan != before) return;
   try {

@@ -296,12 +296,25 @@ class AiSuggestion {
 /// 保存された AI のおすすめ（AIで更新の結果）。
 @immutable
 class AiBrief {
-  const AiBrief({required this.items, required this.at, this.briefsLeft});
+  const AiBrief({
+    required this.items,
+    required this.at,
+    this.briefsLeft,
+    this.costPercent = 0,
+  });
 
   final List<AiSuggestion> items;
   final DateTime at;
   final int? briefsLeft;
+
+  /// このおすすめを作るのに使った、1日の AI の予算の割合（%）。分からなければ 0
+  final double costPercent;
 }
+
+/// 「今日のAIの◯%」の数字（1%未満は小数1桁、それ以上は整数）。
+/// ごくわずかでも使っていれば「0.0%」とは出さず、0.1% と出す。
+String formatAiPercent(double v) =>
+    v < 1 ? (v < 0.1 ? 0.1 : v).toStringAsFixed(1) : v.round().toString();
 
 /// チャット履歴の1件。
 @immutable
