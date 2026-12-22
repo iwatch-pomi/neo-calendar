@@ -49,12 +49,39 @@ Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref) async {
 }
 
 /// 有料プランの画面を開く。[initial] は最初に選んでおくプラン。
-Future<void> openPaywall(BuildContext context, {AiPlan? initial}) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => AiPaywallScreen(initial: initial),
-      ),
-    );
+///
+/// 閉じたあとプランが変わっていなければ、サーバーに聞き直す。購入の直後は、サーバーへの
+/// 反映が数秒遅れることがあり、そのまま戻ると「有料プランが必要です」と出てしまうため。
+Future<void> openPaywall(BuildContext context, {AiPlan? initial}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final before = container.read(aiStatusProvider).value?.plan;
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => AiPaywallScreen(initial: initial),
+    ),
+  );
+  if (container.read(aiStatusProvider).value?.plan != before) return;
+  try {
+    await container.read(aiStatusProvider.notifier).refreshPlan();
+  } catch (_) {
+    // 通信できなければ、今までのプランのまま
+  }
+}
+
+/// サーバーに聞き直した今のプラン。[tries] 回まで、有料になるまで少し待って聞き直す
+/// （購入の直後は、App Store・Google Play からの反映が遅れることがある）。
+Future<AiStatus> refreshPlanUntilPaid(
+  AiStatusNotifier notifier, {
+  int tries = 1,
+  Duration wait = const Duration(seconds: 2),
+}) async {
+  var status = await notifier.refreshPlan();
+  for (var i = 1; i < tries && !status.plan.isPaid; i++) {
+    await Future<void>.delayed(wait);
+    status = await notifier.refreshPlan();
+  }
+  return status;
+}
 
 final _offersProvider = FutureProvider.autoDispose<List<PlanOffer>>(
   (ref) => ref.read(billingServiceProvider).offers(),
@@ -75,11 +102,19 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
   late AiPlan _selected = widget.initial ?? AiPlan.recommended;
   bool _busy = false;
 
-  Future<void> _run(Future<void> Function() action, String done) async {
+  /// [tries]：購入のあと、有料プランになったことをサーバーに確かめる回数。
+  Future<void> _run(
+    Future<void> Function() action,
+    String done, {
+    int tries = 1,
+  }) async {
     setState(() => _busy = true);
     try {
       await action();
-      final status = await ref.read(aiStatusProvider.notifier).refreshPlan();
+      final status = await refreshPlanUntilPaid(
+        ref.read(aiStatusProvider.notifier),
+        tries: tries,
+      );
       if (!mounted) return;
       if (status.plan.isPaid) {
         showMessage(context, '${status.plan.label}プランになりました');
@@ -159,7 +194,11 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
               key: const ValueKey('ai-purchase'),
               onPressed: _busy || selected == null || selected.plan == current
                   ? null
-                  : () => _run(() => billing.purchase(selected), '購入を確認しています'),
+                  : () => _run(
+                      () => billing.purchase(selected),
+                      '購入を確認しています。反映まで少しお待ちください',
+                      tries: 4,
+                    ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(

@@ -35,6 +35,12 @@ Future<bool> setAddonOn(
       return false;
     }
     if (!addon.availableOn(plan)) {
+      // 覚えているプランが古いこともある（購入の反映待ち・別の端末で加入など）ので、聞き直す
+      try {
+        plan = (await ref.read(aiStatusProvider.notifier).refreshPlan()).plan;
+      } catch (_) {}
+    }
+    if (!addon.availableOn(plan)) {
       if (!context.mounted) return false;
       showMessage(
         context,
