@@ -61,7 +61,10 @@ Future<void> main() async {
       await _SampleRemote(fixedNow).listEvents('main', fixedNow, fixedNow),
     ),
   });
-  await memory.setAddonConfig(aiAddonId, {'consent': true});
+  // `?consent=no` で、AIへの同意がまだの状態にする
+  await memory.setAddonConfig(aiAddonId, {
+    'consent': Uri.base.queryParameters['consent'] != 'no',
+  });
   // ?routine=1 で、ルーティン（時間割）の見本を入れる
   if (Uri.base.queryParameters['routine'] == '1') {
     await memory.setAddonEnabled(routineAddonId, true);

@@ -205,6 +205,9 @@ void main() {
 
       await openChat(tester);
       expect(find.text('AIにデータを送ります'), findsOneWidget);
+      expect(find.text('AIの学習には使われません'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ai-source-terms')), findsOneWidget);
+      expect(find.byKey(const ValueKey('ai-source-faq')), findsOneWidget);
       await tester.tap(find.text('同意して使う'));
       await tester.pumpAndSettle();
       expect(find.text('AIアシスタントは有料プランで使えます'), findsOneWidget);

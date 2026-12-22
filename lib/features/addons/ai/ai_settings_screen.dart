@@ -9,6 +9,7 @@ import '../../../core/widgets.dart';
 import 'ai_models.dart';
 import 'ai_paywall.dart';
 import 'ai_providers.dart';
+import 'ai_training_note.dart';
 
 /// AIアシスタントの設定：プラン・口調・カスタム指示・クイックボタン・データの送信。
 class AiSettingsScreen extends ConsumerStatefulWidget {
@@ -287,9 +288,11 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const AiTrainingNote(),
+                const SizedBox(height: 12),
                 Text(
-                  'AIを使うときは、依頼の文・予定とToDoのタイトルと日時・カスタム指示を、'
-                  'AIの処理のために Anthropic（米国）へ送ります。AIの学習には使われません。',
+                  'AIを使うときは、依頼の文・直近の会話・予定とToDoのタイトルと日時・カスタム指示を、'
+                  '返事を作るために Anthropic（米国）へ送ります。',
                   style: TextStyle(
                     color: neo.subtle,
                     fontSize: 12.5,

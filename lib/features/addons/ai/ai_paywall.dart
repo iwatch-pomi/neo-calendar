@@ -9,6 +9,7 @@ import '../../../core/undo.dart';
 import '../../../core/widgets.dart';
 import 'ai_models.dart';
 import 'ai_providers.dart';
+import 'ai_training_note.dart';
 import 'billing_service.dart';
 
 /// 予定などを AI の処理のために外部（Anthropic）へ送る前に、同意をもらう（App Store の審査ガイドライン 5.1.2）。
@@ -19,16 +20,25 @@ Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref) async {
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('AIにデータを送ります'),
-      content: const SingleChildScrollView(
-        child: Text(
-          'AIアシスタントを使うと、次の情報を AI の処理のために送ります。\n\n'
-          '・あなたが入力した依頼の文\n'
-          '・予定と ToDo のタイトル・日時（AI が読むのに必要な期間だけ。Googleカレンダーから取り込んだ予定は名前を送らず、時間枠だけ）\n'
-          '・AIへのカスタム指示\n\n'
-          '送り先：Anthropic, PBC（米国。AI「Claude」の提供元）。'
-          '送った情報は返事を作るためだけに使われ、AI の学習には使われません。\n\n'
-          '同意はあとから「AIアシスタントの設定」で取り消せます。',
-          style: TextStyle(height: 1.6),
+      content: const SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AiTrainingNote(),
+              SizedBox(height: 16),
+              Text(
+                'AIアシスタントを使うと、返事を作るために次の情報を送ります。\n\n'
+                '・あなたが入力した依頼の文と、直近の会話\n'
+                '・予定と ToDo のタイトル・日時（AI が読むのに必要な期間だけ。Googleカレンダーから取り込んだ予定は名前を送らず、時間枠だけ）\n'
+                '・AIへのカスタム指示\n\n'
+                '送り先：Anthropic, PBC（米国。AI「Claude」の提供元）\n\n'
+                '同意はあとから「AIアシスタントの設定」で取り消せます。',
+                style: TextStyle(height: 1.6),
+              ),
+            ],
+          ),
         ),
       ),
       actions: [

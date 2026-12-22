@@ -1,6 +1,6 @@
 # ラボカレ プライバシーポリシー
 
-最終更新日：2026年12月21日
+最終更新日：2026年12月22日
 
 ラボカレ（以下「本アプリ」。iPhone 版・Android 版・Web 版があります）は、利用者の個人情報を次のとおり取り扱います。
 
@@ -41,7 +41,7 @@ English version: [Privacy Policy (English)](#en)
 - 情報は、Google LLC が提供する **Firebase**（Firebase Authentication、Cloud Firestore）に保存されます。Firebase における取り扱いは [Firebase のプライバシーとセキュリティ](https://firebase.google.com/support/privacy) をご覧ください。
 - Appleでサインイン、Googleでサインインを利用した場合、サインインの処理のために Apple Inc.、Google LLC と情報をやり取りします。
 - AIアシスタントの処理は、Firebase の **Cloud Functions**（東京リージョン）で行います。
-- **AIアシスタントを使うとき**（利用者が同意したときだけ）、依頼の文、予定と ToDo のタイトル・日時（AI が読むのに必要な期間だけ）、AIへのカスタム指示、直近の会話を、AI の処理のために **Anthropic, PBC**（米国。AI「Claude」の提供元）に送ります。送った情報は返事を作るためにだけ使われ、Anthropic の AI の学習には使われません。取り扱いは [Anthropic のプライバシーポリシー](https://www.anthropic.com/legal/privacy) をご覧ください。同意はアプリの「AIアシスタントの設定」でいつでも取り消せます。
+- **AIアシスタントを使うとき**（利用者が同意したときだけ）、依頼の文、予定と ToDo のタイトル・日時（AI が読むのに必要な期間だけ）、AIへのカスタム指示、直近の会話を、AI の処理のために **Anthropic, PBC**（米国。AI「Claude」の提供元）に送ります。**送った情報が Anthropic の AI の学習に使われることはありません**（本アプリが使う事業者向けサービス（API）に適用される [Anthropic の商用利用規約（英語）](https://www.anthropic.com/legal/commercial-terms) で定められています。[Anthropic の説明（英語）](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training)）。取り扱いは [Anthropic のプライバシーポリシー](https://www.anthropic.com/legal/privacy) をご覧ください。同意はアプリの「AIアシスタントの設定」でいつでも取り消せます。
 - 有料プランの購入・契約状態の管理には **RevenueCat, Inc.**（米国）を使います。RevenueCat には、本アプリのユーザーID と、App Store・Google Play の購入情報が送られます（メールアドレスや予定は送りません）。取り扱いは [RevenueCat のプライバシーポリシー](https://www.revenuecat.com/privacy) をご覧ください。
 - アドオンストア（Webサイト）から予定パックや着せかえを追加するとき、本アプリはストアにその名前（ID）だけを送って中身を受け取ります。ユーザーID、メールアドレス、予定は送りません。ストアは Firebase Hosting で公開しています。
 - 法令に基づく場合を除き、利用者の同意なく第三者に提供することはありません。
@@ -114,7 +114,7 @@ Google アカウントのメールアドレスは、どのアカウントに接�
 
 # LabCale (ラボカレ) Privacy Policy (English) {#en}
 
-Last updated: December 21, 2026
+Last updated: December 22, 2026
 
 LabCale (ラボカレ, "the App", available for iPhone, Android and the web) is a schedule app for university lab members. This policy explains what information the App collects and how it is used. The Japanese version above and this English version have the same content.
 
@@ -152,7 +152,7 @@ We do not use information for any other purpose.
 - Information is stored in **Firebase** (Firebase Authentication and Cloud Firestore), provided by Google LLC. See [Firebase privacy and security](https://firebase.google.com/support/privacy).
 - If you use Sign in with Apple or Sign in with Google, information is exchanged with Apple Inc. or Google LLC to sign you in.
 - AI Assistant requests are processed in Firebase **Cloud Functions** (Tokyo region).
-- **When you use the AI Assistant** (only after you agree), your request, the titles and times of your events and to-dos (only the period the AI needs), your custom instructions, and the recent conversation are sent to **Anthropic, PBC** (USA, provider of the AI "Claude") to generate a reply. This data is used only to generate the reply and is not used to train Anthropic's models. See the [Anthropic Privacy Policy](https://www.anthropic.com/legal/privacy). You can withdraw consent at any time in the AI Assistant settings.
+- **When you use the AI Assistant** (only after you agree), your request, the titles and times of your events and to-dos (only the period the AI needs), your custom instructions, and the recent conversation are sent to **Anthropic, PBC** (USA, provider of the AI "Claude") to generate a reply. **This data is not used to train Anthropic's models**, as set out in the [Anthropic Commercial Terms of Service](https://www.anthropic.com/legal/commercial-terms) that apply to the API the App uses (see also [Anthropic's explanation](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training)). See the [Anthropic Privacy Policy](https://www.anthropic.com/legal/privacy). You can withdraw consent at any time in the AI Assistant settings.
 - Subscriptions are managed with **RevenueCat, Inc.** (USA). RevenueCat receives your user ID and App Store or Google Play purchase information (not your email address or events). See the [RevenueCat Privacy Policy](https://www.revenuecat.com/privacy).
 - When you add an event pack or theme from the add-on store website, the App sends only its name (ID) to the store to download it. Your user ID, email address and events are not sent. The store is hosted on Firebase Hosting.
 - We do not share information with third parties without your consent, except as required by law.
