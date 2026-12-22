@@ -555,6 +555,21 @@ void main() {
                 end: DateTime(2026, 12, 3, 6),
                 kind: BlockKind.fixed,
               ),
+              // 時刻が続く2つ（同じ色のずらせる予定）
+              Block(
+                id: 'p1',
+                title: '菌体回収',
+                start: DateTime(2026, 12, 2, 9),
+                end: DateTime(2026, 12, 2, 11),
+                kind: BlockKind.flex,
+              ),
+              Block(
+                id: 'p2',
+                title: '超音波破砕',
+                start: DateTime(2026, 12, 2, 11),
+                end: DateTime(2026, 12, 2, 12),
+                kind: BlockKind.flex,
+              ),
               // 同じ時間に重なる2つ → 横に並ぶ
               Block(
                 id: 'a',
@@ -589,6 +604,12 @@ void main() {
     final b = tester.getRect(find.byKey(const ValueKey('week-block-b')));
     expect(b.left, greaterThan(a.left));
     expect(b.width, closeTo(a.width, 0.5));
+
+    // 続けて並ぶ予定は、すき間と左の色の線で区切られる
+    final p1 = tester.getRect(find.byKey(const ValueKey('week-block-p1')));
+    final p2 = tester.getRect(find.byKey(const ValueKey('week-block-p2')));
+    expect(p2.top - p1.bottom, greaterThanOrEqualTo(2));
+    expect(find.byKey(const ValueKey('week-block-accent-p2')), findsOneWidget);
 
     // 早朝の予定も時間の軸に入る
     expect(find.byKey(const ValueKey('week-block-early')), findsOneWidget);

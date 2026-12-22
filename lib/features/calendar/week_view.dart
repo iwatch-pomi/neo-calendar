@@ -338,8 +338,9 @@ class _DayColumn extends StatelessWidget {
                 for (final l in layoutLanes(blocks))
                   if (y(l.block.end) > y(l.block.start))
                     Positioned(
-                      top: y(l.block.start),
-                      height: (y(l.block.end) - y(l.block.start)).clamp(
+                      // 続けて並ぶ予定がくっついて見えないよう、上下に1pxずつすき間を空ける
+                      top: y(l.block.start) + 1,
+                      height: (y(l.block.end) - y(l.block.start) - 2).clamp(
                         4,
                         double.infinity,
                       ),
@@ -395,19 +396,32 @@ class _WeekBlock extends StatelessWidget {
         child: InkWell(
           key: ValueKey('week-block-${b.id}'),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: Text(
-              wide ? '${hm(b.start)} ${b.title}' : b.title,
-              maxLines: wide ? 3 : 2,
-              overflow: TextOverflow.clip,
-              style: TextStyle(
-                fontSize: wide ? 11 : 9,
-                height: 1.15,
-                color: b.isDone ? neo.subtle : neo.ink,
-                fontWeight: FontWeight.w600,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 左の色の線：予定の始まりと区切りがひと目でわかるように
+              Container(
+                key: ValueKey('week-block-accent-${b.id}'),
+                width: wide ? 3 : 2,
+                color: b.isDone ? neo.subtle : neo.eventAccent(b),
               ),
-            ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(3, 2, 2, 2),
+                  child: Text(
+                    wide ? '${hm(b.start)} ${b.title}' : b.title,
+                    maxLines: wide ? 3 : 2,
+                    overflow: TextOverflow.clip,
+                    style: TextStyle(
+                      fontSize: wide ? 11 : 9,
+                      height: 1.15,
+                      color: b.isDone ? neo.subtle : neo.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
