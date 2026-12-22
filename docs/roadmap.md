@@ -1,0 +1,114 @@
+# 今後の予定と注意点
+
+2026年12月22日時点のまとめです。済んだら「状態」を更新してください。
+
+関係する資料：
+- 旧ラボカレの終了と引き継ぎ（お知らせ文・メール・切り替え手順）：`docs/legacy-migration.md`
+- Google の審査：`docs/google-verification.md`
+- Android 版：`docs/android-setup.md`、`docs/googleplay/`
+- App Store の提出と審査への返信：`docs/appstore/`
+
+## 今の状況
+
+- **iPhone 版**：審査待ち。
+- **Google の審査**：ホームページの所有権の確認待ち（24時間）。
+- **Android 版**：まだ何もしていない。組織アカウントにするための D-U-N-S も未申請。
+- **Web 版**：旧ラボカレのユーザーを受け入れられるようにした（設定 → 旧ラボカレから引き継ぐ）。
+- **既存ユーザーへのメール**：12/23 から送る。
+
+## 予定
+
+| 時期 | やること | 状態 |
+|---|---|---|
+| 12/22 | Functions とストアサイトをデプロイ（PowerShell。下の「コマンド」） | 作業中 |
+| 12/22 | Codemagic の「Web → Firebase Hosting」を実行（引き継ぎ機能を公開） | 未 |
+| 12/22 | 旧ラボカレのブランチ `claude/shutdown-notice` を本番のブランチ（`claude/labocale-research-scheduler-czuqub`）にマージ（お知らせを公開） | 未 |
+| 12/23 | 既存ユーザーへ1通目のメール（送る前に「メールを送る前に」を確認） | 予定 |
+| 12/23ごろ | 所有権の確認が済んだら、Google の審査を進める | 待ち |
+| 審査が通りしだい | iPhone 版を公開 | 審査待ち |
+| 1月中 | D-U-N-S を申請 → Google Play の組織アカウント → Android 版 | 未着手 |
+| 1月中 | labcale.com に TXT レコードを追加（Firebase Hosting と Search Console の所有権確認） | 未 |
+| 1/24（日） | 2通目のメール（あと1週間） | 予定 |
+| 1/30（土） | 3通目のメール（明日で終了） | 予定 |
+| 1/31（日） | 旧ラボカレ終了（この日の終わりまで） | 予定 |
+| 2/1（月） | labcale.com を新しいラボカレ（Web 版）に切り替える | 予定 |
+| 2/28まで | 旧ラボカレのデータ（Supabase）を削除し、Vercel と Supabase を解約 | 予定 |
+
+### コマンド（Functions とストアサイトのデプロイ）
+
+PowerShell で、`C:\Users\iwashi-HU\Documents\neo-calendar` から実行します。
+
+```bash
+git pull
+```
+
+```bash
+npm --prefix functions ci
+```
+
+```bash
+npx firebase-tools deploy --only functions,hosting
+```
+
+- 「Deploy complete!」と出れば完了です。
+- `EBADENGINE`（Node.js の版の注意）は無視してかまいません。
+- `npm audit fix --force` は実行しないでください。
+
+## わかっている注意点
+
+### Google サインインの画面に「firebase」や英語が出る
+
+- Google の審査（ブランドの確認）が通ると、アプリ名「ラボカレ」とロゴが出るようになります。
+- Web 版では、審査のあとも「neocalendar-b00ab.firebaseapp.com」と出ることがあります。2/1 の切り替えのときに、次の3つで直します。
+  1. Codemagic の環境変数 `FIREBASE_AUTH_DOMAIN` を `labcale.com` にして、Web 版をビルドし直す。
+  2. Google Cloud の OAuth クライアント（Web）の「承認済みのリダイレクト URI」に `https://labcale.com/__/auth/handler` を足す。
+  3. Apple の Services ID の Return URL にも `https://labcale.com/__/auth/handler` を足す。
+- **審査中は、OAuth 同意画面の URL やドメインを変えないでください。** 審査がやり直しになることがあります。
+
+### 既存ユーザーは、まだ有料機能を使えない
+
+- Web 版からは購入できません。有料プランはアプリ版で買います。アプリ版が出るまでは、これで問題ありません。
+- Google の審査が通るまでは、Googleカレンダー連携を使えるのはテストユーザー（最大100人）だけです。Googleでサインインすること自体は、だれでもできます。
+
+### labcale.com の切り替えの準備（TXT レコード）
+
+- TXT レコードは今のうちに追加しておけます。追加しても、今の旧ラボカレには影響しません。
+- **最初に、labcale.com の DNS をどこで管理しているかを確認してください**（ドメインを買った会社か、Vercel か）。Vercel で管理している場合、Vercel のプロジェクトやドメインを消すと DNS ごと消えることがあります。
+- TXT レコードでやること：
+  - Firebase Hosting の `labcale` サイトに、カスタムドメイン labcale.com を追加する（所有権の確認）。
+  - Search Console で labcale.com の所有権を確認する。あとで Google の同意画面に labcale.com を足すときに必要です。
+- メールの設定（MX レコード）があれば、消さないようにしてください。
+- 2/1 に A レコードを変えてから SSL 証明書が出るまで、数時間〜最大24時間かかることがあります。人の少ない時間に切り替えてください。
+- 切り替えの日のほかの作業は、`docs/legacy-migration.md` の「切り替えの日」にあります。
+
+## ほかの注意点
+
+### メールを送る前に（12/23）
+
+1. **自分の旧ラボカレのデータで試す。** 「すべて（.json）」を書き出し、Web 版で取り込みます。テストはデモデータで行ったので、本物のデータでの確認が一番確実です。
+2. Web 版の再ビルドと、旧ラボカレのマージが済んでいるか確認する。
+3. 自分宛てに1通送って、リンクと改行を確かめる。
+4. 宛先は必ず **BCC** にする（To や CC に入れると、ほかの人のアドレスが見えてしまう）。
+
+### iPhone 版
+
+- 審査中のビルドには、12/22 に直した「パスワードを忘れた」の修正が入っていません。出し直すと審査が最初からになるので、公開後に 1.0.1 として出します。
+- App Store Connect で「手動でリリース」にしておくと、公開日を自分で決められます。
+- 公開したら、次を更新します。
+  - ストアサイトの `store/public/catalog.json` の `appStoreUrl`（そのあと hosting をデプロイ）
+  - 旧ラボカレのお知らせの「iPhone 版：準備中」（LAB-Calendar の `components/ShutdownNotice.tsx` と `lib/migration.ts`）
+  - 2通目以降のメールの文面（App Store のリンクを入れる）
+- **App Store Small Business Program** に申し込むと、手数料が 30% から 15% になります。課金が始まる前の申し込みがおすすめです。
+- 年末年始は、審査が遅くなることがあります。
+
+### Android 版
+
+- D-U-N-S の取得には、数週間かかることがあります。早めに申請してください。
+- 組織アカウントなら、個人アカウントで必要な「12人で14日間のテスト」が要りません。
+- 実機は家族の端末を借りて確かめる予定。
+
+### ドメイン・後片付け
+
+- labcale.com がメインのドメインになるので、自動更新になっているか確認してください。
+- メールの宛先を書き出した CSV は、送り終わったら削除してください。
+- 2/28 のデータ削除と、Vercel・Supabase の解約をカレンダーに入れておいてください。
