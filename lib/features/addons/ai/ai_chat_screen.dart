@@ -194,8 +194,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     } on AiException catch (e) {
       if (!mounted) return;
       setState(() => _entries.add(_Entry.error(e.message)));
+      // サーバーが「プランなし」と言ったら、アプリが覚えているプランも読み直す
+      if (e.needsPlan || e.reason == 'budget') ref.invalidate(aiStatusProvider);
       if (e.needsPlan) await openPaywall(context);
-      if (e.reason == 'budget') ref.invalidate(aiStatusProvider);
     } finally {
       if (mounted) setState(() => _busy = false);
       _scrollToEnd();

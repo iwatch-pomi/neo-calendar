@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_platform.dart';
 import '../../core/env.dart';
 import '../../core/open_url.dart';
 import '../../core/settings.dart';
@@ -187,9 +188,11 @@ Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('アカウントを削除しますか？'),
-      content: const Text(
+      content: Text(
         'すべての予定・タスク・アドオンの設定がクラウドから削除され、元に戻せません。'
-        '削除の前に、もう一度サインインの確認を行います。',
+        '削除の前に、もう一度サインインの確認を行います。\n\n'
+        '有料プランに加入している場合、アカウントを削除しても支払いは止まりません。'
+        '${AppPlatform.current.storeName} のサブスクリプションから解約してください。',
       ),
       actions: [
         TextButton(

@@ -77,7 +77,10 @@ class _AiHomeCardState extends ConsumerState<AiHomeCard> {
     } on AiException catch (e) {
       if (!mounted) return;
       showMessage(context, e.message);
-      if (e.needsPlan) await openPaywall(context);
+      if (e.needsPlan) {
+        ref.invalidate(aiStatusProvider);
+        await openPaywall(context);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

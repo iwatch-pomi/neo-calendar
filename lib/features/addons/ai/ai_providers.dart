@@ -57,9 +57,14 @@ final billingServiceProvider = Provider<BillingService>((ref) {
 });
 
 /// 今のプランと AI の残り。AI を使うたびに、返ってきた残りで更新する。
+/// サインインしているアカウントが変わったら（サインアウト・アカウント削除のあとの別アカウントなど）、
+/// 前のアカウントのプランを使わず、サーバーに聞き直す。
 class AiStatusNotifier extends AsyncNotifier<AiStatus> {
   @override
-  Future<AiStatus> build() => ref.watch(aiServiceProvider).status();
+  Future<AiStatus> build() {
+    ref.watch(currentUserProvider.select((u) => u.value?.uid));
+    return ref.watch(aiServiceProvider).status();
+  }
 
   void setUsage(AiUsage usage) {
     final s = state.value;
