@@ -333,6 +333,24 @@ void main() {
       expect(formatAiPercent(2.6), '3');
     });
 
+    testWidgets('AIの設定に、Googleカレンダーの予定は名前を読まず時間枠だけを確かめると書いてある', (tester) async {
+      await pumpApp(tester, plan: AiPlan.plus, consent: true);
+      await openChat(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('AIアシスタントの設定'));
+      await tester.pumpAndSettle();
+      final note = find.byKey(const ValueKey('ai-google-note'));
+      await tester.dragUntilVisible(
+        note,
+        find.byType(ListView),
+        const Offset(0, -300),
+      );
+      await tester.pumpAndSettle();
+      expect(note, findsOneWidget);
+      expect(find.textContaining('名前やメモは、AIに送りません'), findsOneWidget);
+      expect(find.textContaining('時間枠だけ'), findsOneWidget);
+    });
+
     testWidgets('設定でストイックにすると、ホームに時間帯のひと言が出る', (tester) async {
       await pumpApp(tester, plan: AiPlan.plus, consent: true);
       expect(find.byKey(const ValueKey('ai-quote')), findsNothing);

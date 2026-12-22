@@ -23,7 +23,7 @@ Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref) async {
         child: Text(
           'AIアシスタントを使うと、次の情報を AI の処理のために送ります。\n\n'
           '・あなたが入力した依頼の文\n'
-          '・予定と ToDo のタイトル・日時（AI が読むのに必要な期間だけ。Googleカレンダーから取り込んだ予定はタイトルを送らず、時間帯だけ）\n'
+          '・予定と ToDo のタイトル・日時（AI が読むのに必要な期間だけ。Googleカレンダーから取り込んだ予定は名前を送らず、時間枠だけ）\n'
           '・AIへのカスタム指示\n\n'
           '送り先：Anthropic, PBC（米国。AI「Claude」の提供元）。'
           '送った情報は返事を作るためだけに使われ、AI の学習には使われません。\n\n'

@@ -296,6 +296,25 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                     height: 1.6,
                   ),
                 ),
+                const SizedBox(height: 10),
+                Text(
+                  'Googleカレンダーの予定',
+                  style: TextStyle(
+                    color: neo.ink,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  googleEventsAiNote,
+                  key: const ValueKey('ai-google-note'),
+                  style: TextStyle(
+                    color: neo.subtle,
+                    fontSize: 12.5,
+                    height: 1.6,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Row(
                   children: [

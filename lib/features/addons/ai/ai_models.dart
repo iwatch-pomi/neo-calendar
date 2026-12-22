@@ -311,6 +311,14 @@ class AiBrief {
   final double costPercent;
 }
 
+/// Googleカレンダーの予定を AI がどう扱うか（アドオン「Googleカレンダー連携」と AI の設定に出す）。
+/// サーバー（functions/src/calendar.ts の isFromGoogle・toAiBlock）と同じ内容にする。
+const googleEventsAiNote =
+    'Googleカレンダーから取り込んだ予定の名前やメモは、AIに送りません。'
+    'AIが確かめるのは、予定が入っている時間枠だけです（空き時間を探し、その時間に予定を重ねないため）。'
+    'AIがGoogleの予定を動かしたり消したりすることもありません。終日の予定はAIに送りません。\n'
+    'ラボカレで作ってGoogleに追加した予定は、ほかのラボカレの予定と同じように、名前も含めてAIが読みます。';
+
 /// 「今日のAIの◯%」の数字（1%未満は小数1桁、それ以上は整数）。
 /// ごくわずかでも使っていれば「0.0%」とは出さず、0.1% と出す。
 String formatAiPercent(double v) =>

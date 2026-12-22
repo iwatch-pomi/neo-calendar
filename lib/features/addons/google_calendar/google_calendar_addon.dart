@@ -110,6 +110,30 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
         addon.description,
         style: TextStyle(color: neo.subtle, fontSize: 13, height: 1.6),
       ),
+      const SectionLabel('AIアシスタントとの関係'),
+      NeoCard(
+        key: const ValueKey('gcal-ai-note'),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(
+                Icons.lock_outline_rounded,
+                size: 18,
+                color: neo.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                googleEventsAiNote,
+                style: TextStyle(color: neo.ink, fontSize: 12.5, height: 1.6),
+              ),
+            ),
+          ],
+        ),
+      ),
     ];
 
     if (!entitled && status.isLoading && !status.hasValue) {

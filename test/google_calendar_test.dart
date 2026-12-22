@@ -785,6 +785,9 @@ void main() {
       // カレンダーの一覧の読み込みを待つ（読み込むと、色の欄が下にずれる）
       await tester.runAsync(pumpEventQueue);
       await tester.pumpAndSettle();
+      // 画面の上に、AI は Google の予定の名前を読まず時間枠だけを確かめると書いてある
+      expect(find.byKey(const ValueKey('gcal-ai-note')), findsOneWidget);
+      expect(find.textContaining('名前やメモは、AIに送りません'), findsOneWidget);
       final green = find.byKey(const ValueKey('block-tint-green'));
       await tester.dragUntilVisible(
         green,
