@@ -330,6 +330,10 @@ void main() {
 
     testWidgets('着せかえのリンク → 確認 → 追加すると、その色になりアドオンもオンになる', (tester) async {
       await start(tester);
+      // 着せかえのアドオンをオンにしていなくても
+      await repo.setAddonEnabled(themeAddonId, false);
+      await tester.pumpAndSettle();
+      expect((await repo.watchAddonEnabled().first)[themeAddonId], isFalse);
       links.add(Uri.parse('neocalendar://theme/sakura'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('store-theme-name')), findsOneWidget);
@@ -356,6 +360,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('store-theme-add')));
       await tester.pumpAndSettle();
+      expect((await repo.watchAddonEnabled().first)[themeAddonId], isTrue);
       expect(appPrimary(tester), const Color(0xFFD9577F));
       expect(find.text('着せかえ「さくら」が使えるようになりました！'), findsOneWidget);
     });

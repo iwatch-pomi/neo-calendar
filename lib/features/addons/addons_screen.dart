@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/open_url.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
@@ -9,6 +10,7 @@ import 'addon.dart';
 import 'addon_switch.dart';
 import 'addon_request_screen.dart';
 import 'addon_registry.dart';
+import 'store/store_pack_service.dart';
 
 /// アドオン一覧：カレンダーを自分向けにカスタムする。
 class AddonsScreen extends ConsumerWidget {
@@ -18,6 +20,7 @@ class AddonsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final neo = context.neo;
     final enabled = ref.watch(addonEnabledProvider).value ?? const {};
+    final storeUrl = ref.watch(addonStoreUrlProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -25,10 +28,20 @@ class AddonsScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
           children: [
-            const PageHeader(
-              padding: EdgeInsets.fromLTRB(6, 12, 0, 4),
+            PageHeader(
+              padding: const EdgeInsets.fromLTRB(6, 12, 0, 4),
               title: 'アドオン',
               subtitle: '研究・学習・日常に合わせて、カレンダーをカスタマイズできます',
+              actions: [
+                // アドオンストア（着せかえ・予定パックなど）への入口
+                if (storeUrl.isNotEmpty)
+                  TextButton.icon(
+                    key: const ValueKey('addons-store'),
+                    onPressed: () => openUrl(context, storeUrl),
+                    icon: const Icon(Icons.storefront_rounded, size: 20),
+                    label: const Text('ストア'),
+                  ),
+              ],
             ),
             SectionLabel('アドオン一覧', count: addonRegistry.length),
             for (final addon in addonRegistry)

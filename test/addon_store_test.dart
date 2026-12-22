@@ -358,6 +358,20 @@ void main() {
       expect(find.byKey(const ValueKey('addon-store-open')), findsNothing);
     });
 
+    testWidgets('アドオン一覧の右上に「ストア」を出す（ストアの URL があるときだけ）', (tester) async {
+      await show(tester, const AddonsScreen(), 'https://store.example');
+      final store = find.byKey(const ValueKey('addons-store'));
+      expect(store, findsOneWidget);
+      // 見出し「アドオン」と同じ高さの、右側
+      final title = tester.getRect(find.text('アドオン').first);
+      final button = tester.getRect(store);
+      expect(button.left, greaterThan(title.right));
+      expect(button.top, lessThan(title.bottom));
+
+      await show(tester, const AddonsScreen(), '');
+      expect(find.byKey(const ValueKey('addons-store')), findsNothing);
+    });
+
     testWidgets('予定パックの画面に「ストアで探す」を出す', (tester) async {
       await show(tester, const PlanPackHomeScreen(), 'https://store.example');
       expect(find.byKey(const ValueKey('plan-pack-store')), findsOneWidget);
