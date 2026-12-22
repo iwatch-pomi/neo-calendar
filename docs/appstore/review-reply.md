@@ -136,7 +136,7 @@ LabCale is a daily scheduling app for university students and researchers who wo
 4. External services
 - Firebase (Google): Authentication, Cloud Firestore (data storage), Cloud Functions (server for the AI assistant and subscription checks)
 - Sign in with Apple, Google Sign-In
-- Google Calendar API (only when the user connects Google Calendar; data is accessed from the device and not stored on our servers)
+- Google Calendar API (only when the user connects Google Calendar; called from the device, and imported events are saved in the user's private account data)
 - Anthropic Claude API (AI assistant, called from our server only after the user agrees)
 - Apple In-App Purchase, with RevenueCat for subscription status
 
