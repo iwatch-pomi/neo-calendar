@@ -54,6 +54,47 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <!--
+    始められなかったときの案内。アプリの部品（描画・Firebase）は gstatic.com から読むので、
+    広告ブロックや学校・会社のネットワークで止められると、何も出ない白い画面になる。
+    Flutter を使わず、ブラウザの文字だけで出す。アプリ（page_url_web.dart）からも呼ぶ。
+  -->
+  <script>
+    window.showStartupError = function () {
+      if (document.getElementById('startup-error')) return;
+      function add(parent, tag, css, text) {
+        var e = document.createElement(tag);
+        e.style.cssText = css;
+        if (text) e.textContent = text;
+        parent.appendChild(e);
+        return e;
+      }
+      var page = add(document.body, 'main',
+        'position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;' +
+        'justify-content:center;padding:24px;background:#fff;color:#202124;text-align:center;' +
+        'font-family:system-ui,"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif');
+      page.id = 'startup-error';
+      add(page, 'h1', 'font-size:20px;margin:0 0 12px', 'ラボカレを開けませんでした');
+      add(page, 'p', 'max-width:360px;margin:0 0 24px;font-size:14px;line-height:1.8;color:#5f6368',
+        'サーバーにつながりませんでした。通信を確かめて、読み込み直してください。' +
+        '何度も出るときは、広告ブロックなどの拡張機能をこのサイトだけオフにしてお試しください。');
+      var button = add(page, 'button',
+        'padding:12px 24px;border:0;border-radius:24px;background:#18A783;color:#fff;' +
+        'font-size:15px;font-weight:600;cursor:pointer', '読み込み直す');
+      button.type = 'button';
+      button.onclick = function () { location.reload(); };
+    };
+    (function () {
+      // 画面が出る前に読み込みに失敗したら、少し待ち、それでも画面が出なければ案内を出す
+      function started() { return document.querySelector('flutter-view, flt-glass-pane'); }
+      function failed() {
+        if (started()) return;
+        setTimeout(function () { if (!started()) window.showStartupError(); }, 5000);
+      }
+      window.addEventListener('unhandledrejection', failed);
+      window.addEventListener('error', failed, true);
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
