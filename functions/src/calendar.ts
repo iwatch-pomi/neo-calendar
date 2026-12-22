@@ -48,9 +48,21 @@ export interface CalendarSource {
   newId(): string;
 }
 
+/** アドオン「Googleカレンダー連携」の ID（アプリの googleCalendarAddonId と同じ） */
+export const GOOGLE_ADDON_ID = "google_calendar";
+
+/**
+ * Googleカレンダーから取り込んだ予定か。
+ * ラボカレで作って Google に追加した予定も externalId を持つが、addonId が違うので含めない
+ * （アプリの isImportedFromGoogle と同じ決め方）。
+ */
+export function isFromGoogle(b: NeoBlock): boolean {
+  return !!b.externalId && b.addonId === GOOGLE_ADDON_ID;
+}
+
 /** AI が動かせる予定か：ずらせる予定で、Google から取り込んだものでも、完了したものでもない */
 export function isAiEditable(b: NeoBlock): boolean {
-  return b.kind === "flex" && !b.externalId && b.status !== "done";
+  return b.kind === "flex" && !isFromGoogle(b) && b.status !== "done";
 }
 
 /** Googleカレンダーから取り込んだ予定は、タイトルを AI に送らない（Google のユーザーデータは時間帯だけを使う） */
@@ -59,7 +71,7 @@ export const EXTERNAL_TITLE = "予定あり（Googleカレンダー）";
 export function toAiBlock(b: NeoBlock): Block {
   return {
     id: b.id,
-    title: b.externalId ? EXTERNAL_TITLE : b.title,
+    title: isFromGoogle(b) ? EXTERNAL_TITLE : b.title,
     start: b.start.toISOString(),
     end: b.end.toISOString(),
     ai: isAiEditable(b),

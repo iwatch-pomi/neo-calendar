@@ -1,22 +1,45 @@
 import { describe, expect, it } from "vitest";
-import { AI_ADDON_ID, EXTERNAL_TITLE, RecordingCalendar, isAiEditable } from "../src/calendar";
+import { AI_ADDON_ID, EXTERNAL_TITLE, GOOGLE_ADDON_ID, RecordingCalendar, isAiEditable } from "../src/calendar";
 import { at, block, source, todo } from "./helpers";
 
 describe("AI が動かせる予定", () => {
   it("ずらせる予定だけ。ずらせない・Google から取り込んだ・完了した予定は動かさない", () => {
     expect(isAiEditable(block("a", "09:00", "10:00"))).toBe(true);
     expect(isAiEditable(block("b", "09:00", "10:00", { kind: "fixed" }))).toBe(false);
-    expect(isAiEditable(block("c", "09:00", "10:00", { externalId: "g1" }))).toBe(false);
+    expect(isAiEditable(block("c", "09:00", "10:00", { externalId: "g1", addonId: GOOGLE_ADDON_ID }))).toBe(false);
     expect(isAiEditable(block("d", "09:00", "10:00", { status: "done" }))).toBe(false);
   });
 });
 
 describe("Googleカレンダーの予定", () => {
   it("タイトルは AI に送らず、時間帯だけを見せる", async () => {
-    const cal = new RecordingCalendar(source([block("g", "09:00", "10:00", { kind: "fixed", externalId: "ev1", title: "通院" })]));
-    const [b] = await cal.list(at("00:00"), at("23:59"));
+    const cal = new RecordingCalendar(
+      source([
+        block("g", "09:00", "10:00", { kind: "fixed", externalId: "ev1", title: "通院", addonId: GOOGLE_ADDON_ID }),
+        // Google から取り込んだ「ずらせる予定」も動かさない
+        block("g2", "11:00", "12:00", { externalId: "ev2", title: "買い物", addonId: GOOGLE_ADDON_ID }),
+      ]),
+    );
+    const [b, b2] = await cal.list(at("00:00"), at("23:59"));
     expect(b.title).toBe(EXTERNAL_TITLE);
     expect(b.ai).toBe(false);
+    expect(b2.title).toBe(EXTERNAL_TITLE);
+    expect(b2.ai).toBe(false);
+  });
+
+  it("ラボカレで作って Google に追加した予定は、ふつうの予定と同じ（タイトルも見え、ずらせる予定なら動かせる）", async () => {
+    const cal = new RecordingCalendar(
+      source([
+        block("a", "09:00", "10:00", { externalId: "ev3", title: "資料作成", addonId: AI_ADDON_ID }),
+        block("m", "13:00", "14:00", { externalId: "ev4", title: "ゼミ", kind: "fixed", addonId: null }),
+      ]),
+    );
+    const [a, m] = await cal.list(at("00:00"), at("23:59"));
+    expect(a).toMatchObject({ title: "資料作成", ai: true });
+    expect(m).toMatchObject({ title: "ゼミ", ai: false });
+    // 動かしても、Google の予定とのつながり（externalId）は残る（アプリが Google にも反映する）
+    await cal.update((await cal.get("a"))!, { start: at("10:00").toISOString(), end: at("11:00").toISOString() });
+    expect(cal.changes().upsertBlocks[0]).toMatchObject({ id: "a", externalId: "ev3" });
   });
 });
 
