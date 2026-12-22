@@ -27,6 +27,28 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     super.dispose();
   }
 
+  /// 入力が足りないときは、送る前に知らせる（空のまま送ると、Firebase から
+  /// 英語の「Error」だけが返ってくる）。足りていれば null。
+  String? _missingInput({required bool needsPassword}) {
+    if (_email.text.trim().isEmpty) return 'メールアドレスを入力してください';
+    if (needsPassword && _password.text.isEmpty) return 'パスワードを入力してください';
+    return null;
+  }
+
+  /// 入力が足りていれば実行する。足りなければエラーを出して false。
+  Future<bool> _runWithInput(
+    Future<void> Function(AuthService auth) action, {
+    required bool needsPassword,
+  }) async {
+    final missing = _missingInput(needsPassword: needsPassword);
+    if (missing != null) {
+      setState(() => _error = missing);
+      return false;
+    }
+    await _run(action);
+    return _error == null;
+  }
+
   Future<void> _run(Future<void> Function(AuthService auth) action) async {
     setState(() {
       _busy = true;
@@ -159,7 +181,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   FilledButton(
                     onPressed: _busy
                         ? null
-                        : () => _run(
+                        : () => _runWithInput(
                             (a) => _signUp
                                 ? a.signUpWithEmail(
                                     _email.text.trim(),
@@ -169,6 +191,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                     _email.text.trim(),
                                     _password.text,
                                   ),
+                            needsPassword: true,
                           ),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(48),
@@ -190,11 +213,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                   final messenger = ScaffoldMessenger.of(
                                     context,
                                   );
-                                  await _run(
+                                  final sent = await _runWithInput(
                                     (a) =>
                                         a.sendPasswordReset(_email.text.trim()),
+                                    needsPassword: false,
                                   );
-                                  if (_error == null) {
+                                  if (sent) {
                                     messenger.showSnackBar(
                                       const SnackBar(
                                         content: Text('パスワード再設定メールを送りました'),

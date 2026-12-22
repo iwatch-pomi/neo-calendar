@@ -236,6 +236,10 @@ String authErrorMessage(Object e) {
         return 'もう一度サインインしてから、やり直してください';
       case 'missing-password':
         return 'パスワードを入力してください';
+      case 'missing-email':
+        return 'メールアドレスを入力してください';
+      case 'too-many-requests':
+        return '試した回数が多すぎます。しばらくしてから、もう一度お試しください';
       case 'network-request-failed':
         return 'ネットワークに接続できません';
       case 'canceled':
@@ -243,7 +247,8 @@ String authErrorMessage(Object e) {
       case 'popup-closed-by-user':
         return 'サインインがキャンセルされました';
       default:
-        return e.message ?? 'サインインに失敗しました（${e.code}）';
+        // Firebase のメッセージは英語（「Error」だけのことも）なので出さない
+        return 'うまくいきませんでした。もう一度お試しください（${e.code}）';
     }
   }
   return 'サインインに失敗しました: $e';
