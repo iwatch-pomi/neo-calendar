@@ -26,7 +26,8 @@
 | 12/23 | 既存ユーザーへ1通目のメール | 済み |
 | 12/23 | Google の審査に送信（ホームページの再審査と、カレンダーの権限） | 審査中 |
 | 審査が通りしだい | iPhone 版を公開 | 審査待ち |
-| 1月中 | labcale.com に TXT レコードを追加（Firebase Hosting と Search Console の所有権確認） | 未 |
+| 12/23 | Search Console で labcale.com の所有権を確認（Vercel に TXT レコードを追加） | 済み |
+| 1/12 | Firebase Hosting の `labcale` サイトに labcale.com を追加し、出てきた TXT レコードを Vercel に追加（A レコードは 2/1 まで変えない） | 未 |
 | 1/24（日） | 2通目のメール（あと1週間） | 予定 |
 | 1/30（土） | 3通目のメール（明日で終了） | 予定 |
 | 1/31（日） | 旧ラボカレ終了（この日の終わりまで） | 予定 |
@@ -76,7 +77,7 @@ npx firebase-tools deploy --only functions,hosting
 - **labcale.com の DNS は Vercel で管理しています**（12/23 に確認。ネームサーバーは ns1・ns2.vercel-dns.com）。TXT レコードは Vercel の Domains → labcale.com → DNS Records で追加します。**Vercel を解約する前に、DNS をお名前.com などへ移してください**（消すと labcale.com が開けなくなります）。
 - TXT レコードでやること：
   - Firebase Hosting の `labcale` サイトに、カスタムドメイン labcale.com を追加する（所有権の確認）。
-  - Search Console で labcale.com の所有権を確認する。あとで Google の同意画面に labcale.com を足すときに必要です。
+  - （12/23 に済み。TXT レコードは消さない）Search Console で labcale.com の所有権を確認する。あとで Google の同意画面に labcale.com を足すときに必要です。
 - メールの設定（MX レコード）があれば、消さないようにしてください。
 - 2/1 に A レコードを変えてから SSL 証明書が出るまで、数時間〜最大24時間かかることがあります。人の少ない時間に切り替えてください。
 - 切り替えの日のほかの作業は、`docs/legacy-migration.md` の「切り替えの日」にあります。
