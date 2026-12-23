@@ -1,5 +1,16 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { MIN_CALL_MS, TimeUpError, estimateInputTokens, fitMaxTokens, responseCostUsd, worstCaseUsd, type CostMeter } from "./pricing";
+import {
+  FALLBACK_MIN_OUTPUT_TOKENS,
+  MIN_CALL_MS,
+  OverBudgetError,
+  TimeUpError,
+  estimateInputTokens,
+  fitMaxTokens,
+  refineInputTokens,
+  responseCostUsd,
+  worstCaseUsd,
+  type CostMeter,
+} from "./pricing";
 
 // Claude API を呼ぶ唯一の入り口。
 // ルール：Claude を使ったら必ず使用量を記録する。そのため、ここ以外から SDK を呼ばない
@@ -52,6 +63,23 @@ export function setClaudeClientForTests(c: ClaudeClient | null): void {
 export type MessageParams = Omit<Anthropic.Beta.MessageCreateParamsNonStreaming, "model" | "betas" | "fallbacks"> & { model?: string };
 
 /**
+ * 断られたとき、Anthropic 推奨の別モデルでやり直すか（Haiku にはこの仕組みがない）と、返事の長さの上限を決める。
+ * やり直すと、断った1回と、代わりのモデルの1回の両方に費用がかかるので、1回分を残りの半分までにする。
+ * それでは返事が短くなりすぎるときは、やり直しをあきらめて、残りを全部この1回に使う（残りがあるのに止めない）
+ */
+function planCall(model: string, inputTokens: number, requested: number, leftUsd: number): { fallback: boolean; maxTokens: number } {
+  if (!model.includes("haiku")) {
+    try {
+      const maxTokens = fitMaxTokens(model, inputTokens, requested, leftUsd / 2);
+      if (maxTokens >= Math.min(requested, FALLBACK_MIN_OUTPUT_TOKENS)) return { fallback: true, maxTokens };
+    } catch (err) {
+      if (!(err instanceof OverBudgetError)) throw err;
+    }
+  }
+  return { fallback: false, maxTokens: fitMaxTokens(model, inputTokens, requested, leftUsd) };
+}
+
+/**
  * Claude に1回問い合わせ、その費用を meter に足す。
  * 送る前に、この1回の最悪の費用（入力＋返事を max_tokens まで書いた場合）が、この依頼で使える額（meter の残り）に入るよう、
  * 返事の長さの上限を下げる。短い返事も入らないときは、AI を呼ばずに OverBudgetError
@@ -60,11 +88,9 @@ export async function createMessage(meter: CostMeter, params: MessageParams): Pr
   client ??= new Anthropic();
   // model: undefined が渡されても、決まったモデルを使う
   const model = params.model ?? MODEL;
-  const inputTokens = estimateInputTokens({ system: params.system, tools: params.tools, messages: params.messages });
-  // 断られたとき、Anthropic 推奨の別モデルでやり直す（Haiku にはこの仕組みがないので付けない）
-  const fallback = !model.includes("haiku");
-  // やり直すと、断った1回と、代わりのモデルの1回の両方に費用がかかる。両方が残りに入るよう、1回分を残りの半分までにする
-  const maxTokens = fitMaxTokens(model, inputTokens, params.max_tokens, fallback ? meter.leftUsd / 2 : meter.leftUsd);
+  const estimated = estimateInputTokens({ system: params.system, tools: params.tools, messages: params.messages });
+  const inputTokens = refineInputTokens(meter, model, estimated);
+  const { fallback, maxTokens } = planCall(model, inputTokens, params.max_tokens, meter.leftUsd);
   const request = {
     ...(fallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
     ...params,
@@ -80,6 +106,9 @@ export async function createMessage(meter: CostMeter, params: MessageParams): Pr
       const response = await client.beta.messages.create(request, { timeout: Number.isFinite(leftMs) ? leftMs - 2000 : undefined, maxRetries: 0 });
       // 断って別のモデルでやり直した分も、それぞれのモデルの料金で数える
       await meter.charge(responseCostUsd(model, response));
+      const u = response.usage;
+      const actual = (u?.input_tokens ?? 0) + (u?.cache_creation_input_tokens ?? 0) + (u?.cache_read_input_tokens ?? 0);
+      meter.lastInput = { model, estimated, actual };
       return response;
     } catch (err) {
       const status = (err as { status?: unknown }).status;

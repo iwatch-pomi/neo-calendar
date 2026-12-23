@@ -20,7 +20,8 @@ export const SYSTEM_PROMPT = `あなたはラボカレのユーザー専任の�
 - 受信箱の ToDo は、まだ予定に入れていないやること。get_schedule の inbox に出る。「ToDoを入れて」「やることを今日に並べて」などと頼まれたら、create_blocks に todo_id を付けて予定にする。見積もり（estimateMin）を長さの目安にし、期限（due）が近いもの・優先度（priority）が高いものから入れる。
 
 ## 進め方
-- 予定を書き込む・動かす前に、必ず get_schedule で対象日の予定と空き枠を確認する。
+- 予定を書き込む・動かす前に、必ず get_schedule で対象日の予定と空き枠を確認する（create_repeating だけは、重なりを自動で避けるので確認しなくてよい）。
+- 「毎日」「平日」「毎週火曜」など、同じ予定を何日も入れるときは、create_blocks で1件ずつ作らず、create_repeating を1回使う。時刻の指定がなければ19:00から、終わりの日の指定がなければ4週間分にし、そう決めたことを返答に書く。
 - 時刻は15分刻み、長さは15の倍数にする。
 - 大きなタスクは15〜60分の具体的なアクションに分ける（例：「要件定義」2時間 →「現状と課題の整理 30分」「機能の洗い出し 45分」「優先度づけ 30分」「まとめ 15分」）。ユーザーが「1時間で」などと塊を指定したときは、そのまま1つの予定にする。
 - 時刻の指定がなければ、現在時刻以降の空き枠に入れる。集中が必要なもの（HIGH）は早い時間やまとまった枠に、軽いもの（LOW）は隙間に入れる。
@@ -93,14 +94,16 @@ export async function runAgent(opts: {
       ],
       tools: toolDefinitions,
       messages,
+      // 会話の部分も自動でキャッシュする（ツールを使うたびに同じ内容を送り直すので、2回目からの入力が安くなる）
+      cache_control: { type: "ephemeral" },
     }).catch((err) => {
       // 予算の残り・時間が足りなくなった。1回目なら依頼ごと断り（AI は呼んでいない）、途中ならここまでで止める
       if (turn > 0 && err instanceof OverBudgetError) return "budget" as const;
       if (turn > 0 && err instanceof TimeUpError) return "time" as const;
       throw err;
     });
-    if (response === "budget") return { reply: BUDGET_STOP };
-    if (response === "time") return { reply: LONG_STOP };
+    if (response === "budget") return { reply: stopped(BUDGET_STOP, opts.calendar) };
+    if (response === "time") return { reply: stopped(LONG_STOP, opts.calendar) };
 
     if (response.stop_reason === "refusal") {
       return { reply: "すみません、この依頼にはお応えできませんでした。言い方を変えてもう一度送ってください。" };
@@ -110,7 +113,7 @@ export async function runAgent(opts: {
 
     if (response.stop_reason === "pause_turn") continue;
     // 予算に合わせて短くした返事の上限に達した（ツールの呼び出しが途中で切れていることがあるので、ここで止める）
-    if (response.stop_reason === "max_tokens") return { reply: textOf(response.content) || BUDGET_STOP };
+    if (response.stop_reason === "max_tokens") return { reply: textOf(response.content) || stopped(BUDGET_STOP, opts.calendar) };
     if (response.stop_reason !== "tool_use") return { reply: textOf(response.content) || "完了しました。" };
 
     const toolUses = response.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
@@ -128,11 +131,18 @@ export async function runAgent(opts: {
     messages.push({ role: "user", content: results });
   }
 
-  return { reply: LONG_STOP };
+  return { reply: stopped(LONG_STOP, opts.calendar) };
 }
 
-const LONG_STOP = "処理が長くなったので途中で止めました。ここまでの変更はカレンダーに反映されています。";
-const BUDGET_STOP = "今日のAIの残りが少なくなったので、途中で止めました。ここまでの変更はカレンダーに反映されています。";
+const LONG_STOP = "処理が長くなったので、途中で止めました。";
+const BUDGET_STOP = "この依頼は量が多く、今日のAIの残りでは最後まで処理できないので、途中で止めました。";
+
+/** 途中で止めたときの返事。どこまで反映されたかと、続け方を伝える */
+function stopped(reason: string, calendar: RecordingCalendar): string {
+  return calendar.ops.length
+    ? `${reason}ここまでの変更はカレンダーに反映されています。続きは、残りの期間や内容を短くして頼んでください。`
+    : `${reason}カレンダーは変えていません。期間や内容を短くして、もう一度頼んでください。`;
+}
 
 function textOf(content: Anthropic.Beta.BetaContentBlock[]): string {
   return content

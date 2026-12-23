@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neo_calendar/app.dart';
+import 'package:neo_calendar/data/change_set.dart';
 import 'package:neo_calendar/data/memory_repository.dart';
+import 'package:neo_calendar/data/models.dart';
 import 'package:neo_calendar/data/providers.dart';
 import 'package:neo_calendar/features/addons/ai/ai_models.dart';
 import 'package:neo_calendar/features/addons/ai/ai_providers.dart';
@@ -25,6 +27,9 @@ class _FlakyAi extends DemoAiService {
 
   bool failNext = false;
 
+  /// 次の返事で追加する、毎日の予定の数（0 ならふつうの返事）。
+  int daily = 0;
+
   @override
   Future<AiChatResult> chat({
     required String message,
@@ -36,6 +41,37 @@ class _FlakyAi extends DemoAiService {
     if (failNext) {
       failNext = false;
       throw const AiException('通信できませんでした');
+    }
+    if (daily > 0) {
+      final blocks = [
+        for (var i = 0; i < daily; i++)
+          Block(
+            id: 'daily$i',
+            title: 'TOEICの勉強',
+            start: DateTime(2026, 12, 2 + i, 19),
+            end: DateTime(2026, 12, 2 + i, 20),
+            kind: BlockKind.flex,
+            addonId: aiAddonId,
+          ),
+      ];
+      final status = await this.status();
+      return AiChatResult(
+        reply: '入れました。',
+        changes: ChangeSet(upsertBlocks: blocks),
+        items: [
+          for (final b in blocks)
+            AiChangeItem(
+              kind: 'create',
+              title: b.title,
+              start: b.start,
+              end: b.end,
+            ),
+        ],
+        usage: status.usage,
+        costPercent: 20,
+        local: false,
+        model: 'Sonnet',
+      );
     }
     return super.chat(
       message: message,
@@ -124,6 +160,32 @@ void main() {
       DateTime(2026, 12, 1),
       DateTime(2026, 12, 2),
     )).where((b) => b.addonId == aiAddonId).length;
+
+    testWidgets('毎日の予定をたくさん入れたら、カードは畳んで出し、まとめて元に戻せる', (tester) async {
+      await pumpChat(tester);
+      ai.daily = 54;
+      await send(tester, '毎日1時間の勉強を入れて');
+      expect(find.textContaining('TOEICの勉強'), findsNWidgets(5));
+      expect(find.text('ほか49件を表示'), findsOneWidget);
+      Future<int> count() async => (await repo.getBlocks(
+        DateTime(2026, 12, 1),
+        DateTime(2027, 3, 1),
+      )).where((b) => b.addonId == aiAddonId).length;
+      expect(await count(), 54);
+
+      await tester.tap(find.byKey(const ValueKey('ai-items-more')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('TOEICの勉強'), findsNWidgets(54));
+      await tester.ensureVisible(find.text('畳む'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('畳む'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('元に戻す'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('元に戻す'));
+      await tester.pumpAndSettle();
+      expect(await count(), 0);
+    });
 
     testWidgets('送ったばかりの1件だけを消せて、予定は残り、元に戻せる', (tester) async {
       await pumpChat(tester);

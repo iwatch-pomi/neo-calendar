@@ -814,7 +814,7 @@ class _Bubble extends StatelessWidget {
   }
 }
 
-class _ResultCard extends StatelessWidget {
+class _ResultCard extends StatefulWidget {
   const _ResultCard({
     required this.entry,
     required this.onUndo,
@@ -825,8 +825,21 @@ class _ResultCard extends StatelessWidget {
   final ValueChanged<int> onToggleKind;
 
   @override
+  State<_ResultCard> createState() => _ResultCardState();
+}
+
+class _ResultCardState extends State<_ResultCard> {
+  /// これより多いときは、初めの数件だけ出して畳む（毎日の予定をまとめて入れたとき）。
+  static const _maxRows = 7;
+  static const _foldedRows = 5;
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
     final neo = context.neo;
+    final entry = widget.entry;
+    final foldable = entry.items.length > _maxRows;
+    final shown = foldable && !_open ? _foldedRows : entry.items.length;
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 6, 4, 4),
       decoration: BoxDecoration(
@@ -836,7 +849,7 @@ class _ResultCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final (n, i) in entry.items.indexed)
+          for (final (n, i) in entry.items.take(shown).indexed)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
@@ -844,7 +857,7 @@ class _ResultCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       i.line,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12.5,
@@ -861,17 +874,29 @@ class _ResultCard extends StatelessWidget {
                       child: _KindChip(
                         key: ValueKey('ai-kind-$n'),
                         fixed: made.isFixed,
-                        onTap: () => onToggleKind(n),
+                        onTap: () => widget.onToggleKind(n),
                       ),
                     ),
                 ],
+              ),
+            ),
+          if (foldable)
+            TextButton(
+              key: const ValueKey('ai-items-more'),
+              onPressed: () => setState(() => _open = !_open),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+              ),
+              child: Text(
+                _open ? '畳む' : 'ほか${entry.items.length - _foldedRows}件を表示',
               ),
             ),
           if (entry.inverse != null)
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: entry.undone ? null : onUndo,
+                onPressed: entry.undone ? null : widget.onUndo,
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                 ),

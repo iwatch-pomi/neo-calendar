@@ -78,6 +78,36 @@ describe("aiChat", () => {
     expect(store.messages.get("u1")!.at(-1)!.changes).toHaveLength(1);
   });
 
+  it("残りが7割あれば、難しい依頼（Sonnet）を途中で止めない", async () => {
+    // 実際にあった例：毎日1時間の予定。2回呼んで28%使ったところで、残り72%なのに止まっていた
+    const real = (tokens: number, out: number) => ({ input_tokens: 0, cache_creation_input_tokens: tokens, output_tokens: out });
+    const sonnet = { model: "claude-sonnet-5-5" };
+    const blocks = Array.from({ length: 14 }, (_, i) => ({ title: "TOEIC", start: `2026-12-${10 + i}T19:00+09:00`, minutes: 60, energy: "HIGH" }));
+    create
+      .mockResolvedValueOnce({ ...toolUse("get_schedule", { from: date, to: "2026-12-23" }), ...sonnet, usage: real(4000, 300) })
+      .mockResolvedValueOnce({ ...toolUse("create_blocks", { blocks }), ...sonnet, usage: real(5000, 250) })
+      .mockResolvedValueOnce({ ...text("入れました。"), ...sonnet, usage: real(6000, 100) });
+    const r = await handleChat(deps("plus", []), { message: "毎日1時間の勉強を入れて", tz, aiMode: "save" });
+    expect(r.reply).toBe("入れました。");
+    expect(create).toHaveBeenCalledTimes(3);
+    // 1回ごとの最悪の費用は、いつも残りに入っている
+    for (const [req] of create.mock.calls) expect(req.max_tokens).toBeGreaterThanOrEqual(1024);
+  });
+
+  it("本当に残りが足りないときは止め、続け方を伝える", async () => {
+    await store.addCost("u1", date, 0.06);
+    create.mockResolvedValueOnce({
+      ...toolUse("create_repeating", { title: "x", from: date, to: "2026-12-12", time: "19:00", minutes: 60, energy: "LOW" }),
+      model: "claude-sonnet-5-5",
+      usage: { input_tokens: 12000, output_tokens: 800 },
+    });
+    const r = await handleChat(deps("plus", []), { message: "毎日1時間の勉強を入れて", tz, aiMode: "save" });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(r.items).toHaveLength(3);
+    expect(r.reply).toContain("ここまでの変更はカレンダーに反映されています");
+    expect(r.usage.exhausted).toBe(false);
+  });
+
   it("プランに無いモードは下げる（ライトの最大 → 強化）", async () => {
     create.mockResolvedValueOnce(text("了解です。", "claude-sonnet-5-5"));
     const r = await handleChat(deps("plus"), { message: "今日の予定は？", tz, aiMode: "max" });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RecordingCalendar } from "../src/calendar";
+import { MemorySource, RecordingCalendar } from "../src/calendar";
 import { ToolError, executeTool } from "../src/tools";
 import { at, block, date, source, todo, tz } from "./helpers";
 
@@ -46,5 +46,35 @@ describe("ツール", () => {
     const list = await cal.list(at("00:00"), at("23:59"));
     expect(list.find((b) => b.id === "会議")!.start).toBe(at("12:00").toISOString());
     expect(list.find((b) => b.id === "b")!.start).toBe(at("14:30").toISOString());
+  });
+
+  it("create_repeating は、毎日の予定を1回で作り、ふさがっている日は近い空きに移す", async () => {
+    // 3日目は 18:30-20:30、4日目は終日ふさがっている
+    const cal = new RecordingCalendar(
+      new MemorySource([
+        { id: "飲み会", title: "飲み会", start: at("18:30", "2026-12-12"), end: at("20:30", "2026-12-12"), kind: "fixed", status: "planned" },
+        { id: "学会", title: "学会", start: at("06:00", "2026-12-13"), end: at("23:30", "2026-12-13"), kind: "fixed", status: "planned" },
+      ]),
+    );
+    const args = { title: "TOEIC", from: "2026-12-10", to: "2027-02-01", time: "19:00", minutes: 60, energy: "HIGH" };
+    const r = (await executeTool("create_repeating", args, { calendar: cal, tz, now: at("09:00") })) as Record<string, unknown>;
+    expect(r).toMatchObject({ created: 53, moved: ["2026-12-12T17:30+09:00"], skipped: ["2026-12-13"] });
+    expect(cal.changes().upsertBlocks).toHaveLength(53);
+    // AI に返す量は、件数が増えてもほとんど変わらない
+    expect(JSON.stringify(r).length).toBeLessThan(400);
+  });
+
+  it("create_repeating は、曜日・飛ばす・過ぎた時刻・多すぎる件数を扱う", async () => {
+    const run = (extra: object, now = at("20:00")) => {
+      const cal = new RecordingCalendar(new MemorySource([]));
+      const args = { title: "x", from: "2026-12-10", to: "2026-12-23", time: "19:00", minutes: 30, energy: "LOW", ...extra };
+      return executeTool("create_repeating", args, { calendar: cal, tz, now }) as Promise<Record<string, unknown>>;
+    };
+    // 2026-12-10 は木曜
+    expect(await run({ weekdays: ["mon", "thu"] }, at("09:00"))).toMatchObject({ created: 4, moved: [], skipped: [] });
+    expect(await run({ if_busy: "skip" })).toMatchObject({ created: 13, skipped: ["2026-12-10"] });
+    expect(await run({})).toMatchObject({ created: 14, moved: ["2026-12-10T20:00+09:00"] });
+    await expect(run({ to: "2027-12-10" })).rejects.toThrow("100件まで");
+    await expect(run({ to: "2026-12-01" })).rejects.toThrow("from は to 以前");
   });
 });

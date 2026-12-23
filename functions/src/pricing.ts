@@ -87,6 +87,9 @@ export class CostMeter {
    * persist：AI を1回呼ぶたびに、その費用をすぐ記録する先（処理が途中で打ち切られても、使った分が残るように）
    * deadline：AI の返事を待ってよい時刻（ミリ秒）。サーバーの実行時間の上限より前にする
    */
+  /** 直前の呼び出しの入力：文字数からの見積もりと、実際のトークン数（次の見積もりを実際に近づける） */
+  lastInput: { model: string; estimated: number; actual: number } | null = null;
+
   constructor(
     public limitUsd = Infinity,
     private persist?: (usd: number) => Promise<void>,
@@ -146,8 +149,21 @@ export function estimateInputTokens(payload: unknown): number {
   return Math.ceil(ascii * 0.7 + (text.length - ascii) * 1.5) + INPUT_OVERHEAD_TOKENS;
 }
 
+/**
+ * 同じ依頼の2回目からは、前回の実際のトークン数に、増えた分の見積もりだけを足す。
+ * 文字数からの見積もりは多めなので、全体を見積もり直すと、残りがあるのに止めてしまう
+ */
+export function refineInputTokens(meter: CostMeter, model: string, estimated: number): number {
+  const last = meter.lastInput;
+  if (!last || last.model !== model || last.actual <= 0 || estimated < last.estimated) return estimated;
+  return Math.min(estimated, last.actual + (estimated - last.estimated));
+}
+
 /** 1回に出させる返事の長さ（トークン）の下限。これより短くしないと予算に入らないときは、AI を呼ばない */
 export const MIN_OUTPUT_TOKENS = 1024;
+
+/** 断られたときのやり直しの分まで残しておくのは、それでも返事をこの長さまで書けるとき（予定を20件まとめて作れるくらい） */
+export const FALLBACK_MIN_OUTPUT_TOKENS = 2048;
 
 /**
  * 予算の残り（budgetUsd）に入るように、返事の長さの上限（max_tokens）を決める。

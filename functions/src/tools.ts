@@ -19,8 +19,14 @@ import {
 
 /** 空き枠を計算する1日の時間帯（ローカル時刻） */
 const DAY_START_HOUR = 7;
+const SLOT_MS = SLOT_MINUTES * 60_000;
 const MAX_RANGE_DAYS = 14;
 const MAX_TITLE = 100;
+/** create_repeating で一度に作れる予定の数の上限 */
+export const MAX_REPEAT = 100;
+/** create_repeating で、別の時間に移すときに使う時間帯の終わり（ローカル時刻） */
+const DAY_END_HOUR = 23;
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 /** get_schedule で返す受信箱の ToDo の数の上限 */
 const MAX_INBOX = 20;
 
@@ -46,6 +52,19 @@ const schemas = {
       )
       .min(1)
       .max(20),
+  }),
+  create_repeating: z.object({
+    title: z.string().min(1).max(100).describe("具体的なアクション名"),
+    from: dateStr.describe("最初の日 YYYY-MM-DD（ローカル）"),
+    to: dateStr.describe("最後の日 YYYY-MM-DD（この日を含む）"),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe("開始時刻 HH:mm（ローカル）"),
+    minutes: minutes.describe("長さ（分）。15の倍数"),
+    energy: energy.describe("必要な集中度"),
+    weekdays: z.array(z.enum(WEEKDAYS)).min(1).optional().describe("入れる曜日。省略すると毎日"),
+    if_busy: z
+      .enum(["move", "skip"])
+      .default("move")
+      .describe("その時間がふさがっている日の扱い。move＝同じ日のいちばん近い空き時間に入れる、skip＝その日は入れない"),
   }),
   update_block: z.object({
     id: z.string(),
@@ -75,6 +94,8 @@ const descriptions: Record<ToolName, string> = {
     "指定期間の予定と空き枠（15分単位）と、受信箱の ToDo（まだ予定に入れていないもの）を返す。予定を書き込む前に必ず呼ぶ。ai=true は「ずらせる予定」（動かせる）、ai=false は「ずらせない予定」・Googleカレンダーから取り込んだ予定・完了した予定（動かせない）。done=true は完了済み。",
   create_blocks:
     "ずらせる予定をまとめて作成する。開始は15分刻みに、長さは15の倍数に丸められる。受信箱の ToDo を入れるときは todo_id を付ける（ToDo が予定に入った状態になる）。",
+  create_repeating:
+    `同じ予定を、期間の毎日または決まった曜日に、ずらせる予定としてまとめて作る（一度に${MAX_REPEAT}件まで）。ほかの予定と重なる日は、自動で近い空き時間に移すか飛ばす。`,
   update_block: "ずらせる予定（ai=true）のタイトル・開始時刻・長さを変える。",
   delete_block: "ずらせる予定（ai=true）を削除する。ToDo から入れた予定なら、その ToDo は受信箱に戻る。",
   shift_following:
@@ -109,6 +130,8 @@ export async function executeTool(name: string, rawInput: unknown, ctx: ToolCont
       return getSchedule(input as z.infer<typeof schemas.get_schedule>, ctx);
     case "create_blocks":
       return createBlocks(input as z.infer<typeof schemas.create_blocks>, ctx);
+    case "create_repeating":
+      return createRepeating(input as z.infer<typeof schemas.create_repeating>, ctx);
     case "update_block":
       return updateBlock(input as z.infer<typeof schemas.update_block>, ctx);
     case "delete_block":
@@ -202,6 +225,66 @@ async function createBlocks(input: z.infer<typeof schemas.create_blocks>, { cale
   return { created, warnings };
 }
 
+async function createRepeating(input: z.infer<typeof schemas.create_repeating>, { calendar, tz, now }: ToolContext) {
+  if (input.to < input.from) throw new ToolError("from は to 以前の日付にしてください");
+  const weekday = (d: string) => WEEKDAYS[new Date(`${d}T00:00:00Z`).getUTCDay()];
+  const days: string[] = [];
+  for (let d = input.from; d <= input.to; d = addDays(d, 1)) {
+    if (input.weekdays && !input.weekdays.includes(weekday(d))) continue;
+    days.push(d);
+    if (days.length > MAX_REPEAT) throw new ToolError(`一度に作れるのは${MAX_REPEAT}件までです。期間を短くしてください`);
+  }
+  if (!days.length) throw new ToolError("その期間に、入れる曜日がありません");
+
+  const minutes = roundMinutes(input.minutes);
+  const [hour, minute] = input.time.split(":").map(Number);
+  const existing = await calendar.list(dayRange(days[0], tz).start, addMinutes(dayRange(days[days.length - 1], tz).end, minutes));
+
+  let count = 0;
+  const moved: string[] = [];
+  const skipped: string[] = [];
+  for (const day of days) {
+    const wanted = snapToSlot(zonedToUtc(day, hour, minute, tz));
+    let start: Date | null = wanted;
+    if (wanted < now || overlapping(existing, wanted, addMinutes(wanted, minutes)).length) {
+      start = input.if_busy === "move" ? nearestFree(existing, day, wanted, minutes, tz, now) : null;
+      if (start) moved.push(toLocalIso(start, tz));
+    }
+    if (!start) {
+      skipped.push(day);
+      continue;
+    }
+    existing.push(
+      await calendar.create({
+        title: input.title,
+        start: start.toISOString(),
+        end: addMinutes(start, minutes).toISOString(),
+        energy: input.energy,
+      }),
+    );
+    count++;
+  }
+  // 1件ずつは返さない（AI に読ませる量＝費用を増やさないため。画面のカードには全部出る）
+  return { created: count, first: days[0], last: days[days.length - 1], time: input.time, minutes, moved, skipped };
+}
+
+/** その日の DAY_START_HOUR〜DAY_END_HOUR 時で、wanted にいちばん近い、minutes 分入る空き時間の開始。無ければ null */
+function nearestFree(blocks: Block[], day: string, wanted: Date, minutes: number, tz: string, now: Date): Date | null {
+  const open = zonedToUtc(day, DAY_START_HOUR, 0, tz);
+  const from = now > open ? ceilToSlot(now) : open;
+  const to = zonedToUtc(day, DAY_END_HOUR, 0, tz);
+  if (from >= to) return null;
+  let best: Date | null = null;
+  for (const s of freeSlots(blocks, from, to, minutes)) {
+    const first = ceilToSlot(s.start);
+    const last = new Date(Math.floor(addMinutes(s.end, -minutes).getTime() / SLOT_MS) * SLOT_MS);
+    if (last < first) continue;
+    const at = new Date(Math.min(Math.max(wanted.getTime(), first.getTime()), last.getTime()));
+    if (!best || Math.abs(at.getTime() - wanted.getTime()) < Math.abs(best.getTime() - wanted.getTime())) best = at;
+  }
+  return best;
+}
+
 async function updateBlock(input: z.infer<typeof schemas.update_block>, { calendar, tz }: ToolContext) {
   const block = await requireAiBlock(calendar, input.id);
   const oldStart = new Date(block.start);
@@ -280,6 +363,5 @@ function roundMinutes(m: number): number {
 }
 
 function ceilToSlot(date: Date): Date {
-  const slot = SLOT_MINUTES * 60_000;
-  return new Date(Math.ceil(date.getTime() / slot) * slot);
+  return new Date(Math.ceil(date.getTime() / SLOT_MS) * SLOT_MS);
 }
