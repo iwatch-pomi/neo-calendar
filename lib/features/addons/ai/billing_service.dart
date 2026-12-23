@@ -290,7 +290,7 @@ class WebBillingService implements BillingService {
 
 /// Web 版で有料プランについて伝える文言。
 const webPurchaseMessage =
-    '有料プランには、iPhone アプリ（App Store）か Android アプリ（Google Play）から加入できます。'
+    '有料プランには、iPhone アプリ（App Store）から加入できます。Android 版は準備中です。'
     '加入すると、同じアカウントでサインインした Web 版でも使えます。';
 
 /// デモモード・テスト：購入すると、すぐそのプランになる。
