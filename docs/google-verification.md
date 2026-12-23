@@ -78,12 +78,14 @@ Imported events are stored only in the user's own account data (Firebase) so tha
 
 ## 4. デモ動画（YouTube の限定公開）
 
-iPhone の画面収録（コントロールセンターの録画ボタン）で撮ります。TestFlight で入れたラボカレを使ってください。
-1〜3分程度でかまいません。
+**パソコンの Web 版（https://labcale.web.app）で撮ります。** Google は、同意画面のアドレスバーにアプリのクライアント ID が見えることを求めているためです（iPhone では見えません）。
+Windows の「Snipping Tool」の録画で、ブラウザ全体（同意の小さな窓とそのアドレスバーも）を撮ります。1〜3分程度でかまいません。
 
-1. ホーム画面のアイコンからラボカレを開く（アプリ名が分かるように）。
+撮る前に、ラボカレで「接続を解除」し、https://myaccount.google.com/connections でラボカレのアクセス権も消しておきます（消さないと、同意画面が出ずに閉じることがあります）。
+
+1. ブラウザで labcale.web.app を開く（アプリ名が分かるように）。
 2. 「アドオン」→「Googleカレンダー連携」→「開く」。使い方で **「見るだけ」** を選び、Google に接続する。
-3. Google のアカウントを選び、**同意画面（アプリ名「ラボカレ」と、許可する内容の一覧）を2〜3秒止めて映す**。そのあと許可する。
+3. Google のアカウントを選び、**同意画面（アプリ名「ラボカレ」・許可する内容の一覧・アドレスバーの `client_id=…`）を3秒ほど止めて映す**。そのあと許可する。
 4. 取り込むカレンダーを選ぶ（ここが `calendarlist.readonly` の使い道）。
 5. ホームやカレンダーに Google の予定が出るところを映す（`events.readonly`）。
 6. 使い方を **「編集する」** に変え、もう一度出る同意画面を映して許可する。
@@ -110,6 +112,30 @@ Finally, "Disconnect" (接続を解除) removes the imported events from the app
 
 「Google Auth Platform」→「確認センター」（Verification Center）を開き、「確認のために送信」を押します。
 質問に答え、デモ動画の URL とスコープの説明（3）を入れて送信します。
+
+「スコープの理由」の欄が1つだけのとき（1000文字まで）：
+
+```
+LabCale is a schedule app for university lab members. All scopes are used only by its optional Google Calendar add-on.
+calendar.calendarlist.readonly: shows the names of the user's calendars so the user can choose which ones to import.
+calendar.events.readonly: used in "View only" mode. The app reads events in the selected calendars and shows them in its day, week and month views. It never writes to Google Calendar in this mode.
+calendar.events: requested only when the user chooses "Edit" mode. Changes the user makes to imported events in the app (move, rename, delete) are written back to Google Calendar, and events created in the app (only the kinds the user chose) are added to the calendar the user selected. Read-only access cannot do this, and we do not need calendar settings or sharing access, so we do not request the full calendar scope.
+```
+
+「詳細」の欄（1000文字まで）：
+
+```
+LabCale is available on the web (https://labcale.web.app); the iPhone app is under App Store review. The app UI is in Japanese; the demo video description explains each step in English.
+The Google Calendar add-on is part of a paid plan. If you need a test account, please contact us and we will provide one.
+Imported events are stored only in the user's own account data (Firebase) and are deleted when the user disconnects the add-on. Google user data is never sold, used for advertising, or used to train AI models. Titles and descriptions of events imported from Google Calendar are never sent to the AI assistant; only busy time ranges are used to find free time.
+Privacy policy (English, section 4): https://neocalendar-b00ab.web.app/privacy.html#en
+```
+
+「再審査請求の理由」（所有権を確認済みなのに「ホームページのウェブサイトが登録されていません」と出るとき）：
+
+```
+I am the verified owner of https://neocalendar-b00ab.web.app/ in Google Search Console (URL-prefix property, HTML tag). The same Google account is an Owner of the Google Cloud project neocalendar-b00ab. More than 24 hours have passed since the verification, but the homepage is still reported as not registered to me. Please review it again.
+```
 
 - **ドメインの所有確認を求められたら**：[Search Console](https://search.google.com/search-console) で `https://neocalendar-b00ab.web.app/` を「URL プレフィックス」で追加し、確認方法に「HTML タグ」を選びます。
   表示される `<meta name="google-site-verification" content="……">` の **content の値** を教えてください。ストアサイトと Web 版に入れて公開します（秘密の値ではありません）。
