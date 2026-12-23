@@ -11,7 +11,7 @@
 ## 今の状況
 
 - **iPhone 版**：審査待ち。
-- **Google の審査**：12/23 に送信し、審査中（ホームページの再審査と、カレンダーの権限）。審査中は、アプリ名・ロゴ・ホームページの URL・スコープを変えない。デモ動画（YouTube の限定公開）も消さない。
+- **Google の審査**：12/23 の時点で「ホームページのウェブサイトが登録されていません」で止まっている（Google からのメールは未着）。年明けまで待って進まなければ、ホームページを about.labcale.com に移す。12/23 に送信し、審査中（ホームページの再審査と、カレンダーの権限）。審査中は、アプリ名・ロゴ・ホームページの URL・スコープを変えない。デモ動画（YouTube の限定公開）も消さない。
 - **Android 版**：2月以降に始める（12/23 に決定）。D-U-N-S の申請も Play Console の登録も、それまでしない。
 - **Web 版**：旧ラボカレのユーザーを受け入れられるようにした（設定 → 旧ラボカレから引き継ぐ）。
 - **既存ユーザーへのメール**：12/23 に1通目を送信済み。
@@ -73,7 +73,7 @@ npx firebase-tools deploy --only functions,hosting
 ### labcale.com の切り替えの準備（TXT レコード）
 
 - TXT レコードは今のうちに追加しておけます。追加しても、今の旧ラボカレには影響しません。
-- **最初に、labcale.com の DNS をどこで管理しているかを確認してください**（ドメインを買った会社か、Vercel か）。Vercel で管理している場合、Vercel のプロジェクトやドメインを消すと DNS ごと消えることがあります。
+- **labcale.com の DNS は Vercel で管理しています**（12/23 に確認。ネームサーバーは ns1・ns2.vercel-dns.com）。TXT レコードは Vercel の Domains → labcale.com → DNS Records で追加します。**Vercel を解約する前に、DNS をお名前.com などへ移してください**（消すと labcale.com が開けなくなります）。
 - TXT レコードでやること：
   - Firebase Hosting の `labcale` サイトに、カスタムドメイン labcale.com を追加する（所有権の確認）。
   - Search Console で labcale.com の所有権を確認する。あとで Google の同意画面に labcale.com を足すときに必要です。
