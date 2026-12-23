@@ -78,11 +78,22 @@ class _Entry {
   /// 「Haiku・今日のAIの2%」など。
   final String? meta;
 
+  /// アプリで処理した返事の、もとの依頼（［AIでやり直す］に使う。前回までの履歴には無い）。
+  _Request? request;
+
   /// コピーする文：太字の記号を除き、変えた予定も付ける。
   String get copyText => [
     role == 'assistant' ? text.replaceAllMapped(_bold, (m) => m[1]!) : text,
     for (final i in items) i.line,
   ].join('\n');
+}
+
+/// 送った依頼と、その発言。
+class _Request {
+  const _Request(this.message, {required this.interrupt, required this.sent});
+  final String message;
+  final bool interrupt;
+  final _Entry sent;
 }
 
 /// AI の返事に入ることがある太字の記号（**太字**）。
@@ -192,12 +203,13 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     });
   }
 
-  Future<void> _send([String? text]) async {
-    final message = (text ?? _input.text).trim();
-    if (message.isEmpty || _busy) return;
+  /// 送って、うまくいったかを返す。[redo] なら、その依頼を必ず AI に任せる（［AIでやり直す］）。
+  Future<bool> _send([String? text, _Request? redo]) async {
+    final message = redo?.message ?? (text ?? _input.text).trim();
+    if (message.isEmpty || _busy) return false;
     final config = ref.read(aiConfigProvider);
     final status = ref.read(aiStatusProvider).value;
-    final interrupt = _interrupt;
+    final interrupt = redo?.interrupt ?? _interrupt;
     // 返事を待つあいだに画面を閉じても、AI が作った変更はカレンダーに入れる
     // （閉じたあとは ref を使えないので、先に取っておく）
     final service = ref.read(aiServiceProvider);
@@ -207,7 +219,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     setState(() {
       _busy = true;
       _entries.add(sent);
-      if (text == null) _input.clear();
+      if (text == null && redo == null) _input.clear();
     });
     _scrollToEnd();
     try {
@@ -220,6 +232,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
         tone: config.tone,
         interrupt: interrupt ? config.interrupt : null,
         prefs: config.interrupt,
+        forceAi: redo != null,
       );
       // 追加する予定は、設定の種類（ずらせる／ずらせない）にそろえる
       final created = createdByAi(result.items, result.changes.upsertBlocks);
@@ -250,7 +263,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
             ].join('・');
       if (!mounted) {
         if (!changes.isEmpty) showGlobalMessage('AIが予定を変えました：${result.reply}');
-        return;
+        return true;
       }
       setState(() {
         _entries.add(
@@ -263,29 +276,97 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
             ..created = {
               for (final e in created.entries)
                 e.key: e.value.copyWith(kind: kind),
-            },
+            }
+            ..request = result.local
+                ? _Request(message, interrupt: interrupt, sent: sent)
+                : null,
         );
-        _interrupt = false;
+        if (redo == null) _interrupt = false;
       });
+      return true;
     } on AiException catch (e) {
       sent.failed = true;
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _entries.add(_Entry.error(e.message)));
       // サーバーが「プランなし」と言ったら、アプリが覚えているプランも読み直す
       if (e.needsPlan || e.reason == 'budget') {
         ref.read(aiStatusNotifierProvider).recheck();
       }
-      if (e.needsPlan) await openPaywall(context);
+      if (e.needsPlan && redo == null) await openPaywall(context);
+      return false;
     } catch (e) {
       debugPrint('AIの返事を反映できませんでした: $e');
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _entries.add(_Entry.error('うまくいきませんでした。もう一度お試しください')));
+      return false;
     } finally {
       if (mounted) {
         setState(() => _busy = false);
         _scrollToEnd();
       }
     }
+  }
+
+  /// アプリで処理した結果を取り消して、同じ依頼を AI に任せる。
+  /// AI に任せられなかったら（通信・残りの不足など）、アプリで処理した結果に戻す。
+  Future<void> _redoWithAi(_Entry entry) async {
+    final request = entry.request;
+    if (request == null || entry.undone || _busy) return;
+    final store = ref.read(aiStoreProvider);
+    final actions = ref.read(calendarActionsProvider);
+    final restores = <Future<void> Function()>[];
+    ChangeSet? again;
+    Future<void> putBack() async {
+      try {
+        if (again != null) await actions.apply(again);
+        // 消したのと逆の順に戻す
+        for (final restore in restores.reversed) {
+          await restore();
+        }
+      } catch (e) {
+        debugPrint('アプリで処理した結果に戻せませんでした: $e');
+        showGlobalMessage(saveFailedMessage);
+      }
+    }
+
+    setState(() => _busy = true);
+    try {
+      // 前のやり取りは履歴からも消す（AI が「もう入れた」と思わないように）
+      await _linkIds(store);
+      for (final e in [request.sent, entry]) {
+        if (e.id case final id?) restores.add(await store.deleteMessage(id));
+      }
+      if (entry.inverse case final inverse?) {
+        again = await actions.apply(inverse);
+      }
+    } catch (e) {
+      debugPrint('AIでやり直せませんでした: $e');
+      await putBack();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showMessage(context, 'やり直せませんでした。通信を確かめて、もう一度お試しください');
+      return;
+    }
+    if (!mounted) return putBack();
+    final old = [
+      for (final e in _entries)
+        if (e == request.sent || e == entry) e,
+    ];
+    final at = _entries.indexOf(old.first);
+    setState(() {
+      _entries.removeWhere(old.contains);
+      _busy = false;
+    });
+    final before = {..._entries};
+    if (await _send(null, request)) return;
+    await putBack();
+    if (!mounted) return;
+    setState(() {
+      // 送り直した発言は消し、もとの発言と結果に戻す（エラーの表示は残す）
+      _entries.removeWhere((e) => e.role == 'user' && !before.contains(e));
+      _entries.insertAll(at.clamp(0, _entries.length), old);
+    });
+    _scrollToEnd();
   }
 
   /// AIが追加した予定の、ずらせる／ずらせないを切り替える。
@@ -513,6 +594,18 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                                       ? null
                                       : () => _delete(_entries[i]),
                                   onUndo: () => _undo(_entries[i]),
+                                  // やり直せるのは、いちばん新しい返事だけ（後ろのエラーの表示は数えない）
+                                  onRedo:
+                                      !_busy &&
+                                          _entries
+                                              .skip(i + 1)
+                                              .every(
+                                                (e) => e.role == 'error',
+                                              ) &&
+                                          _entries[i].request != null &&
+                                          !_entries[i].undone
+                                      ? () => _redoWithAi(_entries[i])
+                                      : null,
                                   onToggleKind: (n) =>
                                       _toggleKind(_entries[i], n),
                                 ),
@@ -657,6 +750,7 @@ class _Bubble extends StatelessWidget {
     required this.onCopy,
     required this.onDelete,
     required this.onUndo,
+    required this.onRedo,
     required this.onToggleKind,
   });
   final _Entry entry;
@@ -666,6 +760,9 @@ class _Bubble extends StatelessWidget {
   /// null なら、今は消せない。
   final VoidCallback? onDelete;
   final VoidCallback onUndo;
+
+  /// ［AIでやり直す］。null なら出さない。
+  final VoidCallback? onRedo;
   final ValueChanged<int> onToggleKind;
 
   List<PopupMenuEntry<VoidCallback>> _menuItems(BuildContext context) => [
@@ -805,6 +902,17 @@ class _Bubble extends StatelessWidget {
                     style: TextStyle(fontSize: 10.5, color: neo.subtle),
                   ),
                 ],
+                if (onRedo != null)
+                  TextButton.icon(
+                    key: const ValueKey('ai-redo'),
+                    onPressed: onRedo,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 15),
+                    label: const Text('AIでやり直す'),
+                  ),
               ],
             ),
           ),

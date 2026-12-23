@@ -88,6 +88,25 @@ export function cleanTitle(s: string): string {
     .trim();
 }
 
+/** 文の終わりの「（ておいて）ください・ほしい・お願いします」など */
+const ASK = "(?:(?:おいて|おいといて|おく)?(?:ください|下さい|くださいね|くれ|くれる|ほしい|欲しい|もらえる|お願い(?:します)?|頼む|です|ね|よ)?)";
+/** 「〜を入れて」「〜の予定を作っておいて」などの、頼む言葉 */
+const REQUEST = new RegExp(
+  `(?:(?:(?:という|っていう|って|の)?予定)?[をにも]?\\s*(?:予定に)?(?:入れて|いれて|入れといて|いれといて|追加して|追加しといて|登録して|登録しといて)${ASK}` +
+    `|(?:という|っていう|って|の)?予定を?\\s*(?:作って|つくって|組んで|立てて|設定して|取って|とって|確保して)${ASK}` +
+    `|を\\s*追加|[をに]?\\s*(?:入れる|やる|する|したい|やりたい|しておいて|しといて|して)${ASK}|\\s*(?:ください|下さい|お願い(?:します)?))[。．.！!\\s]*$`,
+);
+
+/**
+ * 依頼文から、頼む言葉（「〜の予定を入れておいて」など）を除いて、予定のタイトルにする。
+ * 頼む言葉が残ってしまうなら、うまく読めていないので null（AI に任せる。「〜を入れておいて」という名前の予定を作らない）
+ */
+export function requestTitle(s: string): string | null {
+  const title = cleanTitle(cleanTitle(s).replace(REQUEST, "").replace(/(?:という|っていう|の)予定$/, ""));
+  if (/(?:て|んで|いで|たい|くれ|頼む)$|入れて|いれて|おいて|しといて|ください|下さい|ほしい|欲しい|お願い/.test(title)) return null;
+  return title;
+}
+
 /**
  * 「45分買い物」「買い物 1時間」「1時間半 散歩」から長さとタイトルを読む。
  * 長さが読めなければ null（そのときは AI に頼む）
@@ -95,7 +114,8 @@ export function cleanTitle(s: string): string {
 export function parseInterrupt(text: string): { title: string; minutes: number } | null {
   const d = takeDuration(normalizeText(text));
   if (!d) return null;
-  return { title: cleanTitle(d.rest) || "割り込み", minutes: d.minutes };
+  const title = requestTitle(d.rest);
+  return title === null ? null : { title: title || "割り込み", minutes: d.minutes };
 }
 
 export function ceil15(d: Date): Date {

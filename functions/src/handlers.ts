@@ -80,6 +80,8 @@ export const chatInput = z.object({
   interruptPrefs: interruptSettings.optional(),
   aiMode: z.enum(["save", "normal", "boost", "max"]).default("save"),
   tone: z.enum(["soft", "stoic"]).default("soft"),
+  /** 「AIでやり直す」：節約モードでも、アプリでは処理せず必ず AI に任せる */
+  forceAi: z.boolean().default(false),
 });
 
 export type ChatResult = {
@@ -116,7 +118,7 @@ export async function handleChat(deps: Deps, data: unknown): Promise<ChatResult>
 
   // 節約モード：アプリで読める依頼は AI を使わずに処理する（使用量は減らない）
   let command: LocalCommand | null = null;
-  if (aiMode === "save") {
+  if (aiMode === "save" && !input.forceAi) {
     const i = interrupt ? parseInterrupt(message) : null;
     command = interrupt ? i && { kind: "interrupt", ...i } : parseCommand(message);
   }

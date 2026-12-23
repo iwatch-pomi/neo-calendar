@@ -67,6 +67,7 @@ class SlowAiService extends DemoAiService {
     required AiTone tone,
     AiInterrupt? interrupt,
     AiInterrupt prefs = const AiInterrupt(),
+    bool forceAi = false,
   }) async {
     final r = await super.chat(
       message: message,

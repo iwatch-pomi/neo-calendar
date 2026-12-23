@@ -47,6 +47,38 @@ describe("節約モード（AI を使わない処理）", () => {
     expect(parseCommand("1時間半の映画を明後日に入れて")).toEqual({ kind: "add", title: "映画", minutes: 90, day: 2 });
   });
 
+  it("頼む言葉を、予定の名前に入れない", () => {
+    const title = (s: string) => (parseCommand(s) as { title?: string } | null)?.title;
+    // 実際にあった例：「タイムズカー訴訟委任の予定を入れておいて」という名前になっていた
+    expect(parseCommand("今日の午後18時に、タイムズカー訴訟委任の予定を入れておいて。15分")).toEqual({
+      kind: "add",
+      title: "タイムズカー訴訟委任",
+      minutes: 15,
+      day: 0,
+      time: { h: 18, m: 0 },
+    });
+    for (const s of [
+      "会議1時間を入れておいてください",
+      "会議を1時間入れてほしい",
+      "明日15時に会議の予定を1時間入れてください",
+      "会議という予定を1時間追加しておいて",
+      "15時 会議の予定 1時間",
+      "会議の予定を1時間作っておいて",
+      "会議を1時間登録しておいてね",
+      "会議 1時間 お願いします",
+      "会議を1時間入れといて！",
+    ]) {
+      expect(title(s), s).toBe("会議");
+    }
+    // 名前の一部は消さない
+    expect(title("ユーザー登録 30分")).toBe("ユーザー登録");
+    expect(title("レポートを書く 1時間")).toBe("レポートを書く");
+    // うまく読めない頼み方は AI に任せる
+    for (const s of ["資料を作って1時間", "会議を1時間ねじこんでくれ", "先生に会いたい30分"]) expect(parseCommand(s), s).toBeNull();
+    expect(parseCommand("割り込み 電話を入れておいて 15分")).toEqual({ kind: "interrupt", title: "電話", minutes: 15 });
+    expect(parseCommand("割り込み30分")).toEqual({ kind: "interrupt", title: "割り込み", minutes: 30 });
+  });
+
   it("延長は、今のずらせる予定を延ばし、後ろのずらせる予定だけをずらす", async () => {
     const cal = new RecordingCalendar(
       source([block("作業", "09:00", "10:00"), block("会議", "13:00", "14:00", { kind: "fixed" }), block("後", "10:00", "11:00")]),

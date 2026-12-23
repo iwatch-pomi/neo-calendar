@@ -1,4 +1,4 @@
-import { applyInterrupt, ceil15, cleanTitle, interruptReply, normalizeText, plainWarning, takeDuration, type InterruptSettings } from "./interrupt";
+import { applyInterrupt, ceil15, interruptReply, normalizeText, plainWarning, requestTitle, takeDuration, type InterruptSettings } from "./interrupt";
 import type { Theme } from "./theme";
 import type { RecordingCalendar } from "./calendar";
 import { freeSlots, overlapping, planShift } from "./slots";
@@ -35,7 +35,8 @@ export function parseCommand(text: string): LocalCommand | null {
   // 「割り込み30分」「割り込み 電話 15分」
   if (/^割り込み/.test(s)) {
     const d = takeDuration(s);
-    return d ? { kind: "interrupt", title: cleanTitle(d.rest) || "割り込み", minutes: d.minutes } : null;
+    const title = d && requestTitle(d.rest);
+    return d && title !== null ? { kind: "interrupt", title: title || "割り込み", minutes: d.minutes } : null;
   }
 
   return parseAdd(s);
@@ -85,9 +86,7 @@ function parseAdd(s: string): LocalCommand | null {
   if (!d) return null;
   // 長さが2つ以上ある（予定が2つ以上ある）なら AI に任せる
   if (takeDuration(d.rest)) return null;
-  const title = cleanTitle(
-    d.rest.replace(/(?:を|の)?\s*(?:予定に)?(?:入れて|いれて|入れといて|追加して|追加|入れる|やる|する|したい|やりたい|ください|下さい|お願い(?:します)?|して)+[。！!\s]*$/, ""),
-  );
+  const title = requestTitle(d.rest);
   if (!title || title.length > 40 || /\d/.test(title)) return null;
   return { kind: "add", title, minutes: d.minutes, day, ...(time ? { time } : {}) };
 }

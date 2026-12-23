@@ -29,12 +29,14 @@ abstract class AiService {
   Future<AiStatus> refreshPlan();
 
   /// AIチャット。変更は返すだけで、反映はアプリが行う。
+  /// [forceAi] なら、節約モードで読める依頼も必ず AI に任せる（［AIでやり直す］）。
   Future<AiChatResult> chat({
     required String message,
     required AiMode mode,
     required AiTone tone,
     AiInterrupt? interrupt,
     AiInterrupt prefs = const AiInterrupt(),
+    bool forceAi = false,
   });
 
   /// AIで更新：その日の AI のおすすめを作る（サーバーが保存もする）。
@@ -101,6 +103,7 @@ class CloudAiService implements AiService {
     required AiTone tone,
     AiInterrupt? interrupt,
     AiInterrupt prefs = const AiInterrupt(),
+    bool forceAi = false,
   }) async => AiChatResult.fromJson(
     await _call('aiChat', {
       'message': message,
@@ -109,6 +112,7 @@ class CloudAiService implements AiService {
       'tone': tone.name,
       'interrupt': ?interrupt?.toJson(),
       'interruptPrefs': prefs.toJson(),
+      if (forceAi) 'forceAi': true,
     }),
   );
 
@@ -189,6 +193,7 @@ class DemoAiService implements AiService {
     required AiTone tone,
     AiInterrupt? interrupt,
     AiInterrupt prefs = const AiInterrupt(),
+    bool forceAi = false,
   }) async {
     _requirePlan();
     final stoic = tone == AiTone.stoic;

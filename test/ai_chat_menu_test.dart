@@ -27,6 +27,10 @@ class _FlakyAi extends DemoAiService {
 
   bool failNext = false;
 
+  /// アプリで処理した（AI を使わない）ことにする。[forceAi] のときはふつうの返事。
+  bool local = false;
+  final forced = <bool>[];
+
   /// 次の返事で追加する、毎日の予定の数（0 ならふつうの返事）。
   int daily = 0;
 
@@ -37,10 +41,36 @@ class _FlakyAi extends DemoAiService {
     required AiTone tone,
     AiInterrupt? interrupt,
     AiInterrupt prefs = const AiInterrupt(),
+    bool forceAi = false,
   }) async {
+    forced.add(forceAi);
     if (failNext) {
       failNext = false;
       throw const AiException('通信できませんでした');
+    }
+    if (local && !forceAi) {
+      final b = Block(
+        id: 'local${forced.length}',
+        title: '変な名前',
+        start: DateTime(2026, 12, 1, 18),
+        end: DateTime(2026, 12, 1, 18, 15),
+        kind: BlockKind.flex,
+        addonId: aiAddonId,
+      );
+      store.addExchange(message, '「変な名前」を入れました。');
+      return AiChatResult(
+        reply: '「変な名前」を入れました。',
+        changes: ChangeSet(upsertBlocks: [b]),
+        items: [
+          AiChangeItem(
+            kind: 'create',
+            title: b.title,
+            start: b.start,
+            end: b.end,
+          ),
+        ],
+        local: true,
+      );
     }
     if (daily > 0) {
       final blocks = [
@@ -160,6 +190,66 @@ void main() {
       DateTime(2026, 12, 1),
       DateTime(2026, 12, 2),
     )).where((b) => b.addonId == aiAddonId).length;
+
+    Future<List<String>> titles() async => [
+      for (final b in await repo.getBlocks(
+        DateTime(2026, 12, 1),
+        DateTime(2026, 12, 2),
+      ))
+        if (b.addonId == aiAddonId) b.title,
+    ];
+
+    testWidgets('アプリで処理した結果は、［AIでやり直す］で取り消して AI に任せられる', (tester) async {
+      await pumpChat(tester);
+      ai.local = true;
+      await send(tester, '論文を読む60分');
+      expect(await titles(), ['変な名前']);
+      expect(find.byKey(const ValueKey('ai-redo')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('ai-redo')));
+      await tester.pumpAndSettle();
+      expect(ai.forced, [false, true]);
+      expect(await titles(), ['論文を読む']);
+      // 前のやり取りは、画面からも履歴からも消える。AI の返事にはボタンを出さない
+      expect(find.textContaining('変な名前'), findsNothing);
+      expect(find.text('論文を読む60分'), findsOneWidget);
+      expect(store.messages, hasLength(2));
+      expect(store.messages.last.content, contains('論文を読む'));
+      expect(find.byKey(const ValueKey('ai-redo')), findsNothing);
+    });
+
+    testWidgets('AIでやり直せなかったら、アプリで処理した結果に戻す', (tester) async {
+      await pumpChat(tester);
+      ai.local = true;
+      await send(tester, '論文を読む60分');
+      ai.failNext = true;
+      await tester.tap(find.byKey(const ValueKey('ai-redo')));
+      await tester.pumpAndSettle();
+      expect(await titles(), ['変な名前']);
+      expect(find.text('通信できませんでした'), findsOneWidget);
+      expect(find.text('論文を読む60分'), findsOneWidget);
+      expect(find.text('「変な名前」を入れました。'), findsOneWidget);
+      expect(store.messages.map((m) => m.content), [
+        '論文を読む60分',
+        '「変な名前」を入れました。',
+      ]);
+      expect(find.byKey(const ValueKey('ai-redo')), findsOneWidget);
+      // カードの［元に戻す］も、そのまま使える
+      await tester.tap(find.text('元に戻す'));
+      await tester.pumpAndSettle();
+      expect(await titles(), isEmpty);
+    });
+
+    testWidgets('やり直しは、いちばん新しい返事だけ。元に戻したあとは出さない', (tester) async {
+      await pumpChat(tester);
+      ai.local = true;
+      await send(tester, '一つ目30分');
+      await send(tester, '二つ目30分');
+      expect(find.byKey(const ValueKey('ai-redo')), findsOneWidget);
+      await tester.tap(find.text('元に戻す').last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ai-redo')), findsNothing);
+    });
 
     testWidgets('毎日の予定をたくさん入れたら、カードは畳んで出し、まとめて元に戻せる', (tester) async {
       await pumpChat(tester);

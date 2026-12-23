@@ -59,6 +59,13 @@ describe("aiChat", () => {
     expect(r.usage.remainingPercent).toBe(100);
   });
 
+  it("「AIでやり直す」なら、節約モードで読める依頼も AI に任せる", async () => {
+    create.mockResolvedValueOnce(text("延長しました。"));
+    const r = await handleChat(deps("plus", [block("作業", "08:30", "09:30")]), { message: "30分延長", tz, aiMode: "save", forceAi: true });
+    expect(r.local).toBe(false);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it("AI が ToDo を予定に入れ、変更をアプリに返す（費用を記録する）", async () => {
     create
       .mockResolvedValueOnce(toolUse("get_schedule", { from: date, to: date }))
