@@ -4,7 +4,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import * as functionsV1 from "firebase-functions/v1";
 import { defineSecret } from "firebase-functions/params";
 import { HttpsError, onCall, onRequest, type CallableRequest, type FunctionsErrorCode } from "firebase-functions/v2/https";
-import { currentPlan, refreshPlan, userIdsFromEvent, verifyWebhookAuth } from "./billing";
+import { currentPlan, deleteSubscriber, refreshPlan, userIdsFromEvent, verifyWebhookAuth } from "./billing";
 import { cleanupUser } from "./cleanup";
 import { rateLimit } from "./guards";
 import { describeError, handleBrief, handleChat, handleQuote, handleStatus, type Deps } from "./handlers";
@@ -131,11 +131,12 @@ export const revenuecatWebhook = onRequest(
 export const aiCleanupOnDelete = functionsV1
   .region(REGION)
   // 予定がとても多い人でも、途中で打ち切られないように長めにする
-  .runWith({ timeoutSeconds: 300 })
+  .runWith({ timeoutSeconds: 300, secrets: [REVENUECAT_SECRET_KEY] })
   .auth.user()
   .onDelete(async (user) => {
     const uid = user.uid;
     await cleanupUser([
+      { name: "revenuecat", run: () => deleteSubscriber(uid, { apiKey: REVENUECAT_SECRET_KEY.value() }) },
       { name: "aiAccounts", run: () => store.deleteAccount(uid) },
       { name: "users", run: () => db.recursiveDelete(db.collection("users").doc(uid)) },
       {

@@ -7,6 +7,7 @@ import { MODELS, modelFor, modelLabel } from "./claude";
 import { parseCommand, runCommand, type LocalCommand } from "./commands";
 import { HISTORY_LIMIT, compactHistory } from "./context-window";
 import { AiPausedError, RateLimitError, rateLimit } from "./guards";
+import { PlanUnknownError } from "./billing";
 import { interruptInstruction, interruptLabel, parseInterrupt } from "./interrupt";
 import type { Usage } from "./limits";
 import { BRIEF_LEVELS, PLANS, allowedMode, hasAi, type Plan } from "./plans";
@@ -292,6 +293,7 @@ export async function handleStatus(deps: Deps): Promise<StatusResult> {
 /** 画面に出すエラーの理由（index.ts で HttpsError に変える） */
 export function describeError(err: unknown): { code: string; message: string; details?: Record<string, unknown> } | null {
   if (err instanceof HandlerError) return { code: err.code, message: err.message, details: err.details };
+  if (err instanceof PlanUnknownError) return { code: "unavailable", message: err.message, details: { reason: "plan_unknown" } };
   if (err instanceof BudgetExceededError) return { code: "resource-exhausted", message: err.message, details: { reason: "budget", usage: err.usage } };
   if (err instanceof RateLimitError) return { code: "resource-exhausted", message: err.message, details: { reason: "rate" } };
   if (err instanceof AiBusyError) return { code: "aborted", message: err.message, details: { reason: "busy" } };

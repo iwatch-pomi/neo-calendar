@@ -149,7 +149,7 @@ class _GoogleCalendarScreenState extends ConsumerState<GoogleCalendarScreen> {
           connected: config.connected,
           failed: status.hasError && !status.hasValue,
           busy: _busy,
-          onRetry: () => ref.invalidate(aiStatusProvider),
+          onRetry: () => ref.read(aiStatusNotifierProvider).recheck(),
           onDisconnect: () => _confirmDisconnect(controller),
         ),
       );

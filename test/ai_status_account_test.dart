@@ -60,7 +60,7 @@ void main() {
       uid = next;
       users.add(next == null ? null : AppUser(uid: next));
       await pumpEventQueue();
-      return (await container.read(aiStatusProvider.future)).plan;
+      return (await container.read(aiStatusNotifierProvider).load()).plan;
     }
 
     // 有料プランのアカウント
@@ -72,7 +72,7 @@ void main() {
     final calls = service.statusCalls;
     users.add(const AppUser(uid: 'new', email: 'x@example.com'));
     await pumpEventQueue();
-    await container.read(aiStatusProvider.future);
+    await container.read(aiStatusNotifierProvider).load();
     expect(service.statusCalls, calls);
   });
 }

@@ -424,8 +424,8 @@ void main() {
     /// デモの AI サービスのプランを変える（Googleカレンダー連携はミニ以上）。
     Future<void> setPlan(AiPlan plan) async {
       container.read(demoAiServiceProvider).plan = plan;
-      container.invalidate(aiStatusProvider);
-      await container.read(aiStatusProvider.future);
+      container.read(aiStatusNotifierProvider).recheck();
+      await container.read(aiStatusNotifierProvider).load();
     }
 
     setUp(() async {
@@ -981,8 +981,8 @@ void main() {
       await container.read(addonConfigProvider.future);
       await container.read(addonEnabledProvider.future);
       container.read(demoAiServiceProvider).plan = AiPlan.mini;
-      container.invalidate(aiStatusProvider);
-      await container.read(aiStatusProvider.future);
+      container.read(aiStatusNotifierProvider).recheck();
+      await container.read(aiStatusNotifierProvider).load();
     });
 
     tearDown(() => container.dispose());

@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
 import '../addons/ai/ai_paywall.dart';
+import '../addons/ai/billing_service.dart';
 import '../auth/auth_service.dart';
 import '../import/import_screen.dart';
 import '../notifications/notification_settings.dart';
@@ -203,6 +204,8 @@ Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
   final auth = ref.read(authServiceProvider);
   final repo = ref.read(repositoryProvider);
   final messenger = ScaffoldMessenger.of(context);
+  final prefs = ref.read(sharedPreferencesProvider);
+  final uid = ref.read(currentUserProvider).value?.uid;
 
   final ok = await showDialog<bool>(
     context: context,
@@ -271,6 +274,7 @@ Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
       deleteData: repo.deleteAllUserData,
       password: password,
     );
+    if (uid != null) await PurchaseOwner.forget(prefs, uid);
     navigator.pop();
     messenger.showSnackBar(const SnackBar(content: Text('アカウントを削除しました')));
   } catch (e) {

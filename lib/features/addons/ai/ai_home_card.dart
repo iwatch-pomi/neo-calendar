@@ -72,14 +72,14 @@ class _AiHomeCardState extends ConsumerState<AiHomeCard> {
           .read(aiServiceProvider)
           .brief(day: widget.day, tone: tone);
       if (!mounted) return;
-      ref.read(aiStatusProvider.notifier).setBriefsLeft(brief.briefsLeft);
-      ref.invalidate(aiStatusProvider);
+      ref.read(aiStatusNotifierProvider).setBriefsLeft(brief.briefsLeft);
+      ref.read(aiStatusNotifierProvider).recheck();
       setState(() => _open = true);
     } on AiException catch (e) {
       if (!mounted) return;
       showMessage(context, e.message);
       if (e.needsPlan) {
-        ref.invalidate(aiStatusProvider);
+        ref.read(aiStatusNotifierProvider).recheck();
         await openPaywall(context);
       }
     } catch (e) {

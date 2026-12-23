@@ -202,7 +202,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     // （閉じたあとは ref を使えないので、先に取っておく）
     final service = ref.read(aiServiceProvider);
     final actions = ref.read(calendarActionsProvider);
-    final notifier = ref.read(aiStatusProvider.notifier);
+    final notifier = ref.read(aiStatusNotifierProvider);
     final sent = _Entry.user(interrupt ? '⚡割り込み：$message' : message);
     setState(() {
       _busy = true;
@@ -272,7 +272,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       if (!mounted) return;
       setState(() => _entries.add(_Entry.error(e.message)));
       // サーバーが「プランなし」と言ったら、アプリが覚えているプランも読み直す
-      if (e.needsPlan || e.reason == 'budget') ref.invalidate(aiStatusProvider);
+      if (e.needsPlan || e.reason == 'budget') {
+        ref.read(aiStatusNotifierProvider).recheck();
+      }
       if (e.needsPlan) await openPaywall(context);
     } catch (e) {
       debugPrint('AIの返事を反映できませんでした: $e');
@@ -485,7 +487,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       body: !_loaded || status.isLoading
           ? const Center(child: CircularProgressIndicator())
           : !plan.hasAi
-          ? _Locked(plan: plan, onRetry: () => ref.invalidate(aiStatusProvider))
+          ? _Locked(
+              plan: plan,
+              unknown: status.hasError && !status.hasValue,
+              onRetry: () => ref.read(aiStatusNotifierProvider).recheck(),
+            )
           : Column(
               children: [
                 Expanded(
@@ -529,8 +535,15 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
 }
 
 class _Locked extends StatelessWidget {
-  const _Locked({required this.plan, required this.onRetry});
+  const _Locked({
+    required this.plan,
+    required this.unknown,
+    required this.onRetry,
+  });
   final AiPlan plan;
+
+  /// プランを確認できなかった（未加入とは限らない）。
+  final bool unknown;
   final VoidCallback onRetry;
 
   @override
@@ -542,7 +555,11 @@ class _Locked extends StatelessWidget {
         Icon(Icons.auto_awesome_rounded, size: 48, color: neo.primary),
         const SizedBox(height: 12),
         Text(
-          plan.isPaid ? 'AIアシスタントはライト以上で使えます' : 'AIアシスタントは有料プランで使えます',
+          unknown
+              ? 'プランを確認できませんでした'
+              : plan.isPaid
+              ? 'AIアシスタントはライト以上で使えます'
+              : 'AIアシスタントは有料プランで使えます',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 17,
@@ -552,20 +569,23 @@ class _Locked extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          '「明日 資料作成2時間」「今日の残りを組み直して」のように'
-          '話しかけるだけで、AIが予定を組み立てます。ずらせない予定は動かしません。',
+          unknown
+              ? planUnknownMessage
+              : '「明日 資料作成2時間」「今日の残りを組み直して」のように'
+                    '話しかけるだけで、AIが予定を組み立てます。ずらせない予定は動かしません。',
           textAlign: TextAlign.center,
           style: TextStyle(color: neo.subtle, height: 1.6, fontSize: 13),
         ),
         const SizedBox(height: 20),
-        FilledButton(
-          key: const ValueKey('ai-open-paywall'),
-          onPressed: () => openPaywall(context),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('プランを見る'),
+        if (!unknown)
+          FilledButton(
+            key: const ValueKey('ai-open-paywall'),
+            onPressed: () => openPaywall(context),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('プランを見る'),
+            ),
           ),
-        ),
         TextButton(onPressed: onRetry, child: const Text('プランを確認し直す')),
       ],
     );

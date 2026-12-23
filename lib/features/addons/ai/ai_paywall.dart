@@ -1,12 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/app_platform.dart';
 import '../../../core/env.dart';
 import '../../../core/open_url.dart';
+import '../../../core/settings.dart';
 import '../../../core/theme.dart';
 import '../../../core/undo.dart';
 import '../../../core/widgets.dart';
+import '../../../data/providers.dart';
 import 'ai_models.dart';
 import 'ai_providers.dart';
 import 'ai_training_note.dart';
@@ -70,7 +73,7 @@ Future<void> openPaywall(BuildContext context, {AiPlan? initial}) async {
   );
   if (container.read(aiStatusProvider).value?.plan != before) return;
   try {
-    await container.read(aiStatusProvider.notifier).refreshPlan();
+    await container.read(aiStatusNotifierProvider).refreshPlan();
   } catch (_) {
     // 通信できなければ、今までのプランのまま
   }
@@ -92,6 +95,11 @@ Future<AiStatus> refreshPlanUntil(
   }
   return status;
 }
+
+/// サーバーでプランを確かめられなかったとき（購入が消えたわけではないと伝える）。
+const planUnknownMessage =
+    '加入しているプランを確認できませんでした。加入が取り消されたという意味ではありません。'
+    '通信できるところで、もう一度お試しください。';
 
 final _offersProvider = FutureProvider.autoDispose<List<PlanOffer>>(
   (ref) => ref.read(billingServiceProvider).offers(),
@@ -119,11 +127,23 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
     AiPlan? want,
     int tries = 1,
   }) async {
-    final notifier = ref.read(aiStatusProvider.notifier);
+    final notifier = ref.read(aiStatusNotifierProvider);
+    final prefs = ref.read(sharedPreferencesProvider);
+    final user = ref.read(currentUserProvider).value;
+    final purchasable = ref.read(billingServiceProvider).canPurchase;
+    if (purchasable && !await _confirmAccount(prefs, user?.uid)) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       await action();
       final status = await refreshPlanUntil(notifier, want: want, tries: tries);
+      if (purchasable && user != null) {
+        if (status.plan.isPaid) {
+          await PurchaseOwner.save(prefs, uid: user.uid, email: user.email);
+        } else {
+          await PurchaseOwner.forget(prefs, user.uid);
+        }
+      }
       if (!mounted) return;
       if (want != null && status.plan.index > want.index) {
         // 下のプランへの変更は、次の更新日から（それまでは今のプランを使える）
@@ -139,7 +159,12 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
         showMessage(context, done);
       }
     } on BillingException catch (e) {
-      if (mounted && !e.cancelled) showMessage(context, e.message);
+      if (!mounted || e.cancelled) return;
+      if (e.otherAccount) {
+        await _explain(e.message);
+      } else {
+        showMessage(context, e.message);
+      }
     } on AiException catch (e) {
       if (mounted) showMessage(context, e.message);
     } catch (e) {
@@ -152,11 +177,59 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
     }
   }
 
+  /// この端末で、ラボカレの別のアカウントで加入しているときは、続ける前に確かめる。
+  Future<bool> _confirmAccount(SharedPreferences? prefs, String? uid) async {
+    final owner = PurchaseOwner.read(prefs);
+    if (owner == null || owner.uid == uid) return true;
+    final who = owner.label.isEmpty ? '' : '（${owner.label}）';
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('別のアカウントで加入しています'),
+        content: Text(
+          'この端末では、ラボカレの別のアカウント$whoで有料プランに加入しました。\n\n'
+          '有料プランは、加入したときのアカウントで使えます。'
+          '使うには、設定からサインアウトして、そのアカウントでサインインし直してください。',
+          style: const TextStyle(height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('このまま続ける'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('やめる'),
+          ),
+        ],
+      ),
+    );
+    return go == true;
+  }
+
+  Future<void> _explain(String message) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('別のアカウントで使われています'),
+      content: Text(message, style: const TextStyle(height: 1.6)),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('閉じる'),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
     final offers = ref.watch(_offersProvider);
-    final current = ref.watch(aiStatusProvider).value?.plan ?? AiPlan.none;
+    final status = ref.watch(aiStatusProvider);
+    // 今のプランが分からないうちは、購入させない（加入済みの人が、もう一度買わないように）
+    final known = status.hasValue;
+    final email = ref.watch(currentUserProvider).value?.email;
+    final current = status.value?.plan ?? AiPlan.none;
     final billing = ref.read(billingServiceProvider);
 
     final list = offers.value ?? const <PlanOffer>[];
@@ -172,6 +245,32 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
             'ライトでは、話しかけるだけで AI が予定を組み立て・ずらし・振り返ります。',
             style: TextStyle(color: neo.subtle, height: 1.6, fontSize: 13),
           ),
+          const SizedBox(height: 8),
+          Text(
+            '有料プランは、今サインインしているアカウント${email == null ? '' : '（$email）'}に付きます。'
+            'Web 版やほかの端末でも、同じアカウントでサインインすると使えます。',
+            key: const ValueKey('paywall-account'),
+            style: TextStyle(color: neo.ink, height: 1.6, fontSize: 13),
+          ),
+          if (!known && status.hasError)
+            NeoCard(
+              key: const ValueKey('paywall-unknown'),
+              margin: const EdgeInsets.only(top: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    planUnknownMessage,
+                    style: TextStyle(color: neo.ink, height: 1.6, fontSize: 13),
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        ref.read(aiStatusNotifierProvider).recheck(),
+                    child: const Text('もう一度確かめる'),
+                  ),
+                ],
+              ),
+            ),
           const SizedBox(height: 12),
           if (offers.isLoading)
             const Padding(
@@ -213,7 +312,11 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
           ] else ...[
             FilledButton(
               key: const ValueKey('ai-purchase'),
-              onPressed: _busy || selected == null || selected.plan == current
+              onPressed:
+                  _busy ||
+                      !known ||
+                      selected == null ||
+                      selected.plan == current
                   ? null
                   : () => _run(
                       () => billing.purchase(selected),

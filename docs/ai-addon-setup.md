@@ -155,7 +155,12 @@ AI_DAILY_LIMIT_USD=50
 5. **API keys**：
    - **公開 API キー**（`appl_` で始まる）→ Codemagic の環境変数 `REVENUECAT_IOS_API_KEY`（グループ `neocalendar`）。これは秘密の鍵ではありません。
    - **シークレット API キー**（バージョン v1）→ 手順4の `REVENUECAT_SECRET_KEY`。
-6. **Integrations → Webhooks**：
+6. **Project settings → General → Restore behavior** を **「Transfer if there are no active subscriptions」** にする（**公開前に必ず**）。
+   - 初めの設定（Transfer to new App User ID）のままだと、同じ iPhone でラボカレの別のアカウントに切り替えて「購入を復元」や購入をしたとき、
+     加入中のプランがそちらへ移り、**元のアカウントでは（Web 版でも）使えなくなります**。
+   - 「Keep with original App User ID」にはしません。解約したあと別のアカウントで加入し直した人が、請求だけされて使えないことがあるためです。
+   - アカウントを削除した人は、サーバー（`aiCleanupOnDelete`）が RevenueCat のユーザーも消すので、作り直したアカウントで「購入を復元」できます。
+7. **Integrations → Webhooks**：
    - URL：手順5の `revenuecatWebhook` の URL
    - Authorization header value：手順4の `REVENUECAT_WEBHOOK_AUTH` と同じ値
 
@@ -177,6 +182,9 @@ AI_DAILY_LIMIT_USD=50
 4. 審査メモに「AIアシスタントと Googleカレンダー連携はアドオン画面でオンにし、サンドボックスで購入して確認できます」と書く。
 
 ## 9. 確かめる
+
+> TestFlight の定期購入は、プランの期間に関係なく **1日ごとに更新され、6回まで**で自動更新が止まります（Apple の決まり）。
+> 1週間ほどで未加入に戻るのは正常です。本番では1か月ごとに更新されます。
 
 1. Codemagic でビルドし、TestFlight で iPhone に入れる。
 2. iPhone の「設定」→ App Store → **サンドボックスアカウント** でテスト用の Apple ID にサインインしておく。
@@ -207,3 +215,10 @@ AI をもっと使いたいという要望が出てきたら、もとのスタ�
    必要なら `modes` に `max` を入れて最大モードも使えるようにする。値段は `npm test` の「赤字にならない」テストで確かめる。
 2. アプリの `AiPlan`（`lib/features/addons/ai/ai_models.dart`）に `pro` を足し、最大モードを入れるなら `AiMode.offered` にも足す。
 3. App Store Connect に `neocalendar_ai_pro_monthly` を作り、グループのいちばん上に置く。RevenueCat にエンタイトルメント `pro` と、Offering のパッケージを足す。
+
+### 購入が消えないことの確認（公開前に）
+
+1. アカウント A で加入する → Web 版に A でサインインし、有料機能を使えること。
+2. アプリをサインアウトし、アカウント B でサインインする → 未加入と出ること。「購入を復元」を押すと、別のアカウントで加入していると知らせること。
+3. 「このまま続ける」を押しても移らないこと（「別のアカウントで使われています」と出る）。
+4. A に戻す → アプリでも Web 版でも、加入中のままであること。

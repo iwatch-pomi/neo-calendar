@@ -40,7 +40,7 @@ final billingServiceProvider = Provider<BillingService>((ref) {
     return DemoBillingService(
       onPurchased: (plan) {
         ref.read(demoAiServiceProvider).plan = plan;
-        ref.invalidate(aiStatusProvider);
+        ref.read(aiStatusNotifierProvider).recheck();
       },
     );
   }
@@ -56,22 +56,29 @@ final billingServiceProvider = Provider<BillingService>((ref) {
   );
 });
 
-/// 今のプランと AI の残り。AI を使うたびに、返ってきた残りで更新する。
-/// サインインしているアカウントが変わったら（サインアウト・アカウント削除のあとの別アカウントなど）、
-/// 前のアカウントのプランを使わず、サーバーに聞き直す。
+/// アカウント（[uid]）の、今のプランと AI の残り。AI を使うたびに、返ってきた残りで更新する。
+///
+/// アカウントごとに別々に持つ。1つにまとめると、切り替えた直後にサーバーに聞けなかったとき、
+/// 前のアカウントの「未加入」や「加入中」が残って見えてしまう。
 class AiStatusNotifier extends AsyncNotifier<AiStatus> {
+  AiStatusNotifier(this.uid);
+  final String? uid;
+
   @override
-  Future<AiStatus> build() {
-    ref.watch(currentUserProvider.select((u) => u.value?.uid));
-    return ref.watch(aiServiceProvider).status();
-  }
+  Future<AiStatus> build() => ref.watch(aiServiceProvider).status();
+
+  /// サーバーの返事は、今サインインしているアカウントのもの。
+  bool get _current =>
+      ref.mounted && ref.read(currentUserProvider).value?.uid == uid;
 
   void setUsage(AiUsage usage) {
+    if (!_current) return;
     final s = state.value;
     if (s != null) state = AsyncData(s.copyWith(usage: usage));
   }
 
   void setBriefsLeft(int? left) {
+    if (!_current) return;
     final s = state.value;
     if (s != null && left != null) {
       state = AsyncData(s.copyWith(briefsLeft: left));
@@ -81,13 +88,34 @@ class AiStatusNotifier extends AsyncNotifier<AiStatus> {
   /// 購入・復元の直後に、サーバーでプランを読み直す。
   Future<AiStatus> refreshPlan() async {
     final s = await ref.read(aiServiceProvider).refreshPlan();
-    state = AsyncData(s);
+    // 待っているあいだにアカウントが変わったら、画面には反映しない
+    if (_current) state = AsyncData(s);
     return s;
+  }
+
+  /// 今のプラン（読み込み中なら待つ）。
+  Future<AiStatus> load() => future;
+
+  /// サーバーに聞き直す。
+  void recheck() {
+    if (ref.mounted) ref.invalidateSelf();
   }
 }
 
-final aiStatusProvider = AsyncNotifierProvider<AiStatusNotifier, AiStatus>(
-  AiStatusNotifier.new,
+final _aiStatusByUser = AsyncNotifierProvider.autoDispose
+    .family<AiStatusNotifier, AiStatus, String?>(AiStatusNotifier.new);
+
+String? _watchUid(Ref ref) =>
+    ref.watch(currentUserProvider.select((u) => u.value?.uid));
+
+/// 今サインインしているアカウントの、プランと AI の残り。
+final aiStatusProvider = Provider<AsyncValue<AiStatus>>(
+  (ref) => ref.watch(_aiStatusByUser(_watchUid(ref))),
+);
+
+/// [aiStatusProvider] を読み直す・書き換えるための入口。
+final aiStatusNotifierProvider = Provider<AiStatusNotifier>(
+  (ref) => ref.watch(_aiStatusByUser(_watchUid(ref)).notifier),
 );
 
 /// クイックボタンの初期値。

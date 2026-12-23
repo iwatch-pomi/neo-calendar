@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/app_platform.dart';
 import 'ai_models.dart';
@@ -18,11 +19,18 @@ class PlanOffer {
 }
 
 class BillingException implements Exception {
-  const BillingException(this.message, {this.cancelled = false});
+  const BillingException(
+    this.message, {
+    this.cancelled = false,
+    this.otherAccount = false,
+  });
   final String message;
 
   /// ユーザーが購入の画面を閉じた（エラーとして出さない）。
   final bool cancelled;
+
+  /// この端末の購入が、ラボカレの別のアカウントで使われている（長い説明なので、ダイアログで出す）。
+  final bool otherAccount;
 
   @override
   String toString() => message;
@@ -42,6 +50,57 @@ abstract class BillingService {
 
   /// この端末で購入できるか（Web 版では購入できない）。
   bool get canPurchase => true;
+}
+
+/// 購入が、ラボカレの別のアカウントに付いているときの説明。
+const otherAccountMessage =
+    'この端末のストアのアカウントで加入した有料プランは、ラボカレの別のアカウントで使われています。\n\n'
+    '加入したときのアカウントでサインインし直すと、そのまま使えます。'
+    '「Appleでサインイン」「Googleでサインイン」「メールアドレス」は、別々のアカウントになることがあります。';
+
+/// この端末で最後に有料プランに加入した、ラボカレのアカウント（端末の中だけに保存する）。
+///
+/// ストアの購入は Apple ID・Google アカウントに1つなので、同じ端末で別のラボカレのアカウントに
+/// 切り替えて購入・復元すると、混乱や二重の加入のもとになる。その前に知らせるために覚えておく。
+class PurchaseOwner {
+  const PurchaseOwner({required this.uid, required this.label});
+  final String uid;
+
+  /// 画面に出す名前（メールアドレスの一部を伏せたもの）。
+  final String label;
+
+  static const _uidKey = 'billing.ownerUid';
+  static const _labelKey = 'billing.ownerLabel';
+
+  static PurchaseOwner? read(SharedPreferences? prefs) {
+    final uid = prefs?.getString(_uidKey);
+    if (uid == null || uid.isEmpty) return null;
+    return PurchaseOwner(uid: uid, label: prefs?.getString(_labelKey) ?? '');
+  }
+
+  static Future<void> save(
+    SharedPreferences? prefs, {
+    required String uid,
+    String? email,
+  }) async {
+    await prefs?.setString(_uidKey, uid);
+    await prefs?.setString(_labelKey, maskEmail(email));
+  }
+
+  /// [uid] のものなら忘れる（加入が終わった・アカウントを消した）。
+  static Future<void> forget(SharedPreferences? prefs, String uid) async {
+    if (read(prefs)?.uid != uid) return;
+    await prefs?.remove(_uidKey);
+    await prefs?.remove(_labelKey);
+  }
+}
+
+/// 「taro@example.com」→「ta***@example.com」。
+String maskEmail(String? email) {
+  final at = email?.lastIndexOf('@') ?? -1;
+  if (email == null || at <= 0) return '';
+  final keep = at <= 2 ? 1 : 2;
+  return '${email.substring(0, keep)}***${email.substring(at)}';
 }
 
 /// RevenueCat のパッケージから、プランを決める。
@@ -107,6 +166,12 @@ class RevenueCatBillingService implements BillingService {
   final String uid;
   static String? _configuredFor;
 
+  static const _usedByOther = {
+    PurchasesErrorCode.receiptAlreadyInUseError,
+    PurchasesErrorCode.receiptInUseByOtherSubscriberError,
+    PurchasesErrorCode.purchaseBelongsToOtherUser,
+  };
+
   @override
   bool get canPurchase => true;
 
@@ -114,6 +179,8 @@ class RevenueCatBillingService implements BillingService {
     if (apiKey.isEmpty) {
       throw const BillingException('購入の設定がまだ済んでいません');
     }
+    // だれの購入か決まらないまま買うと、アカウントに付かない購入になってしまう
+    if (uid.isEmpty) throw const BillingException('サインインし直してください');
     if (_configuredFor == uid) return;
     if (await Purchases.isConfigured) {
       await Purchases.logIn(uid);
@@ -139,10 +206,13 @@ class RevenueCatBillingService implements BillingService {
         PurchasesErrorCode.purchaseNotAllowedError =>
           'この端末では購入できません（スクリーンタイムなどの設定をご確認ください）',
         PurchasesErrorCode.paymentPendingError => '支払いの承認待ちです。承認されると使えるようになります',
+        PurchasesErrorCode.receiptAlreadyInUseError ||
+        PurchasesErrorCode.receiptInUseByOtherSubscriberError ||
+        PurchasesErrorCode.purchaseBelongsToOtherUser => otherAccountMessage,
         PurchasesErrorCode.productAlreadyPurchasedError =>
           'すでに購入済みです。「購入を復元」をお試しください',
         _ => '購入できませんでした（${e.message ?? code.name}）',
-      });
+      }, otherAccount: _usedByOther.contains(code));
     }
   }
 

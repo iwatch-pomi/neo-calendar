@@ -27,7 +27,7 @@ Future<bool> setAddonOn(
   if (required != null) {
     AiPlan plan;
     try {
-      plan = (await ref.read(aiStatusProvider.future)).plan;
+      plan = (await ref.read(aiStatusNotifierProvider).load()).plan;
     } catch (_) {
       if (context.mounted) {
         showMessage(context, 'プランを確認できませんでした。通信できるところで、もう一度お試しください');
@@ -37,7 +37,7 @@ Future<bool> setAddonOn(
     if (!addon.availableOn(plan)) {
       // 覚えているプランが古いこともある（購入の反映待ち・別の端末で加入など）ので、聞き直す
       try {
-        plan = (await ref.read(aiStatusProvider.notifier).refreshPlan()).plan;
+        plan = (await ref.read(aiStatusNotifierProvider).refreshPlan()).plan;
       } catch (_) {}
     }
     if (!addon.availableOn(plan)) {
