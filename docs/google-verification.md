@@ -23,10 +23,10 @@ Googleカレンダー連携は、Google の確認が通るまで「テスト中�
 | アプリ名 | `ラボカレ` |
 | ユーザー サポートメール | 問い合わせを受けるメールアドレス |
 | アプリのロゴ | `docs/google-verification/logo-120.png`（120×120。なくても申請できる） |
-| アプリのホームページ | `https://neocalendar-b00ab.web.app/` |
-| プライバシー ポリシー | `https://neocalendar-b00ab.web.app/privacy.html` |
+| アプリのホームページ | `https://about.labcale.com/`（`web.app` は不可。下の「ホームページの移動」） |
+| プライバシー ポリシー | `https://about.labcale.com/privacy.html` |
 | 利用規約 | 空欄でよい |
-| 承認済みドメイン | `neocalendar-b00ab.web.app`・`labcale.web.app`（Web 版）・`neocalendar-b00ab.firebaseapp.com`（すでにあればそのまま） |
+| 承認済みドメイン | `labcale.com`・`neocalendar-b00ab.web.app`・`labcale.web.app`（Web 版）・`neocalendar-b00ab.firebaseapp.com`（すでにあればそのまま） |
 | デベロッパーの連絡先 | Google から連絡を受けるメールアドレス |
 
 ## 2. 対象（公開ステータス）
@@ -128,10 +128,10 @@ calendar.events: requested only when the user chooses "Edit" mode. Changes the u
 LabCale is available on the web (https://labcale.web.app); the iPhone app is under App Store review. The app UI is in Japanese; the demo video description explains each step in English.
 The Google Calendar add-on is part of a paid plan. If you need a test account, please contact us and we will provide one.
 Imported events are stored only in the user's own account data (Firebase) and are deleted when the user disconnects the add-on. Google user data is never sold, used for advertising, or used to train AI models. Titles and descriptions of events imported from Google Calendar are never sent to the AI assistant; only busy time ranges are used to find free time.
-Privacy policy (English, section 4): https://neocalendar-b00ab.web.app/privacy.html#en
+Privacy policy (English, section 4): https://about.labcale.com/privacy.html#en
 ```
 
-「再審査請求の理由」（所有権を確認済みなのに「ホームページのウェブサイトが登録されていません」と出るとき）：
+（以前に使った文。12月末に `web.app` のホームページは認められないと回答が来たので、もう使いません）「再審査請求の理由」（所有権を確認済みなのに「ホームページのウェブサイトが登録されていません」と出るとき）：
 
 ```
 I am the verified owner of https://neocalendar-b00ab.web.app/ in Google Search Console (URL-prefix property, HTML tag). The same Google account is an Owner of the Google Cloud project neocalendar-b00ab. More than 24 hours have passed since the verification, but the homepage is still reported as not registered to me. Please review it again.
@@ -151,4 +151,31 @@ I am the verified owner of https://neocalendar-b00ab.web.app/ in Google Search C
 
 - 「確認されていません」の警告が出なくなり、だれでも接続できるようになります。
 - App Store の審査メモの「Google連携は Google の審査中」の一文は消してかまいません。
-- 旧サービスを止めて `labcale.com` を使うようになったら、承認済みドメインに `labcale.com` を足します（ドメインの確認が必要になります）。
+
+## 7. ホームページの移動（about.labcale.com）
+
+12月末に、Google から「ホームページとプライバシーポリシーは、自分が所有し確認済みのドメインに置くこと」とメールが来ました。
+`web.app` は Google のドメインなので、ストアサイト（`neocalendar-b00ab`）を `about.labcale.com` でも開けるようにします。
+`labcale.com` そのものは旧ラボカレが使っているので、1/31 まで変えません。
+
+1. Firebase コンソール → Hosting → サイト **`neocalendar-b00ab`** → カスタムドメインを追加 → `about.labcale.com`（リダイレクトは設定しない）。
+2. 表示されたレコードを、Vercel の labcale.com の DNS Records に **追加** する（Name は `about`）。今あるレコードは消さない・変えない。
+3. Firebase で「確認」を押し、`https://about.labcale.com/` と `/privacy.html` が開けるまで待つ（最大24時間）。
+4. Google Cloud のブランディングで、ホームページとプライバシーポリシーの URL を変え、承認済みドメインに `labcale.com` を足して保存する（今あるドメインは消さない）。
+5. 確認センターから送信し直す。
+6. Google からのメールに **返信** する（返信しないと審査が進まない）。
+
+```
+Hello,
+
+Thank you for reviewing our app. We have addressed the issue.
+
+Our homepage and privacy policy are now hosted on labcale.com, a domain that we own and have verified in Google Search Console (Domain property):
+
+- Homepage: https://about.labcale.com/
+- Privacy policy: https://about.labcale.com/privacy.html (English version: https://about.labcale.com/privacy.html#en)
+
+We have updated these URLs in the Google Cloud Console for project neocalendar-b00ab and resubmitted the app for verification.
+
+Please continue the verification process. Thank you.
+```
