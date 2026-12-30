@@ -75,6 +75,7 @@ Codemagic が Firebase Hosting に公開するための鍵です。**チャッ�
 | ビルドが `環境変数 … が設定されていません` で止まる | 手順6の変数名とグループ名 |
 | 公開で `Permission denied` / `403` | 手順5のロール。直らなければログを送ってください |
 | サインインで `auth/unauthorized-domain` | 手順3の承認済みドメイン |
+| 新しいドメインで、ページは開くのにサインインできない | Google Cloud の Web 用 API キーの「ウェブサイトの制限」に、そのドメイン（`https://…/*`）があるか |
 | Googleカレンダーの接続で `origin_mismatch` | 手順4の JavaScript 生成元（`https://` から、末尾の `/` なし） |
 | 「Web 版の Googleカレンダー連携は、まだ設定が済んでいません」 | `GOOGLE_WEB_CLIENT_ID` を入れてビルドし直す |
 | 画面がデモモードになる | `FIREBASE_WEB_API_KEY`・`FIREBASE_WEB_APP_ID` |

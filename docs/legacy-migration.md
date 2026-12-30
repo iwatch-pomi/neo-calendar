@@ -255,13 +255,14 @@ npx firebase-tools deploy --only hosting --config firebase.home.json --project n
 
 ## 前もってやること（12/30 に前倒しで実施）
 
-残りは、1の4（JavaScript 生成元。Google の審査のあと）だけです。
+残りは、1の4（API キー）と、1の5（JavaScript 生成元。Google の審査のあと）です。
 
 1. **app.labcale.com をつなぐ**（旧ラボカレには影響しない）
    1. Firebase Hosting のサイト `labcale` に、カスタムドメイン `app.labcale.com` を追加する。
    2. 出てきた CNAME を Vercel に追加する（Name は `app`。`about` のときと同じ）。
    3. Firebase Authentication の **承認済みドメイン** に `app.labcale.com` を足す。
-   4. Google Cloud の OAuth クライアント（Web）の **承認済みの JavaScript 生成元** に `https://app.labcale.com` を足す。Google の審査が終わっていなければ、終わってからにする。
+   4. Google Cloud → API とサービス → 認証情報 → Web 用の **API キー**（「ウェブサイトの制限」に `labcale.web.app` が入っているもの）に `https://app.labcale.com/*` を足す。前からある行は消さない。これがないと、ページは開いてもサインインできない。
+   5. Google Cloud の OAuth クライアント（Web）の **承認済みの JavaScript 生成元** に `https://app.labcale.com` を足す。Google の審査が終わっていなければ、終わってからにする。
 2. **labcale.com の所有権を確認しておく**
    1. Firebase Hosting のサイト **`labcale-home`** に、カスタムドメイン `labcale.com` を追加する。
    2. 出てきたレコードのうち **TXT だけ** を Vercel に追加する。**A レコードは 2/1 まで変えない**（変えると旧ラボカレが開けなくなる）。
