@@ -51,7 +51,7 @@ firebase deploy --only hosting
 
 `webAppUrl` は Web 版のラボカレの URL です（今は `https://labcale.web.app`）。
 - PC でストアのボタン（「ラボカレで着せかえる」など）を押すと、Web 版が `?store=theme/<ID>` 付きで新しいタブに開き、スマホと同じ確認が出ます。
-- Web 版を labcale.com に移したら、ここを書き換えて、もう一度デプロイしてください。
+- Web 版を app.labcale.com で開けるようにしたら、ここを書き換えて、もう一度デプロイしてください。
 - 空にすると、PC では「スマホで開いてください」の案内だけになります。
 - Web 版がストアの `packs/`・`themes/` の JSON を読めるように、`firebase.json` で JSON に `Access-Control-Allow-Origin: *` を付けています（中身は公開してよいデータだけです）。
 空のあいだは「App Store で公開予定」と出ます。

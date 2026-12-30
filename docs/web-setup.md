@@ -3,7 +3,7 @@
 iPhone 版と同じコードを、ブラウザで使える Web 版として Firebase Hosting に公開します。
 データは iPhone 版と同じ Firebase なので、同じアカウントでサインインすれば同じ予定が見られます。
 
-- 公開先：まずは `https://labcale.web.app`。旧サービスを止めたら `labcale.com` をつなぐ（下の「独自ドメイン」）。
+- 公開先：まずは `https://labcale.web.app`。独自ドメインは `app.labcale.com`（下の「独自ドメイン」）。
 - ビルドと公開は Codemagic のワークフロー **Web → Firebase Hosting** で行う（Windows に Flutter を入れなくてよい）。
 - ストアサイト（`https://<プロジェクトID>.web.app`）は、これまでどおり `npx firebase-tools deploy --only hosting` で公開する（Web 版とは別のサイト）。
 
@@ -79,10 +79,5 @@ Codemagic が Firebase Hosting に公開するための鍵です。**チャッ�
 | 「Web 版の Googleカレンダー連携は、まだ設定が済んでいません」 | `GOOGLE_WEB_CLIENT_ID` を入れてビルドし直す |
 | 画面がデモモードになる | `FIREBASE_WEB_API_KEY`・`FIREBASE_WEB_APP_ID` |
 
-## 独自ドメイン（labcale.com）にする（旧サービスを止めたあと）
-1. Firebase コンソール → **Hosting** → サイト `labcale` → **カスタムドメインを追加** → `labcale.com`。
-2. 表示された DNS レコード（A レコードなど）を、ドメインを買ったところの DNS 設定に入れる（今の旧サービス向けのレコードは消す）。反映には数時間かかることがある。
-3. 次の3か所に `labcale.com` を足す。
-   - 手順3の承認済みドメイン
-   - 手順4の JavaScript 生成元（`https://labcale.com`）
-   - Google Cloud の OAuth 同意画面 → **ブランディング** → 承認済みドメイン
+## 独自ドメイン（app.labcale.com）にする
+`labcale.com` は紹介ページに使うので、Web 版は `app.labcale.com` にします。手順は `docs/legacy-migration.md` の「前もってやること（1/12）」にあります。

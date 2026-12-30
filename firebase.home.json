@@ -1,0 +1,133 @@
+{
+  "hosting": {
+    "site": "labcale-home",
+    "public": "home/public",
+    "ignore": [
+      "firebase.json",
+      "**/.*"
+    ],
+    "redirects": [
+      {
+        "source": "/login",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/app",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/app/**",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/profile",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/culture",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/lab",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/lab/**",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/shared",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/shared/**",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/archive/**",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/teacher",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/teacher/**",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/reset-password",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/auth/**",
+        "destination": "https://labcale.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/terms",
+        "destination": "https://about.labcale.com/terms.html",
+        "type": 302
+      },
+      {
+        "source": "/privacy",
+        "destination": "https://about.labcale.com/privacy.html",
+        "type": 302
+      },
+      {
+        "source": "/data-policy",
+        "destination": "https://about.labcale.com/privacy.html",
+        "type": 302
+      }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "Permissions-Policy",
+            "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests"
+          }
+        ]
+      },
+      {
+        "source": "img/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -96,6 +96,7 @@ void main() {
       'store/public/addon.html',
       'store/public/pack.html',
       'store/public/theme.html',
+      'home/public/index.html',
     ]) {
       test('アプリから開くページ：$path', () {
         expect(File(path).readAsStringSync(), isNot(contains(other)));

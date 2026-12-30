@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ラボカレ｜研究室のスケジュール管理アプリ（実験・ゼミ・ToDo）</title>
+  <meta name="description" content="研究室で過ごす学生・研究者のためのスケジュールアプリ。実験・ゼミ・授業の予定を15分単位で組み立てて、作業が延びてもボタン一つで組み直せます。ToDo の自動配置、培養管理、時間割も。">
+  <meta name="theme-color" content="#effcf6">
+  <!-- labcale.com に移すまでは web.app でも開けるので、検索には labcale.com のほうを出してもらう -->
+  <link rel="canonical" href="https://labcale.com/">
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ラボカレ">
+  <meta property="og:title" content="ラボカレ｜研究室のスケジュール管理アプリ（実験・ゼミ・ToDo）">
+  <meta property="og:description" content="研究室で過ごす学生・研究者のためのスケジュールアプリ。実験・ゼミ・授業の予定を15分単位で組み立てて、作業が延びてもボタン一つで組み直せます。ToDo の自動配置、培養管理、時間割も。">
+  <meta property="og:url" content="https://labcale.com/">
+  <meta property="og:image" content="https://labcale-home.web.app/og.png">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- 「よくある質問」を直したら、ここも同じ内容に直す -->
+  <script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "ラボカレ",
+    "description": "研究室で過ごす学生・研究者のためのスケジュールアプリ。実験・ゼミ・授業の予定を15分単位で組み立てて、作業が延びてもボタン一つで組み直せます。ToDo の自動配置、培養管理、時間割も。",
+    "url": "https://labcale.com/",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web",
+    "inLanguage": "ja",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "JPY"
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "無料で使えますか？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "はい。予定・ToDo・予定の自動調整・培養管理などの基本の機能は、無料で使えます。Googleカレンダー連携と AIアシスタントは有料プランの機能です。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "登録は必要ですか？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "必要です。メールアドレス・Google・Apple のどれかでアカウントを作ると使えます。同じアカウントでサインインすれば、パソコンでもスマホでも同じ予定が見られます。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "普通のカレンダーアプリと何が違いますか？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "予定を「ずらせない予定」と「ずらせる予定」に分けて入れられます。実験が延びたときは、ボタン一つで、ずらせる予定だけがまとめて後ろへ動きます。ToDo も、空いている時間に自動で入れられます。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "生物系以外でも使えますか？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "使えます。培養管理のような分野ごとの機能はアドオンになっていて、必要なものだけをオンにできます。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "スマートフォンでも使えますか？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "使えます。ブラウザで開くと、画面の幅に合わせて表示が切り替わります。iPhone 版のアプリは準備中です。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "今までのラボカレ（旧版）のデータは引き継げますか？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "引き継げます。旧版のマイページで保存したファイル（「すべて（.json）」）を、新しいラボカレの「設定 → 旧ラボカレから引き継ぐ」で読み込んでください。ファイルを保存できるのは、旧版が使える2027年1月31日（日）までです。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "研究データを入れても大丈夫ですか？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "ラボカレは「いつ・何をするか」を管理する道具なので、測定値や未公開の結果、被験者の個人情報などは入力しないでください。予定名は「実験A-3」のような符号にして、数値や詳細は研究室の保管場所に置くことをおすすめしています。"
+        }
+      }
+    ]
+  }
+]
+  </script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="logo" href="/"><img src="/logo.png" alt="" width="32" height="32">ラボカレ</a>
+      <nav>
+        <a href="#features">機能</a>
+        <a href="#price">料金</a>
+        <a href="#faq">よくある質問</a>
+      </nav>
+      <a class="btn small" href="https://labcale.web.app">ラボカレを開く</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <h1>実験が押しても、<br><em>すぐ立て直せる。</em></h1>
+        <p class="lead">ラボカレは、研究室で過ごす学生・研究者のためのスケジュールアプリです。実験・ゼミ・授業の予定を15分単位で組み立てて、崩れてもボタン一つで組み直せます。</p>
+        <p><a class="btn" href="https://labcale.web.app">無料ではじめる <span class="arrow" aria-hidden="true">→</span></a></p>
+        <p class="note">はじめにアカウントの登録が必要です（メールアドレス・Google・Apple）。<br>パソコンでもスマホでも、ブラウザで使えます。</p>
+        <!-- 旧版の終了日の前でも後でも正しい書き方にしている -->
+        <p class="moved"><strong>今までのラボカレ（旧版）をお使いの方へ</strong>旧版が使えるのは、2027年1月31日（日）までです。旧版で保存したデータは、新しいラボカレに引き継げます。<a href="#faq">引き継ぎ方</a></p>
+        <div class="screens">
+          <img class="pc" src="/img/pc.webp" alt="パソコンで開いたラボカレ。1日の予定が時間順に並んでいる" width="1770" height="1140" decoding="async">
+          <img class="phone" src="/img/phone.webp" alt="スマホで開いたラボカレ。1日の予定と、遅れたときに押す「+15分」のボタン" width="640" height="1335" decoding="async">
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <h2>研究室の1日は、予定どおりに終わらない</h2>
+        <div class="grid three">
+          <p class="pain">実験が延びるたびに、あとの予定を1件ずつ動かしている</p>
+          <p class="pain">培養の作業やゼミは動かせないので、組み直すのが大変</p>
+          <p class="pain">論文読みやデータ整理が、いつまでも後回しになる</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>主な機能</h2>
+        <div class="grid main">
+          <article class="card wide">
+            <div class="card-text">
+              <h3>延びたら「+15分」を押すだけ</h3>
+              <p>ゼミや植え継ぎは「ずらせない予定」、論文読みや解析は「ずらせる予定」。作業が延びたら、ずらせる予定だけがまとめて後ろへ動き、空いている時間に回り込みます。</p>
+            </div>
+            <div class="shots">
+              <figure><figcaption>押す前</figcaption><img src="/img/shift-before.webp" alt="「+15分」を押す前の1日の予定" width="640" height="725" loading="lazy" decoding="async"></figure>
+              <figure><figcaption>押したあと</figcaption><img src="/img/shift-after.webp" alt="「+15分」を押したあと。ずらせる予定だけが後ろへ動いている" width="640" height="725" loading="lazy" decoding="async"></figure>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-text">
+              <h3>ToDo を空き時間に置く</h3>
+              <p>やることを書き出しておけば、「空きに入れる」で今日の空いている時間に入ります。期限や優先も付けられます。</p>
+            </div>
+            <div class="shots"><figure class="cut"><img src="/img/tasks.webp" alt="ToDo の一覧。それぞれに「今日へ」のボタンがある" width="640" height="961" loading="lazy" decoding="async"></figure></div>
+          </article>
+          <article class="card">
+            <div class="card-text">
+              <h3>実験の段取りをまとめて登録</h3>
+              <p>「PCR → 電気泳動」のような決まった流れを保存しておき、開始時刻を選ぶだけで、いくつもの予定を一度に入れられます。</p>
+            </div>
+            <div class="shots"><figure class="cut"><img src="/img/pack.webp" alt="「実験の日（PCR → 電気泳動）」の6件の予定をまとめて登録する画面" width="640" height="687" loading="lazy" decoding="async"></figure></div>
+          </article>
+        </div>
+
+        <h2 class="next">使う機能だけを足せるアドオン</h2>
+        <p class="sub">分野や使い方に合わせて、必要なものだけをオンにできます。くわしくは<a href="https://about.labcale.com/">アドオンストア</a>をご覧ください。</p>
+        <div class="grid five">
+        <article class="card addon">
+          <div class="card-text">
+            <h3>微生物実験の培養管理</h3>
+            <p>継代の系統をツリーで記録。次の継代の日が、カレンダーに自動で入ります。</p>
+          </div>
+          <div class="crop"><img src="/img/culture.webp" alt="元株から枝分かれした継代の系統図" width="640" height="920" loading="lazy" decoding="async"></div>
+        </article>
+        <article class="card addon">
+          <div class="card-text">
+            <h3>ルーティン（時間割）</h3>
+            <p>授業や毎週のゼミを、曜日と時間で登録。色分けして時間割のように見られます。</p>
+          </div>
+          <div class="crop"><img src="/img/routine.webp" alt="授業とゼミが色分けされた1週間の時間割" width="640" height="920" loading="lazy" decoding="async"></div>
+        </article>
+        <article class="card addon">
+          <div class="card-text">
+            <h3>着せかえ</h3>
+            <p>カレンダーの色やデザインを、好みに合わせて変えられます。</p>
+          </div>
+          <div class="crop"><img src="/img/theme.webp" alt="「さくら」の色を選んだ着せかえの画面" width="640" height="808" loading="lazy" decoding="async"></div>
+        </article>
+        <article class="card addon">
+          <div class="card-text">
+            <h3>AIアシスタント</h3>
+            <span class="tag">有料プラン（ライト）</span>
+            <p>「論文を読む60分」と送るだけで、AI が空いている時間に予定を入れます。送った内容が AI の学習に使われることはありません。</p>
+          </div>
+          <div class="crop"><img src="/img/ai.webp" alt="AI に頼んで、予定が入ったチャットの画面" width="640" height="489" loading="lazy" decoding="async"></div>
+        </article>
+        <article class="card addon">
+          <div class="card-text">
+            <h3>Googleカレンダー連携</h3>
+            <span class="tag">有料プラン（ミニ・ライト）</span>
+            <p>Googleカレンダーの予定を、ラボカレの中で一緒に見られます。ラボカレからの編集もできます。</p>
+          </div>
+          <div class="crop"><img src="/img/google.webp" alt="取り込む Googleカレンダーを選ぶ画面" width="640" height="619" loading="lazy" decoding="async"></div>
+        </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="price" class="line">
+      <div class="wrap">
+        <h2>料金</h2>
+        <div class="grid three">
+        <div class="card plan">
+          <h3>無料</h3>
+          <p class="price">¥0</p>
+          <ul>
+            <li>予定・ToDo・自動調整</li>
+            <li>段取りの一括登録・ルーティン</li>
+            <li>培養管理・着せかえ</li>
+          </ul>
+        </div>
+        <div class="card plan">
+          <h3>ミニ</h3>
+          <p class="price">¥150 / 月</p>
+          <ul>
+            <li>無料の機能すべて</li>
+            <li>Googleカレンダー連携</li>
+          </ul>
+        </div>
+        <div class="card plan">
+          <h3>ライト</h3>
+          <p class="price">¥480 / 月</p>
+          <ul>
+            <li>ミニの機能すべて</li>
+            <li>AIアシスタント</li>
+          </ul>
+        </div>
+        </div>
+        <p class="note left">有料プランは iPhone 版（準備中）から加入できるようになります。加入すると、同じアカウントで Web 版でも使えます。</p>
+      </div>
+    </section>
+
+    <section id="faq" class="band">
+      <div class="wrap">
+        <h2>よくある質問</h2>
+        <div class="grid two">
+        <div class="card qa">
+          <h3>無料で使えますか？</h3>
+          <p>はい。予定・ToDo・予定の自動調整・培養管理などの基本の機能は、無料で使えます。Googleカレンダー連携と AIアシスタントは有料プランの機能です。</p>
+        </div>
+        <div class="card qa">
+          <h3>登録は必要ですか？</h3>
+          <p>必要です。メールアドレス・Google・Apple のどれかでアカウントを作ると使えます。同じアカウントでサインインすれば、パソコンでもスマホでも同じ予定が見られます。</p>
+        </div>
+        <div class="card qa">
+          <h3>普通のカレンダーアプリと何が違いますか？</h3>
+          <p>予定を「ずらせない予定」と「ずらせる予定」に分けて入れられます。実験が延びたときは、ボタン一つで、ずらせる予定だけがまとめて後ろへ動きます。ToDo も、空いている時間に自動で入れられます。</p>
+        </div>
+        <div class="card qa">
+          <h3>生物系以外でも使えますか？</h3>
+          <p>使えます。培養管理のような分野ごとの機能はアドオンになっていて、必要なものだけをオンにできます。</p>
+        </div>
+        <div class="card qa">
+          <h3>スマートフォンでも使えますか？</h3>
+          <p>使えます。ブラウザで開くと、画面の幅に合わせて表示が切り替わります。iPhone 版のアプリは準備中です。</p>
+        </div>
+        <div class="card qa">
+          <h3>今までのラボカレ（旧版）のデータは引き継げますか？</h3>
+          <p>引き継げます。旧版のマイページで保存したファイル（「すべて（.json）」）を、新しいラボカレの「設定 → 旧ラボカレから引き継ぐ」で読み込んでください。ファイルを保存できるのは、旧版が使える2027年1月31日（日）までです。</p>
+        </div>
+        <div class="card qa">
+          <h3>研究データを入れても大丈夫ですか？</h3>
+          <p>ラボカレは「いつ・何をするか」を管理する道具なので、測定値や未公開の結果、被験者の個人情報などは入力しないでください。予定名は「実験A-3」のような符号にして、数値や詳細は研究室の保管場所に置くことをおすすめしています。</p>
+        </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="last">
+      <div class="wrap">
+        <h2>今日の予定から、<em>始めてみませんか</em></h2>
+        <p>アカウントを作ると、すぐに使えます。基本の機能は無料です。</p>
+        <p><a class="btn" href="https://labcale.web.app">無料ではじめる <span class="arrow" aria-hidden="true">→</span></a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap bar">
+      <a class="logo" href="/"><img src="/logo.png" alt="" width="32" height="32">ラボカレ</a>
+      <nav>
+        <a href="https://about.labcale.com/">アドオンストア</a>
+        <a href="https://about.labcale.com/terms.html">利用規約</a>
+        <a href="https://about.labcale.com/privacy.html">プライバシーポリシー</a>
+        <a href="mailto:iwase.workslab@gmail.com">お問い合わせ</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
