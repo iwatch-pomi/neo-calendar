@@ -80,4 +80,4 @@ Codemagic が Firebase Hosting に公開するための鍵です。**チャッ�
 | 画面がデモモードになる | `FIREBASE_WEB_API_KEY`・`FIREBASE_WEB_APP_ID` |
 
 ## 独自ドメイン（app.labcale.com）にする
-`labcale.com` は紹介ページに使うので、Web 版は `app.labcale.com` にします。手順は `docs/legacy-migration.md` の「前もってやること（1/12）」にあります。
+`labcale.com` は紹介ページに使うので、Web 版は `app.labcale.com` にします。手順は `docs/legacy-migration.md` の「前もってやること」にあります。

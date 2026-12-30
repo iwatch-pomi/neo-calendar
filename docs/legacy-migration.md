@@ -45,7 +45,7 @@
 | 1/24（日） | **2通目のメール**（あと1週間） |
 | 1/30（土） | **3通目のメール**（明日で終了）。送らなくてもよい |
 | 1/31（日） | この日の終わりで終了 |
-| 1/12（火） | app.labcale.com をつなぎ、labcale.com の所有権を確認しておく。下の「前もってやること」を参照 |
+| 12/30（済み） | app.labcale.com をつなぎ、labcale.com の所有権を確認しておく。下の「前もってやること」を参照 |
 | 2/1（月） | labcale.com を Firebase の紹介ページに切り替える。下の「切り替えの日」を参照 |
 | 2/28まで | 旧ラボカレのデータ（Supabase）を削除する |
 
@@ -253,7 +253,9 @@ npx firebase-tools deploy --only hosting --config firebase.home.json --project n
 
 → https://labcale-home.web.app で確かめます。検索には `labcale.com` のほうが出るようにしてあります（canonical）。
 
-## 前もってやること（1/12）
+## 前もってやること（12/30 に前倒しで実施）
+
+残りは、1の4（JavaScript 生成元。Google の審査のあと）だけです。
 
 1. **app.labcale.com をつなぐ**（旧ラボカレには影響しない）
    1. Firebase Hosting のサイト `labcale` に、カスタムドメイン `app.labcale.com` を追加する。
