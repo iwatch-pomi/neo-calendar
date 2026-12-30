@@ -160,3 +160,29 @@ All other features are free. Purchases can be restored with "購入を復元" (R
   - まだなら、`[ ]` の記号だけ消して残してください。
 - 配信地域を日本だけにしている場合は、5. を次に替えてもよいです。
   `The app is currently distributed in Japan only, and it functions the same throughout that region. The user interface is in Japanese.`
+
+---
+
+# 「Guideline 2.3.10 - Accurate Metadata」への返信（12/30）
+
+「アプリに Android の話が入っているので消してほしい」という指摘です（1.0.1 のビルド5）。
+iPhone アプリの普段の画面に Android は出ませんが、アプリから開くページ（アドオンストア・プライバシーポリシー）に「Android 版」「Google Play」と書いてありました。
+ページとアプリの両方から消しました（`test/android_test.dart` で、また入らないように確かめています）。
+
+順番：
+
+1. PowerShell で `npx firebase-tools deploy --only functions,hosting`（ページを直す。先にやる）
+2. Codemagic の iOS のビルド（バージョン 1.0.1）
+3. App Store Connect で、新しいビルドに差し替えて保存
+4. 審査のメッセージに下の英文を返信し、審査に再提出
+
+```
+Hello,
+
+Thank you for your review. We have removed all Android references.
+
+- App: we removed the wording that mentioned Android and Google Play from the app, and uploaded a new build.
+- Web pages opened from the app (add-on store, privacy policy and terms): we removed all references to Android and Google Play.
+
+The new build is attached to version 1.0.1. Please continue the review. Thank you.
+```

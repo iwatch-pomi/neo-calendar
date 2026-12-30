@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,9 +9,11 @@ import 'package:neo_calendar/core/env.dart';
 import 'package:neo_calendar/core/theme.dart';
 import 'package:neo_calendar/data/memory_repository.dart';
 import 'package:neo_calendar/data/providers.dart';
+import 'package:neo_calendar/features/addons/ai/ai_models.dart';
 import 'package:neo_calendar/features/addons/ai/ai_paywall.dart';
 import 'package:neo_calendar/features/addons/ai/ai_providers.dart';
 import 'package:neo_calendar/features/addons/ai/billing_service.dart';
+import 'package:purchases_flutter/purchases_flutter.dart' show Store;
 
 /// iPhone 版と Android 版で、ストア（App Store / Google Play）に合わせて変わるところ。
 void main() {
@@ -76,6 +80,51 @@ void main() {
       expect(find.textContaining('Google Play'), findsNothing);
       expect(find.text('利用規約（EULA）'), findsOneWidget);
       debugDefaultTargetPlatformOverride = null;
+    });
+  });
+
+  // App Store の審査（Guideline 2.3.10）：iPhone 版と、iPhone 版から開くページに、
+  // ほかの OS やストアの名前を出さない
+  group('iPhone 版に Android の話を出さない', () {
+    final other = RegExp('android|アンドロイド|google ?play', caseSensitive: false);
+
+    for (final path in [
+      'docs/privacy-policy.md',
+      'docs/terms.md',
+      'docs/delete-account.md',
+      'store/public/index.html',
+      'store/public/addon.html',
+      'store/public/pack.html',
+      'store/public/theme.html',
+    ]) {
+      test('アプリから開くページ：$path', () {
+        expect(File(path).readAsStringSync(), isNot(contains(other)));
+      });
+    }
+
+    test('有料プランの文言', () {
+      expect(webPurchaseMessage, isNot(contains(other)));
+      expect(
+        () => planChangeFor(
+          plan: AiPlan.plus,
+          productId: 'neocalendar_ai_plus_monthly',
+          active: const [
+            (
+              productId: 'neocalendar_mini_monthly',
+              store: Store.playStore,
+              willRenew: true,
+            ),
+          ],
+          android: false,
+        ),
+        throwsA(
+          isA<BillingException>().having(
+            (e) => e.message,
+            'message',
+            isNot(contains(other)),
+          ),
+        ),
+      );
     });
   });
 }

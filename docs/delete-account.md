@@ -10,7 +10,7 @@ English: [Delete your account and data](#en)
 2. 一番下の **アカウントを削除** を押す
 3. 確認の画面で、もう一度サインインして削除する
 
-iPhone 版・Android 版・Web 版のどれからでも削除できます。
+スマホのアプリと Web 版の、どちらからでも削除できます。
 
 ## アプリを使えないとき（メールで依頼する）
 
@@ -28,7 +28,7 @@ iPhone 版・Android 版・Web 版のどれからでも削除できます。
 
 ## 削除されないもの
 
-- **有料プランの契約**：アカウントを削除しても自動では解約されません。iPhone では「設定」＞ Apple ID ＞「サブスクリプション」、Android では Google Play ストアの「お支払いと定期購入」＞「定期購入」から解約してください。購入の記録は Apple・Google と RevenueCat が、それぞれの規約に従って保管します。
+- **有料プランの契約**：アカウントを削除しても自動では解約されません。iPhone では「設定」＞ Apple ID ＞「サブスクリプション」から、それ以外では加入したストアの定期購入の画面から解約してください。購入の記録は、加入したストアと RevenueCat が、それぞれの規約に従って保管します。
 - **Googleカレンダーの予定**：Googleカレンダーにある予定（ラボカレから追加したものを含む）は削除しません。
 - AIアシスタントの処理のために Anthropic に送った情報は、Anthropic の定める保存期間が過ぎると削除されます。
 
@@ -44,7 +44,7 @@ How to delete your LabCale (ラボカレ) account and the data stored for it.
 2. Tap **アカウントを削除** (Delete account) at the bottom
 3. Sign in again on the confirmation screen and delete
 
-You can do this from the iPhone, Android or web version.
+You can do this from the mobile app or the web version.
 
 ## If you cannot use the app (request by email)
 
@@ -62,7 +62,7 @@ Deleted data cannot be restored. No deleted data is kept on LabCale's servers.
 
 ## What is not deleted
 
-- **Your subscription**: deleting your account does not cancel it. Cancel it in iPhone Settings > Apple ID > Subscriptions, or on Android in the Google Play Store under Payments & subscriptions > Subscriptions. Purchase records are kept by Apple, Google and RevenueCat under their own terms.
+- **Your subscription**: deleting your account does not cancel it. On iPhone, cancel it in Settings > Apple ID > Subscriptions; otherwise, cancel it on the subscriptions page of the store where you subscribed. Purchase records are kept by the store and RevenueCat under their own terms.
 - **Your Google Calendar events**: events in Google Calendar (including those added from LabCale) are not deleted.
 - Data sent to Anthropic for AI processing is deleted after Anthropic's retention period.
 

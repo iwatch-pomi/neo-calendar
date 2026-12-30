@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -138,7 +139,7 @@ StoreProductChangeInfo? planChangeFor({
     throw BillingException(
       android
           ? 'すでに App Store（iPhone）で加入しています。二重に請求されないように、プランの変更は iPhone のアプリで行うか、先に解約してください'
-          : 'すでに Google Play（Android）で加入しています。二重に請求されないように、プランの変更は Android のアプリで行うか、先に解約してください',
+          : 'すでに別のストアで加入しています。二重に請求されないように、プランの変更は加入したときの端末で行うか、先に解約してください',
     );
   }
   if (!android) return null;
@@ -289,8 +290,11 @@ class WebBillingService implements BillingService {
 }
 
 /// Web 版で有料プランについて伝える文言。
+///
+/// iPhone 版には、ほかの OS の名前を入れない（App Store の審査 Guideline 2.3.10）。
 const webPurchaseMessage =
-    '有料プランには、iPhone アプリ（App Store）から加入できます。Android 版は準備中です。'
+    '有料プランには、iPhone アプリ（App Store）から加入できます。'
+    '${kIsWeb ? 'Android 版は準備中です。' : ''}'
     '加入すると、同じアカウントでサインインした Web 版でも使えます。';
 
 /// デモモード・テスト：購入すると、すぐそのプランになる。

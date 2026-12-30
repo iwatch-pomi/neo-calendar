@@ -10,7 +10,7 @@
 
 ## 今の状況
 
-- **iPhone 版**：審査待ち。
+- **iPhone 版**：12/30 に「Android の話を消してほしい」（Guideline 2.3.10）と返ってきた。アプリとページを直したので、サーバーとページの公開 → 新しいビルド → 再提出の順に進める（`docs/appstore/review-reply.md` の最後）。
 - **Google の審査**：12月末に Google からメールで回答。ホームページとプライバシーポリシーを、所有するドメインに移す必要がある（`web.app` は不可）。`about.labcale.com` に移して送信し直し、メールに返信する（`docs/google-verification.md` の7）。アプリ名・ロゴ・スコープは変えない。デモ動画（YouTube の限定公開）も消さない。
 - **Android 版**：2月以降に始める（12/23 に決定）。D-U-N-S の申請も Play Console の登録も、それまでしない。
 - **Web 版**：旧ラボカレのユーザーを受け入れられるようにした（設定 → 旧ラボカレから引き継ぐ）。
@@ -26,7 +26,8 @@
 | 12/23 | 既存ユーザーへ1通目のメール | 済み |
 | 12/23 | Google の審査に送信（ホームページの再審査と、カレンダーの権限） | 修正の依頼が来た |
 | 12/28〜 | ホームページを about.labcale.com に移して、Google に送信し直し、メールに返信 | 未 |
-| 審査が通りしだい | iPhone 版を公開 | 審査待ち |
+| 12/30〜 | ストアサイトと Functions をデプロイ → Codemagic で iOS をビルド → App Store に再提出 | 未 |
+| 審査が通りしだい | iPhone 版を公開 | 再提出待ち |
 | 12/23 | Search Console で labcale.com の所有権を確認（Vercel に TXT レコードを追加） | 済み |
 | 1/12 | Firebase Hosting の `labcale` サイトに labcale.com を追加し、出てきた TXT レコードを Vercel に追加（A レコードは 2/1 まで変えない） | 未 |
 | 1/24（日） | 2通目のメール（あと1週間） | 予定 |
@@ -94,7 +95,7 @@ npx firebase-tools deploy --only functions,hosting
 
 ### iPhone 版
 
-- 審査中のビルドには、12/22 に直した「パスワードを忘れた」の修正が入っていません。出し直すと審査が最初からになるので、公開後に 1.0.1 として出します。
+- **iPhone 版と、iPhone 版から開くページ（ストアサイト・プライバシーポリシー・利用規約）には、Android や Google Play の名前を書かない。** 審査で止まります（Guideline 2.3.10）。Android 版を出したあとも同じです。
 - App Store Connect で「手動でリリース」にしておくと、公開日を自分で決められます。
 - 公開したら、次を更新します。
   - ストアサイトの `store/public/catalog.json` の `appStoreUrl`（そのあと hosting をデプロイ）

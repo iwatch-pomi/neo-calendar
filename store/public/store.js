@@ -188,6 +188,8 @@ function isAndroid() {
 }
 
 function isMobile() {
+  // iPad の Safari は Mac と名乗るので、タッチできるかでも見分ける
+  if (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1) return true;
   return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 }
 

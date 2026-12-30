@@ -2,7 +2,7 @@
 
 最終更新日：2026年12月21日
 
-この利用規約（以下「本規約」）は、ラボカレの運営者（以下「運営者」）が提供するアプリ「ラボカレ」（iPhone 版・Android 版・Web 版。以下「本アプリ」）の利用条件を定めるものです。本アプリを利用した時点で、本規約に同意したものとみなします。
+この利用規約（以下「本規約」）は、ラボカレの運営者（以下「運営者」）が提供するアプリ「ラボカレ」（スマホのアプリと Web 版。以下「本アプリ」）の利用条件を定めるものです。本アプリを利用した時点で、本規約に同意したものとみなします。
 
 English version: [Terms of Use (English)](#en)
 
@@ -17,7 +17,7 @@ iPhone 版の利用には、本規約に加えて Apple の [標準の使用許�
 ## 2. 有料プラン
 
 - 一部のアドオン（AIアシスタント、Googleカレンダー連携）は、有料プラン（月額のサブスクリプション）に加入すると使えます。料金は購入の画面に表示します。
-- 購入・支払いは、iPhone 版では App Store、Android 版では Google Play を通じて行われ、それぞれのストアの規約が適用されます。Web 版では購入できません（スマホのアプリで加入したプランを、同じアカウントで Web 版でも使えます）。
+- 購入・支払いは、アプリを入手したストア（App Store など）を通じて行われ、そのストアの規約が適用されます。Web 版では購入できません（スマホのアプリで加入したプランを、同じアカウントで Web 版でも使えます）。
 - 有料プランは、解約しない限り毎月自動で更新されます。解約は各ストアのサブスクリプションの管理画面から行ってください。アカウントを削除しても自動では解約されません。
 - 返金は、各ストアの定めに従います。運営者が直接返金することはできません。
 - AI を使える量はプランごとに上限があります。上限は、サービスを安定して提供するために変えることがあります。
@@ -72,7 +72,7 @@ iPhone 版の利用には、本規約に加えて Apple の [標準の使用許�
 
 Last updated: December 21, 2026
 
-These Terms of Use ("Terms") set out the conditions for using LabCale (ラボカレ, "the App", for iPhone, Android and the web), provided by the operator of LabCale ("we"). By using the App, you agree to these Terms. If the Japanese version and this English version differ, the Japanese version prevails.
+These Terms of Use ("Terms") set out the conditions for using LabCale (ラボカレ, "the App", a mobile app and web app), provided by the operator of LabCale ("we"). By using the App, you agree to these Terms. If the Japanese version and this English version differ, the Japanese version prevails.
 
 For the iPhone version, Apple's [Standard End User License Agreement (EULA)](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/) also applies.
 
@@ -85,7 +85,7 @@ For the iPhone version, Apple's [Standard End User License Agreement (EULA)](htt
 ## 2. Paid plans
 
 - Some add-ons (AI Assistant, Google Calendar) are available with a paid plan (monthly subscription). Prices are shown on the purchase screen.
-- Purchases are made through the App Store (iPhone) or Google Play (Android), and the terms of each store apply. Plans cannot be purchased on the web version; a plan bought in the mobile app also works on the web with the same account.
+- Purchases are made through the store where you got the App (such as the App Store), and the terms of that store apply. Plans cannot be purchased on the web version; a plan bought in the mobile app also works on the web with the same account.
 - Plans renew automatically every month unless cancelled. Cancel from the subscription settings of each store. Deleting your account does not cancel your subscription.
 - Refunds follow the policies of each store. We cannot issue refunds directly.
 - Each plan has a limit on AI usage, which we may change to keep the service stable.
