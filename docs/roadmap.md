@@ -20,13 +20,15 @@
 
 | 時期 | やること | 状態 |
 |---|---|---|
-| 12/23〜 | Functions をデプロイ（有料プランが消えないようにする修正。PowerShell。下の「コマンド」） | 未 |
+| 12/23〜 | Functions をデプロイ（有料プランが消えないようにする修正。PowerShell。下の「コマンド」） | 済み |
 | 12/23〜 | Codemagic の「Web → Firebase Hosting」を実行（チャットの削除・コピーと、有料プランの修正） | 未 |
 | 12/22 | 旧ラボカレのブランチ `claude/shutdown-notice` を本番のブランチ（`claude/labocale-research-scheduler-czuqub`）にマージ（お知らせを公開） | 済み |
 | 12/23 | 既存ユーザーへ1通目のメール | 済み |
 | 12/23 | Google の審査に送信（ホームページの再審査と、カレンダーの権限） | 修正の依頼が来た |
-| 12/28〜 | ホームページを about.labcale.com に移して、Google に送信し直し、メールに返信 | 未 |
-| 12/30〜 | ストアサイトと Functions をデプロイ → Codemagic で iOS をビルド → App Store に再提出 | 未 |
+| 12/30 | about.labcale.com を Firebase Hosting（`neocalendar-b00ab`）に追加し、Vercel に CNAME を追加 | 済み |
+| 12/30〜 | about.labcale.com が開けたら、Google Cloud の URL を変えて送信し直し、メールに返信 | 未 |
+| 12/30 | ストアサイトと Functions をデプロイ | 済み |
+| 12/30〜 | Codemagic で iOS（1.0.1）をビルド → App Store に再提出 | 未 |
 | 審査が通りしだい | iPhone 版を公開 | 再提出待ち |
 | 12/23 | Search Console で labcale.com の所有権を確認（Vercel に TXT レコードを追加） | 済み |
 | 1/12 | Firebase Hosting の `labcale` サイトに labcale.com を追加し、出てきた TXT レコードを Vercel に追加（A レコードは 2/1 まで変えない） | 未 |
@@ -76,7 +78,7 @@ npx firebase-tools deploy --only functions,hosting
 ### labcale.com の切り替えの準備（TXT レコード）
 
 - TXT レコードは今のうちに追加しておけます。追加しても、今の旧ラボカレには影響しません。
-- **labcale.com の DNS は Vercel で管理しています**（12/23 に確認。ネームサーバーは ns1・ns2.vercel-dns.com）。TXT レコードは Vercel の Domains → labcale.com → DNS Records で追加します。**Vercel を解約する前に、DNS をお名前.com などへ移してください**（消すと labcale.com が開けなくなります）。Search Console の TXT と、`about` のレコードも一緒に移します。2/1 に旧ラボカレのプロジェクトから labcale.com を外すときも、Vercel の Domains から labcale.com 自体は消しません。
+- **labcale.com の DNS は Vercel で管理しています**（12/23 に確認。ネームサーバーは ns1・ns2.vercel-dns.com）。TXT レコードは Vercel の Domains → labcale.com → DNS Records で追加します。**Vercel を解約する前に、DNS をお名前.com などへ移してください**（消すと labcale.com が開けなくなります）。移すレコードは、Search Console の TXT、`about` の CNAME（neocalendar-b00ab.web.app）と、旧ラボカレのメール送信（Resend）用の `_dmarc`・`resend._domainkey`・`rsend`・`send`（メール送信を続けるなら）です。2/1 に旧ラボカレのプロジェクトから labcale.com を外すときも、Vercel の Domains から labcale.com 自体は消しません。
 - TXT レコードでやること：
   - Firebase Hosting の `labcale` サイトに、カスタムドメイン labcale.com を追加する（所有権の確認）。
   - （12/23 に済み。TXT レコードは消さない）Search Console で labcale.com の所有権を確認する。あとで Google の同意画面に labcale.com を足すときに必要です。
