@@ -21,7 +21,7 @@
 | 時期 | やること | 状態 |
 |---|---|---|
 | 12/23〜 | Functions をデプロイ（有料プランが消えないようにする修正。PowerShell。下の「コマンド」） | 済み |
-| 12/23〜 | Codemagic の「Web → Firebase Hosting」を実行（チャットの削除・コピーと、有料プランの修正） | 未 |
+| 12/23〜 | Codemagic の「Web → Firebase Hosting」を実行（チャットの削除・コピーと、有料プランの修正） | 済み（12/30 に 1.0.1 を公開） |
 | 12/22 | 旧ラボカレのブランチ `claude/shutdown-notice` を本番のブランチ（`claude/labocale-research-scheduler-czuqub`）にマージ（お知らせを公開） | 済み |
 | 12/23 | 既存ユーザーへ1通目のメール | 済み |
 | 12/23 | Google の審査に送信（ホームページの再審査と、カレンダーの権限） | 修正の依頼が来た |
