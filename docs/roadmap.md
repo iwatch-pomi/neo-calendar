@@ -34,7 +34,7 @@
 | 12/30 | labcale.com のトップを、新しいラボカレの紹介ページに書き直して公開（「今も使えます」を最初に出す） | 済み |
 | 12/30 | 切り替えたあとの URL を決定：labcale.com = 紹介ページ、app.labcale.com = ラボカレ本体、about.labcale.com = アドオンストアと規約 | 済み |
 | 12/30 | Firebase 用の紹介ページを公開（https://labcale-home.web.app ）。表示と、古い URL からの転送を確認 | 済み |
-| 12/30 | app.labcale.com の CNAME と、labcale.com の所有権の確認用の TXT（`hosting-site=labcale-home`）を Vercel に追加（1/12 の予定を前倒し。labcale.com の A レコードは 2/1 まで変えない） | 済み（app.labcale.com は証明書の発行待ち） |
+| 12/30 | app.labcale.com の CNAME と、labcale.com の所有権の確認用の TXT（`hosting-site=labcale-home`）を Vercel に追加（1/12 の予定を前倒し。labcale.com の A レコードは 2/1 まで変えない） | 済み（証明書の発行と、API キーのウェブサイトの制限への追加も済み） |
 | Google の審査のあと | OAuth クライアント（Web）の JavaScript 生成元に `https://app.labcale.com` を足す | 未 |
 | 1/24（日） | 2通目のメール（あと1週間） | 予定 |
 | 1/30（土） | 3通目のメール（明日で終了） | 予定 |

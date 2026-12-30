@@ -255,7 +255,7 @@ npx firebase-tools deploy --only hosting --config firebase.home.json --project n
 
 ## 前もってやること（12/30 に前倒しで実施）
 
-残りは、1の4（API キー）と、1の5（JavaScript 生成元。Google の審査のあと）です。
+残りは、1の5（JavaScript 生成元。Google の審査のあと）だけです。
 
 1. **app.labcale.com をつなぐ**（旧ラボカレには影響しない）
    1. Firebase Hosting のサイト `labcale` に、カスタムドメイン `app.labcale.com` を追加する。
