@@ -31,6 +31,9 @@
 | 12/30 | Codemagic で iOS（1.0.1）をビルド → App Store に再提出 | 済み（審査待ち） |
 | 審査が通りしだい | iPhone 版を公開 | 審査待ち |
 | 12/23 | Search Console で labcale.com の所有権を確認（Vercel に TXT レコードを追加） | 済み |
+| 12/30 | labcale.com のトップを、新しいラボカレの紹介ページに書き直して公開（「今も使えます」を最初に出す） | 済み |
+| 1/12 まで | 移したあとの URL を決める（紹介ページと Web 版のどちらを labcale.com にするか。`docs/legacy-migration.md` の最後） | 未 |
+| 1月中 | 紹介ページを Firebase 用に作り、`web.app` の URL で確かめる | 未 |
 | 1/12 | Firebase Hosting の `labcale` サイトに labcale.com を追加し、出てきた TXT レコードを Vercel に追加（A レコードは 2/1 まで変えない） | 未 |
 | 1/24（日） | 2通目のメール（あと1週間） | 予定 |
 | 1/30（土） | 3通目のメール（明日で終了） | 予定 |

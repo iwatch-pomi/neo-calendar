@@ -237,3 +237,30 @@ iwase.workslab@gmail.com
    - OAuth 同意画面の承認済みドメイン
 4. `store/public/catalog.json` の `webAppUrl` を `https://labcale.com` に変えて、hosting をデプロイします。
 5. 旧ラボカレのお知らせにある `NEW_APP_URL` は、旧ラボカレを止めるので変えなくてよいです。
+
+---
+
+## 紹介ページ（labcale.com のトップ）も Firebase に移す
+
+12/30 に、labcale.com のトップを**新しいラボカレの紹介ページ**に書き直しました（LAB-Calendar の `components/LandingPage.tsx`・`lib/site.ts`・`public/lp/`）。
+今は旧ラボカレと同じ Vercel にあるので、2/1 の切り替えのときに Firebase へ移します。Vercel を解約するとページもなくなるため、**解約の前に必ず移します**。
+
+### 移したあとの URL（案。1/12 の作業の前に決める）
+
+| URL | 中身 | Firebase のサイト |
+|---|---|---|
+| `labcale.com` | 紹介ページ | 新しく作る（例：`labcale-home`） |
+| `app.labcale.com` | ラボカレ本体（Web 版） | `labcale`（`labcale.web.app` もそのまま使える） |
+| `about.labcale.com` | アドオンストア・規約・プライバシーポリシー | `neocalendar-b00ab`（今のまま） |
+
+- この案にすると、1/12 に labcale.com を追加するサイトは `labcale` ではなく、紹介ページのサイトになります。上の「切り替えの日」と `docs/roadmap.md`・`docs/web-setup.md` の `labcale.com`（Web 版の URL・`FIREBASE_AUTH_DOMAIN`・JavaScript 生成元・リダイレクト URI・`webAppUrl`）は、`app.labcale.com` に読み替えます。
+- 1通目のメールに「終了後は labcale.com でも開けるようにします」と書いたので、紹介ページの目立つ所に「ラボカレを開く」を置きます。
+- `about.labcale.com` は Google の審査に出しているので、審査が終わるまで中身と URL を大きく変えません。
+
+### 移すときにやること
+
+1. 紹介ページを、このリポジトリに普通の HTML（静的なページ）として作り直す。画像は `public/lp/` から持ってくる。
+2. 一番上のお知らせを、終了後の文面に変える（旧ラボカレへのサインインと引き継ぎの案内を外す）。
+3. 紹介ページ用の Firebase Hosting のサイトを作って公開し、先に `web.app` の URL で確かめる。
+4. 2/1 に labcale.com の向き先を変える。
+5. 旧ラボカレのページ（`/terms`・`/privacy`・`/login`・`/app` など）を開いた人は、紹介ページへ送る。
