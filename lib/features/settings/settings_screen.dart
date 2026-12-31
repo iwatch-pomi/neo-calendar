@@ -11,9 +11,11 @@ import '../../data/providers.dart';
 import '../addons/ai/ai_paywall.dart';
 import '../addons/ai/billing_service.dart';
 import '../auth/auth_service.dart';
+import '../home_tabs.dart';
 import '../import/import_screen.dart';
 import '../notifications/notification_settings.dart';
 import '../notifications/notification_settings_screen.dart';
+import 'tab_settings_screen.dart';
 
 /// 設定：アカウント・通知・表示（週の開始曜日など）。
 class SettingsScreen extends ConsumerWidget {
@@ -26,6 +28,8 @@ class SettingsScreen extends ConsumerWidget {
     final notifier = ref.read(settingsProvider.notifier);
     final demo = ref.watch(demoModeProvider);
     final user = ref.watch(currentUserProvider).value;
+    final hiddenTabs = ref.watch(homeTabsProvider).hidden;
+    final inboxCount = ref.watch(inboxProvider).length;
 
     return Scaffold(
       body: SafeArea(
@@ -34,6 +38,32 @@ class SettingsScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
           children: [
             const PageHeader(title: '設定'),
+            // タブに出していない画面は、ここから開く
+            if (hiddenTabs.isNotEmpty) ...[
+              const SectionLabel(
+                'タブにない画面',
+                padding: EdgeInsets.fromLTRB(20, 24, 20, 8),
+              ),
+              _Group(
+                children: [
+                  for (final t in hiddenTabs)
+                    _Row(
+                      key: ValueKey('settings-open-${t.id}'),
+                      icon: t.icon,
+                      title: t.label,
+                      subtitle: t.id == HomeTab.tasks && inboxCount > 0
+                          ? '未配置 $inboxCount件'
+                          : null,
+                      onTap: () => switch (t.addon) {
+                        null => ref.read(homeTabProvider.notifier).set(t.id),
+                        final addon => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: addon.buildHome),
+                        ),
+                      },
+                    ),
+                ],
+              ),
+            ],
             const SectionLabel(
               'アカウント',
               padding: EdgeInsets.fromLTRB(20, 24, 20, 8),
@@ -129,6 +159,17 @@ class SettingsScreen extends ConsumerWidget {
                     options: const [(true, '月曜日'), (false, '日曜日')],
                     selected: settings.weekStartsOnMonday,
                     onSelected: notifier.setWeekStartsOnMonday,
+                  ),
+                ),
+                _Row(
+                  key: const ValueKey('settings-tabs'),
+                  icon: Icons.swap_horiz_rounded,
+                  title: 'タブの並び替え',
+                  subtitle: 'タブの順番と、出すものを選べます',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TabSettingsScreen(),
+                    ),
                   ),
                 ),
               ],

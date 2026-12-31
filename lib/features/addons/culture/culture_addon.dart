@@ -23,6 +23,8 @@ class CultureAddon extends CalendarAddon {
   String get name => '微生物実験の培養管理';
 
   @override
+  String get tabLabel => '培養管理';
+  @override
   String get whereToUse => '「開く」か、ホームの＋の「培養を開始」から使えます';
   @override
   String get tagline => '継代の系統と次回継代を管理';

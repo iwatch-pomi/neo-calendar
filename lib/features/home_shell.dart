@@ -4,100 +4,88 @@ import 'package:material_ui/material_ui.dart';
 import '../core/responsive.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
-import 'addons/addon_registry.dart';
 import 'addons/addons_screen.dart';
-import 'addons/ai/ai_chat_screen.dart';
-import 'addons/ai/ai_models.dart';
 import 'addons/google_calendar/google_calendar_auto_sync.dart';
 import 'addons/routine/routine_addon.dart';
 import 'addons/store/store_links.dart';
 import 'calendar/calendar_screen.dart';
 import 'calendar/day_timeline_screen.dart';
+import 'home_tabs.dart';
 import 'notifications/notification_scheduler.dart';
 import 'settings/settings_screen.dart';
 import 'todo/tasks_screen.dart';
 
-/// 下部タブの選択状態（タブの ID。並び順ではない）。
-class HomeTab extends Notifier<int> {
-  static const home = 0;
-  static const tasks = 1;
-  static const calendar = 2;
-  static const addons = 3;
-  static const settings = 4;
+export 'home_tabs.dart' show HomeTab, homeTabProvider;
 
-  /// AIアシスタントをオンにしたときだけ出るタブ。
-  static const ai = 5;
-
-  @override
-  int build() => home;
-  void set(int index) => state = index;
-}
-
-final homeTabProvider = NotifierProvider<HomeTab, int>(HomeTab.new);
-
-/// 下部タブ：ホーム／タスク／カレンダー／（AI）／アドオン／設定。
-/// AI のタブは、アドオン「AIアシスタント」がオンのときだけ出る。
+/// タブと、その画面。並びと出すものは、設定の「タブの並び替え」で変えられる（[homeTabsProvider]）。
+/// 隠した画面は設定から開き、上に「設定」に戻るボタンを出す。
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key});
+
+  /// いつも使える画面（アドオン以外）。
+  static const _basePages = <String, Widget>{
+    // ホーム（1日・1週間・1ヶ月）とカレンダーは広い画面を生かし、ほかは読みやすい幅にする
+    HomeTab.home: ReadableWidth(maxWidth: 1400, child: DayTimelineScreen()),
+    HomeTab.tasks: ReadableWidth(child: TasksScreen()),
+    HomeTab.calendar: ReadableWidth(maxWidth: 960, child: CalendarScreen()),
+    HomeTab.addons: ReadableWidth(child: AddonsScreen()),
+    HomeTab.settings: ReadableWidth(child: SettingsScreen()),
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final neo = context.neo;
-    final aiOn = ref.watch(addonIsEnabledProvider(aiAddonId));
+    final tabs = ref.watch(homeTabsProvider);
     final selected = ref.watch(homeTabProvider);
     final inboxCount = ref.watch(inboxProvider).length;
 
-    final tabs = [
-      (HomeTab.home, Icons.home_outlined, Icons.home_rounded, 'ホーム'),
-      (
-        HomeTab.tasks,
-        Icons.check_circle_outline_rounded,
-        Icons.check_circle_rounded,
-        'タスク',
-      ),
-      (
-        HomeTab.calendar,
-        Icons.calendar_month_outlined,
-        Icons.calendar_month_rounded,
-        'カレンダー',
-      ),
-      if (aiOn)
-        (
-          HomeTab.ai,
-          Icons.auto_awesome_outlined,
-          Icons.auto_awesome_rounded,
-          'AI',
-        ),
-      (
-        HomeTab.addons,
-        Icons.extension_outlined,
-        Icons.extension_rounded,
-        'アドオン',
-      ),
-      (HomeTab.settings, Icons.settings_outlined, Icons.settings_rounded, '設定'),
-    ];
-    // AI をオフにしたときに AI のタブを開いていたら、ホームに戻す
-    final index = tabs.any((t) => t.$1 == selected) ? selected : HomeTab.home;
+    final inTabs = tabs.shown.any((t) => t.id == selected);
+    // 設定から開いた、タブに出していない画面
+    final fromSettings =
+        !inTabs && tabs.hidden.any((t) => t.id == selected && t.addon == null);
+    // 開いていたアドオンのタブがなくなったときは、ホームに戻す
+    final current = inTabs || fromSettings ? selected : HomeTab.home;
+    // 隠した画面を開いているあいだは「設定」を選んだ見た目にする
+    final highlighted = fromSettings ? HomeTab.settings : current;
+    void select(String id) => ref.read(homeTabProvider.notifier).set(id);
 
     final wide = Responsive.isWide(context);
     final pages = GoogleCalendarAutoSync(
       child: RoutineAutoExtend(
         child: NotificationScheduler(
           child: StoreLinkHandler(
-            // 並びはタブの ID の順（表示の順とは別）。タブを足しても各画面の状態は残る
-            child: IndexedStack(
-              index: index,
+            child: Column(
               children: [
-                // ホーム（1日・1ヶ月）とカレンダーは広い画面を生かし、ほかは読みやすい幅にする
-                const ReadableWidth(maxWidth: 1400, child: DayTimelineScreen()),
-                const ReadableWidth(child: TasksScreen()),
-                const ReadableWidth(maxWidth: 960, child: CalendarScreen()),
-                const ReadableWidth(child: AddonsScreen()),
-                const ReadableWidth(child: SettingsScreen()),
-                // AI の画面は、はじめてタブを開いたときに作る（履歴の読み込みなどを遅らせる）
-                _LazyTab(
-                  active: aiOn && index == HomeTab.ai,
-                  child: const ReadableWidth(child: AiChatScreen()),
+                if (fromSettings)
+                  _BackToSettings(onTap: () => select(HomeTab.settings)),
+                Expanded(
+                  key: const ValueKey('tab-pages'),
+                  child: Builder(
+                    builder: (context) => MediaQuery.removePadding(
+                      context: context,
+                      removeTop: fromSettings,
+                      // 並びは [allHomeTabs] の順（表示の順とは別）。並び替えても各画面の状態は残る
+                      child: IndexedStack(
+                        index: allHomeTabs.indexWhere((t) => t.id == current),
+                        children: [
+                          for (final t in allHomeTabs)
+                            if (t.addon case final addon?)
+                              // アドオンの画面は、はじめてタブを開いたときに作る
+                              // （AI の履歴の読み込みなどを遅らせる）
+                              tabs.shown.contains(t)
+                                  ? _LazyTab(
+                                      active: current == t.id,
+                                      child: ReadableWidth(
+                                        child: addon.buildHome(context),
+                                      ),
+                                    )
+                                  : const SizedBox.shrink()
+                            else
+                              _basePages[t.id]!,
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -106,19 +94,19 @@ class HomeShell extends ConsumerWidget {
       ),
     );
     final items = [
-      for (final (id, icon, selectedIcon, label) in tabs)
+      for (final t in tabs.shown)
         _TabItem(
-          key: ValueKey('tab-$id'),
-          icon: id == index ? selectedIcon : icon,
-          label: label,
-          selected: id == index,
-          badge: id == HomeTab.tasks && inboxCount > 0,
-          onTap: () => ref.read(homeTabProvider.notifier).set(id),
+          key: ValueKey('tab-${t.id}'),
+          icon: t.id == highlighted ? t.selectedIcon : t.icon,
+          label: t.label,
+          selected: t.id == highlighted,
+          badge: t.id == HomeTab.tasks && inboxCount > 0,
+          onTap: () => select(t.id),
         ),
     ];
 
     // 幅をまたいでも各画面の状態が消えないよう、画面の部分は同じキーで置く
-    return Scaffold(
+    final scaffold = Scaffold(
       body: Row(
         children: [
           // タブレット・PC：タブを左に縦に並べる
@@ -133,9 +121,10 @@ class HomeShell extends ConsumerWidget {
                 right: false,
                 child: SizedBox(
                   width: 84,
-                  child: Column(
+                  // 横向きのスマホなど、高さが足りない画面ではスクロールできるようにする
+                  child: ListView(
+                    padding: const EdgeInsets.only(top: 12),
                     children: [
-                      const SizedBox(height: 12),
                       for (final item in items)
                         SizedBox(height: 68, child: item),
                     ],
@@ -165,7 +154,35 @@ class HomeShell extends ConsumerWidget {
               ),
             ),
     );
+    // Android の「戻る」でも、設定に戻る
+    return PopScope(
+      canPop: !fromSettings,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) select(HomeTab.settings);
+      },
+      child: scaffold,
+    );
   }
+}
+
+/// タブに出していない画面の上に出す、設定に戻るボタン。
+class _BackToSettings extends StatelessWidget {
+  const _BackToSettings({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    bottom: false,
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        key: const ValueKey('back-to-settings'),
+        onPressed: onTap,
+        icon: const Icon(Icons.chevron_left_rounded),
+        label: const Text('設定'),
+      ),
+    ),
+  );
 }
 
 /// はじめて [active] になるまで中身を作らないタブ。
@@ -237,12 +254,20 @@ class _TabItem extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              color: color,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          // 幅の狭いスマホや、大きな文字の設定でも1行に収める
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: color,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 4),

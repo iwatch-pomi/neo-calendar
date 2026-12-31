@@ -36,6 +36,7 @@
 | 12/30 | Firebase 用の紹介ページを公開（https://labcale-home.web.app ）。表示と、古い URL からの転送を確認 | 済み |
 | 12/30 | app.labcale.com の CNAME と、labcale.com の所有権の確認用の TXT（`hosting-site=labcale-home`）を Vercel に追加（1/12 の予定を前倒し。labcale.com の A レコードは 2/1 まで変えない） | 済み（証明書の発行と、API キーのウェブサイトの制限への追加も済み） |
 | Google の審査のあと | OAuth クライアント（Web）の JavaScript 生成元に `https://app.labcale.com` を足す | 未 |
+| 12/31〜 | タブの並び替え（1.1.0）。Web 版は Codemagic の「Web → Firebase Hosting」でいつでも公開できる。iPhone 版は、1.0.1 の審査が通ってから 1.1.0 として出す（審査中のビルドは差し替えない） | 未 |
 | 1/24（日） | 2通目のメール（あと1週間） | 予定 |
 | 1/30（土） | 3通目のメール（明日で終了） | 予定 |
 | 1/31（日） | 旧ラボカレ終了（この日の終わりまで） | 予定 |

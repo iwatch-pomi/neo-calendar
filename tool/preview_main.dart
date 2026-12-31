@@ -145,6 +145,10 @@ Future<void> main() async {
     line = split(line, '継代5', ['継代6', '継代7', '継代8']);
     await memory.saveCulture(line);
   }
+  // ?addons=culture,plan_pack で、そのアドオンをオンにする
+  for (final id in (Uri.base.queryParameters['addons'] ?? '').split(',')) {
+    if (id.isNotEmpty) await memory.setAddonEnabled(id, true);
+  }
   await memory.setAddonEnabled(themeAddonId, true);
   var themes = const ThemeSettings();
   for (final id in ['sakura', 'ocean', 'lavender', 'sunset', 'forest']) {

@@ -28,6 +28,8 @@ class RoutineAddon extends CalendarAddon {
   String get name => 'ルーティン（時間割）';
 
   @override
+  String get tabLabel => 'ルーティン';
+  @override
   String get whereToUse => '「開く」で時間割を登録すると、毎週の予定がカレンダーに入ります';
   @override
   String get tagline => '曜日ごとにくり返す予定を、色分けして登録';
@@ -228,6 +230,7 @@ class RoutineHomeScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('ルーティン（時間割）')),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('routine-add'),
+        heroTag: null,
         onPressed: () => openRoutineEditor(context),
         icon: const Icon(Icons.add_rounded),
         label: const Text('ルーティンを追加'),

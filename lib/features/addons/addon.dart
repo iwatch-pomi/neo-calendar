@@ -51,6 +51,10 @@ abstract class CalendarAddon {
   /// オンにしたあと、どこで使えるか（アドオン一覧のカードに出す）。
   String? get whereToUse => null;
 
+  /// タブに出すときの短い名前。null なら、タブにはできない
+  /// （ほかの画面の中で働くアドオンや、設定だけのアドオン）。
+  String? get tabLabel => null;
+
   /// アドオン一覧に出す、使い方の分かる画像（左から順に）。
   List<AddonPreview> get previews => const [];
 

@@ -31,11 +31,19 @@ class AppSettings {
     this.weekStartsOnMonday = true,
     this.homeView = HomeView.timeline,
     this.homeSpan = HomeSpan.day,
+    this.shownTabs,
+    this.hiddenTabs = const [],
   });
 
   final bool weekStartsOnMonday;
   final HomeView homeView;
   final HomeSpan homeSpan;
+
+  /// 下のタブに出す画面の ID（並び順）。null なら初期設定の並び。
+  final List<String>? shownTabs;
+
+  /// 自分で隠した画面の ID。
+  final List<String> hiddenTabs;
 
   /// [DateTime.monday] または [DateTime.sunday]。
   int get firstWeekday =>
@@ -49,6 +57,16 @@ class AppSettings {
     weekStartsOnMonday: weekStartsOnMonday ?? this.weekStartsOnMonday,
     homeView: homeView ?? this.homeView,
     homeSpan: homeSpan ?? this.homeSpan,
+    shownTabs: shownTabs,
+    hiddenTabs: hiddenTabs,
+  );
+
+  AppSettings withTabs(List<String>? shown, List<String> hidden) => AppSettings(
+    weekStartsOnMonday: weekStartsOnMonday,
+    homeView: homeView,
+    homeSpan: homeSpan,
+    shownTabs: shown,
+    hiddenTabs: hidden,
   );
 }
 
@@ -59,6 +77,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
   static const _weekKey = 'weekStartsOnMonday';
   static const _homeViewKey = 'homeView';
   static const _homeSpanKey = 'homeSpan';
+  static const _shownTabsKey = 'homeTabs.shown';
+  static const _hiddenTabsKey = 'homeTabs.hidden';
 
   SharedPreferences? get _prefs => ref.read(sharedPreferencesProvider);
 
@@ -76,6 +96,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
       homeSpan:
           HomeSpan.values.where((v) => v.name == span).firstOrNull ??
           HomeSpan.day,
+      shownTabs: prefs.getStringList(_shownTabsKey),
+      hiddenTabs: prefs.getStringList(_hiddenTabsKey) ?? const [],
     );
   }
 
@@ -87,6 +109,20 @@ class SettingsNotifier extends Notifier<AppSettings> {
   Future<void> setHomeSpan(HomeSpan span) async {
     state = state.copyWith(homeSpan: span);
     await _prefs?.setString(_homeSpanKey, span.name);
+  }
+
+  /// タブの並びと、隠した画面を保存する。[shown] が null なら初期設定に戻す。
+  Future<void> setHomeTabs(List<String>? shown, List<String> hidden) async {
+    state = state.withTabs(shown, hidden);
+    final prefs = _prefs;
+    if (prefs == null) return;
+    if (shown == null) {
+      await prefs.remove(_shownTabsKey);
+      await prefs.remove(_hiddenTabsKey);
+    } else {
+      await prefs.setStringList(_shownTabsKey, shown);
+      await prefs.setStringList(_hiddenTabsKey, hidden);
+    }
   }
 
   Future<void> setHomeView(HomeView view) async {

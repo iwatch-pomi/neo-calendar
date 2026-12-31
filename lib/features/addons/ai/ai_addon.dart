@@ -16,7 +16,9 @@ class AiAssistantAddon extends CalendarAddon {
   String get name => 'AIアシスタント';
 
   @override
-  String get whereToUse => '下のタブの「AI」で話しかけられます。ホームにもおすすめが出ます';
+  String get tabLabel => 'AI';
+  @override
+  String get whereToUse => '「AI」のタブ（タブにないときは設定の中）で話しかけられます。ホームにもおすすめが出ます';
   @override
   AiPlan? get requiredPlan => AiPlan.plus;
   @override
