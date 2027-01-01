@@ -32,6 +32,9 @@ import 'package:neo_calendar/features/addons/routine/routine_logic.dart';
 import 'package:neo_calendar/features/addons/store/store_links.dart';
 import 'package:neo_calendar/features/addons/store/store_pack_service.dart';
 import 'package:neo_calendar/features/addons/theme/app_theme.dart';
+import 'package:neo_calendar/features/notifications/notification_service.dart';
+import 'package:neo_calendar/features/notifications/web_push/push_browser.dart';
+import 'package:neo_calendar/features/notifications/web_push/web_push_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
@@ -166,6 +169,21 @@ Future<void> main() async {
   final query = Uri.base.queryParameters;
   final container = ProviderContainer(
     overrides: [
+      // ?push=ok で、Web 版の通知を本物のブラウザの機能で動かす（サーバーはまね）。?push=preparing は準備中
+      if (query['push'] case final push?)
+        notificationServiceProvider.overrideWith(
+          (ref) => WebPushService(
+            browser: createPushBrowser(),
+            uid: 'demo',
+            prefs: ref.watch(sharedPreferencesProvider),
+            openedDay: query['day'],
+            call: (data) async {
+              debugPrint('webPush ${jsonEncode(data)}');
+              if (push != 'ok') throw const PushException(preparingMessage);
+              return {'publicKey': query['key'] ?? ''};
+            },
+          ),
+        ),
       // ?here=iphone で、有料プランの画面を iPhone で買う場合の表示にする
       if (query['here'] == 'iphone')
         billingServiceProvider.overrideWithValue(

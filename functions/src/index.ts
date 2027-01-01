@@ -3,7 +3,9 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import * as functionsV1 from "firebase-functions/v1";
 import { defineSecret } from "firebase-functions/params";
+import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { HttpsError, onCall, onRequest, type CallableRequest, type FunctionsErrorCode } from "firebase-functions/v2/https";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import Stripe from "stripe";
 import { currentPlan, deleteSubscriber, refreshPlan, userIdsFromEvent, verifyWebhookAuth, type PlanOptions } from "./billing";
 import { cleanupUser } from "./cleanup";
@@ -22,6 +24,7 @@ import {
   webPurchaseAllowed,
   type WebBillingDeps,
 } from "./web-billing";
+import { WebPush, WebPushError, affectsPush, vapidKeys, webPushSender, type VapidKeys } from "./web-push";
 
 // ラボカレの AIアシスタント（有料アドオン）のサーバー。
 // アプリは Firebase の callable（ログインしたユーザーだけ）で呼ぶ。鍵（Anthropic・RevenueCat・Stripe）はここにだけ置く。
@@ -213,6 +216,64 @@ export const revenuecatWebhook = onRequest(
   },
 );
 
+let vapid: VapidKeys | null = null;
+const getVapid = async () => (vapid ??= await vapidKeys(db));
+const webPushService = new WebPush(db, webPushSender(getVapid, "https://app.labcale.com"));
+
+/**
+ * Web 版の予定の通知：この端末の登録など。
+ * - key        … 通知を使えるか確かめ、登録に使う公開鍵を返す
+ * - register   … この端末と通知の設定を登録する
+ * - unregister … この端末に送るのをやめる
+ * - test       … この端末に、テストの通知を送る
+ */
+export const webPush = onCall({ region: REGION, timeoutSeconds: 30, memory: "256MiB", maxInstances: 10 }, (req) =>
+  run(async () => {
+    const uid = req.auth?.uid;
+    if (!uid) throw new HttpsError("unauthenticated", "ログインしてください");
+    await rateLimit(store, uid, "push");
+    try {
+      switch (req.data?.action) {
+        case "key":
+          await webPushService.requireAllowed(uid);
+          return { publicKey: (await getVapid()).publicKey };
+        case "register":
+          await webPushService.register(uid, req.data);
+          return { ok: true };
+        case "unregister":
+          await webPushService.unregister(uid, req.data.endpoint);
+          return { ok: true };
+        case "test":
+          await webPushService.sendTest(uid, req.data.endpoint);
+          return { ok: true };
+        default:
+          throw new HttpsError("invalid-argument", "操作がわかりません");
+      }
+    } catch (err) {
+      if (err instanceof WebPushError) throw new HttpsError(err.code, err.message);
+      throw err;
+    }
+  }, "通知の設定を変えられませんでした。時間をおいてもう一度お試しください"),
+);
+
+/** 1分ごとに、時刻が来た予定の通知を送る */
+export const webPushSend = onSchedule(
+  { schedule: "* * * * *", region: REGION, timeoutSeconds: 120, memory: "256MiB", maxInstances: 1, retryCount: 0 },
+  async () => {
+    await webPushService.sendDue();
+  },
+);
+
+/** 予定が変わったら、その予定の通知の時刻を直す */
+export const webPushPlan = onDocumentWritten(
+  { document: "users/{uid}/blocks/{blockId}", region: REGION, timeoutSeconds: 60, memory: "256MiB", maxInstances: 10 },
+  async (event) => {
+    const after = event.data?.after.data();
+    if (!affectsPush(event.data?.before.data(), after)) return;
+    await webPushService.onBlockWrite(event.params.uid, event.params.blockId, after, Date.parse(event.time));
+  },
+);
+
 /**
  * アカウントを消したら、その人のデータをサーバーに残さない。
  * アプリも消すが、途中で通信が切れたときや、これから増えるデータの消し忘れに備えて、
@@ -237,6 +298,7 @@ export const aiCleanupOnDelete = functionsV1
           await store.deleteAccount(uid);
         },
       },
+      { name: "pushDevices", run: () => webPushService.deleteUser(uid) },
       { name: "users", run: () => db.recursiveDelete(db.collection("users").doc(uid)) },
       {
         // アドオンの要望（addonRequests）は本人が消せないので、ここで消す

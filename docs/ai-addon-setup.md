@@ -115,7 +115,8 @@ firebase deploy --only functions,firestore:rules
 | `aiQuote` | ストイックのひと言 |
 | `aiStatus` / `aiRefreshPlan` | プランと残りの確認（Googleカレンダー連携を使えるかもここで確かめる） |
 | `revenuecatWebhook` | RevenueCat からの知らせ（購入・更新・解約） |
-| `aiCleanupOnDelete` | アカウント削除のとき、AI のデータも消す |
+| `aiCleanupOnDelete` | アカウント削除のとき、AI のデータなども消す |
+| `webPush` / `webPushSend` / `webPushPlan` | Web 版の予定の通知（[web-push-setup.md](web-push-setup.md)） |
 
 `revenuecatWebhook` の URL は、デプロイの最後に表示されます
 （`https://asia-northeast1-<プロジェクトID>.cloudfunctions.net/revenuecatWebhook`）。

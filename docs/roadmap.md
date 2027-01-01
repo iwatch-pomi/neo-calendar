@@ -7,6 +7,7 @@
 - Google の審査：`docs/google-verification.md`
 - Web 版の有料プラン（Stripe）：`docs/web-billing-setup.md`
 - Android（PWA）：`docs/android-setup.md`
+- Web 版の予定の通知：`docs/web-push-setup.md`
 - App Store の提出と審査への返信：`docs/appstore/`
 
 ## 今の状況
@@ -41,6 +42,8 @@
 | Google の審査のあと | OAuth クライアント（Web）の JavaScript 生成元に `https://app.labcale.com` を足す | 未 |
 | 1/1 | タブの並び替え（1.1.0）を Web 版で公開 | 済み |
 | 〜1/11 | Stripe に登録する（本人確認に数日かかることがある）。特定商取引法の表記の氏名・住所・電話番号をどう書くか、帰省中に家族と決める | 未 |
+| 1月中 | Web 版の通知を、自分の Android で数日試す（`docs/web-push-setup.md` の手順1〜3） | 未 |
+| Google の審査の**あと** | Web 版の通知をみんなに公開する（同 手順4。プライバシーポリシーの差し替えと一緒に） | 未 |
 | 1月中 | Stripe のテスト環境で確かめる（`docs/web-billing-setup.md` の手順3〜5） | 未 |
 | iPhone 版 1.0.1 の審査が通ったら | 続けて iPhone 版 1.2.0 を出す（「Web で契約中」で購入を止めるしくみ入り） | 未 |
 | iPhone 版 1.2.0 の公開と、Google の審査の**あと** | Web 版で有料プランの販売を始める（手順6）。目標は 2月中（3月の PR の前） | 未 |
@@ -121,7 +124,7 @@ npx firebase-tools deploy --only functions,hosting
 
 ### Android（PWA）
 
-- **予定の通知は届きません**（Web 版の共通の制限）。要望が多ければ、Web のプッシュ通知を検討します。
+- 予定の通知は、作成済みで、まだ公開していません（`docs/web-push-setup.md`）。本物の Android で数日試し、プライバシーポリシーを差し替えてから公開します。圏外では届かず、省電力で遅れることがあります。
 - 有料プランは、Web 版の販売を始めるまで加入できません（無料の機能は使えます）。
 - LINE や Instagram の中のブラウザでは、追加も Googleでサインインもできないので、Chrome で開いてもらいます。
 

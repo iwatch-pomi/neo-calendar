@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +14,7 @@ import 'notification_scheduler.dart';
 import 'notification_service.dart';
 import 'notification_settings.dart';
 import 'notify_picker.dart';
+import 'web_push/web_push_service.dart';
 
 /// 設定の一覧に出す、通知の設定の要約。
 String notificationSummary(NotificationSettings s) {
@@ -39,11 +41,37 @@ class _NotificationSettingsScreenState
     with WidgetsBindingObserver {
   NotificationPermission _permission = NotificationPermission.unknown;
 
+  /// Web 版：通知を使えない理由（使えるなら null）。
+  String? _unavailable;
+
+  /// Web 版：使えるかどうかの確認中・登録中・テストの通知を送っているところ。
+  bool _busy = false;
+
+  /// Web 版の通知（サーバーから送る）。スマホのアプリでは null。
+  RemoteNotificationService? get _remote =>
+      switch (ref.read(notificationServiceProvider)) {
+        final RemoteNotificationService s => s,
+        _ => null,
+      };
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (ref.read(notificationSettingsProvider).enabled) _checkPermission();
+    if (_remote != null) {
+      _busy = true;
+      _checkAvailable();
+    }
+  }
+
+  Future<void> _checkAvailable() async {
+    final reason = await _remote?.unavailableReason();
+    if (!mounted) return;
+    setState(() {
+      _unavailable = reason;
+      _busy = false;
+    });
   }
 
   @override
@@ -88,6 +116,22 @@ class _NotificationSettingsScreenState
     } catch (e) {
       debugPrint('通知の許可を求められませんでした: $e');
     }
+    if (service case final RemoteNotificationService remote
+        when permission == NotificationPermission.granted) {
+      // 登録できたときだけオンにする（オンなのに届かない、とならないように）
+      setState(() => _busy = true);
+      try {
+        await remote.register(
+          ref.read(notificationSettingsProvider).copyWith(enabled: true),
+          force: true,
+        );
+      } on PushException catch (e) {
+        if (mounted) showMessage(context, e.message);
+        return;
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
+    }
     await notifier.setEnabled(true);
     if (!mounted) return;
     setState(() => _permission = permission);
@@ -96,9 +140,23 @@ class _NotificationSettingsScreenState
     }
   }
 
+  Future<void> _sendTest() async {
+    setState(() => _busy = true);
+    try {
+      await _remote?.sendTest(ref.read(notificationSettingsProvider));
+      if (mounted) showMessage(context, 'テストの通知を送りました。数秒で届きます');
+    } on PushException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
+    final web = _remote != null;
+    final unavailable = _unavailable;
     final settings = ref.watch(notificationSettingsProvider);
     final notifier = ref.read(notificationSettingsProvider.notifier);
     final plan = ref.watch(notificationPlanProvider);
@@ -122,10 +180,25 @@ class _NotificationSettingsScreenState
               ),
               subtitle: const Text('予定の時刻や、その少し前にお知らせします'),
               value: settings.enabled,
-              onChanged: _setEnabled,
+              // 使えないときも、オフにはできる
+              onChanged: (_busy || unavailable != null) && !settings.enabled
+                  ? null
+                  : _setEnabled,
             ),
           ),
+          if (unavailable != null) ...[
+            const SizedBox(height: 8),
+            NeoCard(
+              key: const ValueKey('notify-unavailable'),
+              margin: EdgeInsets.zero,
+              child: Text(
+                unavailable,
+                style: TextStyle(color: neo.ink, fontSize: 13, height: 1.6),
+              ),
+            ),
+          ],
           if (settings.enabled &&
+              unavailable == null &&
               _permission == NotificationPermission.denied) ...[
             const SizedBox(height: 8),
             NeoCard(
@@ -143,24 +216,32 @@ class _NotificationSettingsScreenState
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '端末の設定で、ラボカレの通知をオンにしてください。',
-                    style: TextStyle(color: neo.subtle, fontSize: 13),
+                    web
+                        ? pushPermissionSteps(defaultTargetPlatform)
+                        : '端末の設定で、ラボカレの通知をオンにしてください。',
+                    style: TextStyle(
+                      color: neo.subtle,
+                      fontSize: 13,
+                      height: 1.6,
+                    ),
                   ),
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () => ref
-                          .read(notificationServiceProvider)
-                          .openSystemSettings()
-                          .catchError((Object _) {}),
-                      child: const Text('設定を開く'),
+                      onPressed: web
+                          ? (_busy ? null : () => _setEnabled(true))
+                          : () => ref
+                                .read(notificationServiceProvider)
+                                .openSystemSettings()
+                                .catchError((Object _) {}),
+                      child: Text(web ? 'もう一度ためす' : '設定を開く'),
                     ),
                   ),
                 ],
               ),
             ),
           ],
-          if (settings.enabled) ...[
+          if (settings.enabled && unavailable == null) ...[
             const SectionLabel('予定の種類ごとの通知'),
             for (final c in NotifyCategory.values)
               _CategoryCard(
@@ -179,10 +260,20 @@ class _NotificationSettingsScreenState
               ),
             const SectionLabel('次の通知'),
             _UpcomingList(plan: plan),
+            if (web && _permission != NotificationPermission.denied)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const ValueKey('notify-test'),
+                  onPressed: _busy || unavailable != null ? null : _sendTest,
+                  icon: const Icon(Icons.send_rounded, size: 18),
+                  label: const Text('テストの通知を送る'),
+                ),
+              ),
             const SizedBox(height: 12),
             Text(
-              '通知はこの端末に予約されます（$notificationWindowDays日先までの予定・最大'
-              '$maxScheduledNotifications件。アプリを開くたびに予約し直します）。'
+              '${web ? 'このブラウザを閉じていても届きます。圏外や省電力のときは、遅れることがあります。' : '通知はこの端末に予約されます（$notificationWindowDays日先までの予定・最大'
+                        '$maxScheduledNotifications件。アプリを開くたびに予約し直します）。'}'
               'ずらした予定は新しい時刻で通知し、完了した予定・始めた予定は通知しません。'
               '予定ごと（ルーティンごと）の通知は、予定の編集画面の「通知」で決められます。',
               style: TextStyle(color: neo.subtle, fontSize: 12, height: 1.6),

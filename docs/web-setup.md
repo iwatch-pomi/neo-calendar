@@ -15,7 +15,8 @@ iPhone 版と同じコードを、ブラウザで使える Web 版として Fire
 | 有料プラン | どちらで加入しても使える。Web 版での申し込み（Stripe）は準備中（`docs/web-billing-setup.md`）。それまでは iPhone アプリから |
 | AIアシスタント | 使える（ライトプラン） |
 | Googleカレンダー連携 | 使える。ただし Google の確認は1時間ほどで切れるので、切れたら画面の上の「Googleと同期する」を押す |
-| 通知・ホーム画面のアイコン変更 | 使えない（iPhone アプリの機能） |
+| 予定の通知 | 準備中（`docs/web-push-setup.md`）。ブラウザを閉じていても届く |
+| ホーム画面のアイコン変更 | 使えない（iPhone アプリの機能） |
 
 ## 1. Firebase に「ウェブアプリ」を追加する
 1. [Firebase コンソール](https://console.firebase.google.com/) → プロジェクト → 左上の歯車 → **プロジェクトの設定**。

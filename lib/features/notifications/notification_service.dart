@@ -7,7 +7,13 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../core/settings.dart';
+import '../../data/providers.dart';
+import '../addons/store/store_links.dart';
 import 'notification_planner.dart';
+import 'notification_settings.dart';
+import 'web_push/push_browser.dart';
+import 'web_push/web_push_service.dart';
 
 /// 通知の許可の状態。
 enum NotificationPermission { granted, denied, unknown }
@@ -33,14 +39,41 @@ abstract class NotificationService {
   Future<void> openSystemSettings();
 }
 
+/// 端末に予約するのではなく、サーバーから送る通知（Web 版）。
+abstract class RemoteNotificationService implements NotificationService {
+  /// 通知を使えない理由（画面に出す文）。使えるなら null。
+  Future<String?> unavailableReason();
+
+  /// この端末に、この設定で送るようサーバーに登録する。同じ内容なら、1日に1回だけ送る。
+  /// 通知が許可されていなければ何もしない。
+  Future<void> register(NotificationSettings settings, {bool force = false});
+
+  /// 確かめるための通知を、この端末に送る。
+  Future<void> sendTest(NotificationSettings settings);
+}
+
 final notificationServiceProvider = Provider<NotificationService>((ref) {
-  if (kIsWeb) return NoopNotificationService();
+  if (kIsWeb) {
+    final uid = ref.watch(currentUserProvider.select((u) => u.value?.uid));
+    if (ref.watch(demoModeProvider) || uid == null) {
+      return NoopNotificationService();
+    }
+    final day = ref.read(pageUriProvider)?.queryParameters['day'];
+    if (day != null) ref.read(removePageQueryProvider)();
+    return WebPushService(
+      browser: createPushBrowser(),
+      call: callWebPush,
+      uid: uid,
+      prefs: ref.watch(sharedPreferencesProvider),
+      openedDay: day,
+    );
+  }
   final service = LocalNotificationService();
   ref.onDispose(service.dispose);
   return service;
 });
 
-/// 何もしない（Web のプレビュー用）。
+/// 何もしない（Web のデモ用）。
 class NoopNotificationService implements NotificationService {
   @override
   Future<NotificationPermission> requestPermission() async =>

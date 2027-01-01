@@ -19,7 +19,7 @@ English version: [Privacy Policy (English)](#en)
 | アドオンの要望（ほしいアドオンの文、使う場面、端末の種類）と、送った人のユーザーID | 「他のアドオンを探す」から要望を送ったとき |
 | AIの利用量（費用の集計）、有料プランの契約状態（プランの種類・有効期限・契約した場所・更新の状態） | アドオン「AIアシスタント」「Googleカレンダー連携」を利用したとき、有料プランを購入・更新・解約したとき |
 
-予定の通知は、端末の中だけで予約します（通知の設定と予約の内容を外部に送ることはありません）。
+予定の通知は、スマホのアプリでは端末の中だけで予約します（通知の設定と予約の内容を外部に送ることはありません）。Web 版で通知をオンにしたときだけ、サーバーから通知を送るために、ブラウザが発行する通知の宛先、通知の設定、タイムゾーン、これから通知する時刻をサーバーに保存します。通知をオフにするかサインアウトすると、その端末には送られなくなります。
 
 本アプリは、位置情報、連絡先、写真、端末内の他のカレンダーには一切アクセスしません。広告やトラッキングのための情報も取得しません。
 有料プランの支払いは、スマホのアプリではアプリを入手したストア（App Store など）、Web 版では決済会社 Stripe の画面で行われ、本アプリはクレジットカードの番号などの支払い情報を受け取りません。
@@ -32,6 +32,7 @@ English version: [Privacy Policy (English)](#en)
 - Googleカレンダーの予定を本アプリに表示し、利用者が「編集する」を選んだときは、本アプリで行った変更・削除と、本アプリで作った予定（利用者が選んだ種類だけ）を Googleカレンダーに反映するため
 - AIアシスタントで、利用者の依頼に応じて予定を組み立て・提案するため（利用量の上限の管理、不正な利用の防止を含む）
 - 有料プランの契約状態を確認するため
+- Web 版で、利用者が通知をオンにした端末に、予定の通知を送るため
 - 送られた要望をもとに、新しいアドオンを検討するため
 
 上記以外の目的には利用しません。
@@ -44,6 +45,7 @@ English version: [Privacy Policy (English)](#en)
 - **AIアシスタントを使うとき**（利用者が同意したときだけ）、依頼の文、予定と ToDo のタイトル・日時（AI が読むのに必要な期間だけ）、AIへのカスタム指示、直近の会話を、AI の処理のために **Anthropic, PBC**（米国。AI「Claude」の提供元）に送ります。**送った情報が Anthropic の AI の学習に使われることはありません**（本アプリが使う事業者向けサービス（API）に適用される [Anthropic の商用利用規約（英語）](https://www.anthropic.com/legal/commercial-terms) で定められています。[Anthropic の説明（英語）](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training)）。取り扱いは [Anthropic のプライバシーポリシー](https://www.anthropic.com/legal/privacy) をご覧ください。同意はアプリの「AIアシスタントの設定」でいつでも取り消せます。
 - 有料プランの購入・契約状態の管理には **RevenueCat, Inc.**（米国）を使います。RevenueCat には、本アプリのユーザーID と、ストアの購入情報が送られます（メールアドレスや予定は送りません）。取り扱いは [RevenueCat のプライバシーポリシー](https://www.revenuecat.com/privacy) をご覧ください。
 - **Web 版で有料プランに申し込むとき**、支払いと契約の管理のために **Stripe**（Stripe, Inc.（米国）とその関連会社）を使います。Stripe には、本アプリのユーザーID、メールアドレス、申し込んだプランが送られます（予定は送りません）。カードの情報は、利用者が Stripe の画面に直接入力します。取り扱いは [Stripe のプライバシーポリシー](https://stripe.com/jp/privacy) をご覧ください。
+- **Web 版で通知をオンにしたとき**、予定の通知（予定のタイトルと日時）は、お使いのブラウザの提供元（Google、Apple、Mozilla、Microsoft）の配信サービスを通って届きます。内容は暗号化して送るため、配信サービスは読むことができません。
 - アドオンストア（Webサイト）から予定パックや着せかえを追加するとき、本アプリはストアにその名前（ID）だけを送って中身を受け取ります。ユーザーID、メールアドレス、予定は送りません。ストアは Firebase Hosting で公開しています。
 - 法令に基づく場合を除き、利用者の同意なく第三者に提供することはありません。
 - 情報を販売したり、広告に利用したりすることはありません。
@@ -132,7 +134,7 @@ LabCale (ラボカレ, "the App", available as a mobile app and on the web) is a
 | Add-on requests (text, use case, device type) and the sender's user ID | When you send a request from "Find more add-ons" |
 | AI usage (cost totals) and subscription status (plan, expiry date, where you subscribed and renewal status) | When you use paid add-ons, or buy, renew or cancel a subscription |
 
-Event notifications are scheduled only on your device and are never sent anywhere.
+In the mobile app, event notifications are scheduled only on your device and are never sent anywhere. Only if you turn on notifications on the web version, we store the notification address issued by your browser, your notification settings, your time zone and the times of upcoming notifications on our server in order to send them. When you turn notifications off or sign out, they are no longer sent to that device.
 
 The App does not access your location, contacts, photos, or other calendars on your device, and does not collect information for advertising or tracking. Subscriptions are paid through the store where you got the App (such as the App Store) in the mobile app, or on a page provided by our payment processor Stripe on the web version; the App never receives your card number or other payment details.
 
@@ -144,6 +146,7 @@ The App does not access your location, contacts, photos, or other calendars on y
 - To show your Google Calendar events in the App and, only if you choose "Edit", to apply the changes and deletions you make in the App, and the events you create in the App (only the kinds you choose), to Google Calendar
 - To build and suggest schedules with the AI Assistant at your request (including usage limits and abuse prevention)
 - To check your subscription status
+- To send event notifications to devices where you turned them on in the web version
 - To consider new add-ons based on the requests you send
 
 We do not use information for any other purpose.
@@ -156,6 +159,7 @@ We do not use information for any other purpose.
 - **When you use the AI Assistant** (only after you agree), your request, the titles and times of your events and to-dos (only the period the AI needs), your custom instructions, and the recent conversation are sent to **Anthropic, PBC** (USA, provider of the AI "Claude") to generate a reply. **This data is not used to train Anthropic's models**, as set out in the [Anthropic Commercial Terms of Service](https://www.anthropic.com/legal/commercial-terms) that apply to the API the App uses (see also [Anthropic's explanation](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training)). See the [Anthropic Privacy Policy](https://www.anthropic.com/legal/privacy). You can withdraw consent at any time in the AI Assistant settings.
 - Subscriptions are managed with **RevenueCat, Inc.** (USA). RevenueCat receives your user ID and store purchase information (not your email address or events). See the [RevenueCat Privacy Policy](https://www.revenuecat.com/privacy).
 - **When you subscribe on the web version**, we use **Stripe** (Stripe, Inc. (USA) and its affiliates) for payment and subscription management. Stripe receives your user ID, email address and the plan you chose (not your events). You enter your card details directly on Stripe's page. See the [Stripe Privacy Policy](https://stripe.com/privacy).
+- **When you turn on notifications on the web version**, event notifications (event title and time) are delivered through the push service of your browser's provider (Google, Apple, Mozilla or Microsoft). Their contents are encrypted, so the push service cannot read them.
 - When you add an event pack or theme from the add-on store website, the App sends only its name (ID) to the store to download it. Your user ID, email address and events are not sent. The store is hosted on Firebase Hosting.
 - We do not share information with third parties without your consent, except as required by law.
 - We never sell information or use it for advertising.

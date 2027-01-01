@@ -46,6 +46,9 @@ class _NotificationSchedulerState extends ConsumerState<NotificationScheduler>
   /// 最後の予約に失敗したか（同じ内容でもやり直す）。
   bool _failed = false;
   Timer? _debounce;
+
+  /// 通知を使っているか（閉じるときには ref を読めないので、取っておく）。
+  bool _enabled = false;
   Future<void> _queue = Future.value();
   StreamSubscription<String>? _taps;
   late final NotificationService _service;
@@ -55,16 +58,25 @@ class _NotificationSchedulerState extends ConsumerState<NotificationScheduler>
     super.initState();
     _service = ref.read(notificationServiceProvider);
     WidgetsBinding.instance.addObserver(this);
-    ref.listenManual(notificationPlanProvider, (_, plan) {
-      if (plan == null) return;
-      _wanted = plan;
-      _debounce?.cancel();
-      _debounce = Timer(const Duration(milliseconds: 400), _apply);
-    }, fireImmediately: true);
+    if (_service case final RemoteNotificationService remote) {
+      // Web 版：予約はサーバーがするので、設定だけを伝える
+      ref.listenManual(notificationSettingsProvider, (_, _) {
+        _debounce?.cancel();
+        _debounce = Timer(const Duration(seconds: 1), () => _register(remote));
+      }, fireImmediately: true);
+    } else {
+      ref.listenManual(notificationPlanProvider, (_, plan) {
+        if (plan == null) return;
+        _wanted = plan;
+        _debounce?.cancel();
+        _debounce = Timer(const Duration(milliseconds: 400), _apply);
+      }, fireImmediately: true);
+    }
     ref.listenManual(notificationSettingsProvider.select((s) => s.enabled), (
       _,
       enabled,
     ) {
+      _enabled = enabled;
       if (enabled) _listenTaps();
     }, fireImmediately: true);
   }
@@ -77,6 +89,20 @@ class _NotificationSchedulerState extends ConsumerState<NotificationScheduler>
       ref.read(selectedDayProvider.notifier).set(day);
       ref.read(homeTabProvider.notifier).set(HomeTab.home);
       Navigator.of(context).popUntil((r) => r.isFirst);
+    });
+  }
+
+  void _register(RemoteNotificationService remote) {
+    if (!mounted) return;
+    final settings = ref.read(notificationSettingsProvider);
+    if (!settings.enabled) return;
+    _queue = _queue.then((_) async {
+      try {
+        await remote.register(settings);
+      } catch (e) {
+        // 次に設定が変わったとき・アプリに戻ったときにやり直す
+        debugPrint('通知を登録できませんでした: $e');
+      }
     });
   }
 
@@ -107,6 +133,9 @@ class _NotificationSchedulerState extends ConsumerState<NotificationScheduler>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       ref.invalidate(notificationPlanProvider);
+      if (_service case final RemoteNotificationService remote) {
+        _register(remote);
+      }
     }
   }
 
@@ -116,7 +145,8 @@ class _NotificationSchedulerState extends ConsumerState<NotificationScheduler>
     _debounce?.cancel();
     _taps?.cancel();
     // サインアウトなどでホームを閉じたら、その人の予定の通知は取り消す
-    if (_applied?.isNotEmpty ?? false) {
+    if ((_applied?.isNotEmpty ?? false) ||
+        (_service is RemoteNotificationService && _enabled)) {
       _queue.then((_) => _service.cancelAll()).catchError((Object e) {
         debugPrint('通知を取り消せませんでした: $e');
       });

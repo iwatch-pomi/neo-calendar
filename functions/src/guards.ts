@@ -12,6 +12,8 @@ export const RATE_LIMITS = {
   ai: { max: 20, windowSeconds: 60 },
   /** プランの確認（RevenueCat に問い合わせる） */
   billing: { max: 20, windowSeconds: 60 },
+  /** Web 版の通知の登録・テスト */
+  push: { max: 30, windowSeconds: 60 },
 } as const;
 export type RateKind = keyof typeof RATE_LIMITS;
 
