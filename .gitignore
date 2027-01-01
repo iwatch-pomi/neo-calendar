@@ -58,6 +58,7 @@ store/public/img/
 # docs/privacy-policy.md から作る（store/scripts/build-privacy.mjs）
 store/public/privacy.html
 store/public/terms.html
+store/public/tokushoho.html
 store/public/delete-account.html
 
 # 秘密の鍵・証明書（リポジトリに入れない）

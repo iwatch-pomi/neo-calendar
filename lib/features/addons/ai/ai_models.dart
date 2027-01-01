@@ -107,6 +107,57 @@ class AiUsage {
       : '今日のAI 残り$remainingPercent%';
 }
 
+/// 契約した場所。
+enum PlanStore {
+  appStore('app_store'),
+  playStore('play_store'),
+
+  /// Web 版（Stripe）。
+  web('stripe');
+
+  const PlanStore(this.id);
+
+  /// サーバーでの名前（functions/src/subscriptions.ts の BillingStore）。
+  final String id;
+}
+
+/// 続いている契約の1つ。どこで契約していても、すべての端末に同じものが届く。
+@immutable
+class PlanSubscription {
+  const PlanSubscription({
+    required this.store,
+    required this.plan,
+    this.expiresAt,
+    this.willRenew = true,
+    this.billingIssue = false,
+  });
+
+  final PlanStore store;
+  final AiPlan plan;
+
+  /// この契約で使える期限。
+  final DateTime? expiresAt;
+
+  /// 次も自動で更新されるか（解約の手続きをしたら false）。
+  final bool willRenew;
+
+  /// 更新の支払いに失敗していて、引き落としをやり直している。
+  final bool billingIssue;
+
+  static PlanSubscription? fromJson(Object? json) {
+    final m = _map(json);
+    final store = PlanStore.values.where((s) => s.id == m['store']).firstOrNull;
+    if (store == null) return null;
+    return PlanSubscription(
+      store: store,
+      plan: AiPlan.parse(m['plan']),
+      expiresAt: DateTime.tryParse(m['expiresAt'] as String? ?? '')?.toLocal(),
+      willRenew: m['willRenew'] != false,
+      billingIssue: m['billingIssue'] == true,
+    );
+  }
+}
+
 /// プランと残り。
 @immutable
 class AiStatus {
@@ -115,6 +166,8 @@ class AiStatus {
     required this.usage,
     this.briefsLeft,
     this.modes = const [],
+    this.subscriptions = const [],
+    this.webPurchase = false,
   });
 
   final AiPlan plan;
@@ -123,6 +176,12 @@ class AiStatus {
   /// 今日あと何回「AIで更新」を使えるか。null は上限なし。
   final int? briefsLeft;
   final List<AiMode> modes;
+
+  /// 続いている契約。二重課金を防ぐため、ほかの場所の契約があれば購入を止める。
+  final List<PlanSubscription> subscriptions;
+
+  /// Web 版で申し込めるか（サーバーが決める）。
+  final bool webPurchase;
 
   static const none = AiStatus(plan: AiPlan.none, usage: AiUsage.full);
 
@@ -135,6 +194,11 @@ class AiStatus {
       modes: [
         for (final v in (m['modes'] as List?) ?? const []) AiMode.parse(v),
       ],
+      subscriptions: [
+        for (final v in (m['subscriptions'] as List?) ?? const [])
+          ?PlanSubscription.fromJson(v),
+      ],
+      webPurchase: m['webPurchase'] == true,
     );
   }
 
@@ -145,6 +209,8 @@ class AiStatus {
     usage: usage ?? this.usage,
     briefsLeft: briefsLeft ?? this.briefsLeft,
     modes: modes,
+    subscriptions: subscriptions,
+    webPurchase: webPurchase,
   );
 }
 

@@ -60,6 +60,26 @@
     Flutter を使わず、ブラウザの文字だけで出す。アプリ（page_url_web.dart）からも呼ぶ。
   -->
   <script>
+    // 「ホーム画面に追加」（インストール）の確認。ブラウザが出せるようになったら取っておき、
+    // アプリの「ホーム画面に追加」を押したときに出す（page_url_web.dart から呼ぶ）。
+    (function () {
+      var saved = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        saved = e;
+      });
+      window.addEventListener('appinstalled', function () { saved = null; });
+      window.canInstallApp = function () { return saved !== null; };
+      window.installApp = async function () {
+        var e = saved;
+        if (!e) return false;
+        saved = null;
+        await e.prompt();
+        return (await e.userChoice).outcome === 'accepted';
+      };
+    })();
+  </script>
+  <script>
     window.showStartupError = function () {
       if (document.getElementById('startup-error')) return;
       function add(parent, tag, css, text) {

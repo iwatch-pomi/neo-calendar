@@ -14,7 +14,9 @@ import { BRIEF_LEVELS, PLANS, allowedMode, hasAi, type Plan } from "./plans";
 import { OverBudgetError, TimeUpError } from "./pricing";
 import { QuoteError, generateQuote } from "./quote";
 import type { Store, Suggestion } from "./store/types";
+import { isLive, type SubscriptionInfo } from "./subscriptions";
 import { DEFAULT_TZ, dayRange, localDateString, safeTimeZone } from "./time";
+import { WebBillingError } from "./web-billing";
 
 // Cloud Functions の各呼び出しの中身（Firebase に依存しないので、テストでそのまま呼べる）。
 // index.ts が、ログインしたユーザーの uid と、Firestore の store・source を渡す。
@@ -25,8 +27,10 @@ export type Deps = {
   userId: string;
   /** 予定と ToDo の読み出し元 */
   source: CalendarSource;
-  /** 今のプラン（RevenueCat から読む） */
+  /** 今のプラン（App Store と Web の契約から決める） */
   plan: () => Promise<Plan>;
+  /** Web（Stripe）で申し込めるか（Web で売っていないあいだは渡さない） */
+  webPurchase?: () => Promise<boolean>;
   now?: Date;
 };
 
@@ -281,6 +285,10 @@ export type StatusResult = {
   briefsLeft: number | null;
   modes: string[];
   googleCalendar: boolean;
+  /** 続いている契約（どこで契約しているか）。アプリはこれを見て、もう片方の購入ボタンを止める */
+  subscriptions: SubscriptionInfo[];
+  /** Web（Stripe）で申し込めるか */
+  webPurchase: boolean;
 };
 
 export async function handleStatus(deps: Deps): Promise<StatusResult> {
@@ -289,12 +297,15 @@ export async function handleStatus(deps: Deps): Promise<StatusResult> {
   const plan = await deps.plan();
   const usage = await currentUsage({ store, userId, tz: USAGE_TZ, now, plan });
   const left = hasAi(plan) ? await briefsLeft(store, userId, plan, localDateString(now, USAGE_TZ)) : 0;
-  return { plan, usage, briefsLeft: left, modes: PLANS[plan].modes, googleCalendar: PLANS[plan].googleCalendar };
+  const [record, webPurchase] = await Promise.all([store.getPlan(userId), deps.webPurchase?.() ?? false]);
+  const subscriptions = (record?.subscriptions ?? []).filter((s) => isLive(s, now));
+  return { plan, usage, briefsLeft: left, modes: PLANS[plan].modes, googleCalendar: PLANS[plan].googleCalendar, subscriptions, webPurchase };
 }
 
 /** 画面に出すエラーの理由（index.ts で HttpsError に変える） */
 export function describeError(err: unknown): { code: string; message: string; details?: Record<string, unknown> } | null {
   if (err instanceof HandlerError) return { code: err.code, message: err.message, details: err.details };
+  if (err instanceof WebBillingError) return { code: err.code, message: err.message, details: { reason: err.reason } };
   if (err instanceof PlanUnknownError) return { code: "unavailable", message: err.message, details: { reason: "plan_unknown" } };
   if (err instanceof BudgetExceededError) return { code: "resource-exhausted", message: err.message, details: { reason: "budget", usage: err.usage } };
   if (err instanceof RateLimitError) return { code: "resource-exhausted", message: err.message, details: { reason: "rate" } };

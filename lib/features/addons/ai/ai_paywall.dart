@@ -14,6 +14,7 @@ import 'ai_models.dart';
 import 'ai_providers.dart';
 import 'ai_training_note.dart';
 import 'billing_service.dart';
+import 'plan_contract.dart';
 
 /// 予定などを AI の処理のために外部（Anthropic）へ送る前に、同意をもらう（App Store の審査ガイドライン 5.1.2）。
 /// 同意したら true。
@@ -130,15 +131,42 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
     final notifier = ref.read(aiStatusNotifierProvider);
     final prefs = ref.read(sharedPreferencesProvider);
     final user = ref.read(currentUserProvider).value;
-    final purchasable = ref.read(billingServiceProvider).canPurchase;
-    if (purchasable && !await _confirmAccount(prefs, user?.uid)) return;
+    final billing = ref.read(billingServiceProvider);
+    final here = billing.store;
+    // ストアの購入は端末（Apple ID など）に付くので、別のアカウントのものでないか確かめる。Web は関係ない
+    final onDevice = here != PlanStore.web;
+    if (onDevice && !await _confirmAccount(prefs, user?.uid)) return;
     if (!mounted) return;
     setState(() => _busy = true);
     try {
+      if (want != null) {
+        // 買う直前に、ほかの場所（Web・App Store）で契約していないかをサーバーに確かめる。
+        // 画面を開いたあとに、ほかの端末で買っていることがあるため。確かめられなければ買わせない
+        final now = await notifier.refreshPlan();
+        final elsewhere = contractElsewhere(now, here);
+        if (elsewhere != null) {
+          if (mounted) {
+            showMessage(
+              context,
+              '${storeLabel(elsewhere.store, here: here)} で契約中です。二重に請求されないよう、加入を止めました',
+            );
+          }
+          return;
+        }
+      }
       await action();
+      if (want != null && billing is WebBillingService) {
+        // Stripe の画面へ移る。戻ってきたら web_purchase_return.dart が続きを行う。
+        // ブラウザの「戻る」でこの画面に戻ることもあるので、少し待ってボタンを戻す
+        await Future<void>.delayed(const Duration(seconds: 8));
+        return;
+      }
       final status = await refreshPlanUntil(notifier, want: want, tries: tries);
-      if (purchasable && user != null) {
-        if (status.plan.isPaid) {
+      if (onDevice && user != null) {
+        // Web で契約している人は、この端末の購入の持ち主ではない
+        final bought =
+            status.subscriptions.isEmpty || contractHere(status, here) != null;
+        if (status.plan.isPaid && bought) {
           await PurchaseOwner.save(prefs, uid: user.uid, email: user.email);
         } else {
           await PurchaseOwner.forget(prefs, user.uid);
@@ -172,6 +200,26 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
       if (mounted) {
         showMessage(context, 'うまくいきませんでした。購入できているときは「購入を復元」をお試しください');
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// 契約の管理（解約・支払い方法の変更）の画面を開く。
+  Future<void> _manage() async {
+    final billing = ref.read(billingServiceProvider);
+    setState(() => _busy = true);
+    try {
+      final url = await billing.manageUrl();
+      if (!mounted) return;
+      if (billing is WebBillingService) {
+        billing.open(url);
+        await Future<void>.delayed(const Duration(seconds: 8));
+      } else {
+        await openUrl(context, url);
+      }
+    } on AiException catch (e) {
+      if (mounted) showMessage(context, e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -231,6 +279,14 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
     final email = ref.watch(currentUserProvider).value?.email;
     final current = status.value?.plan ?? AiPlan.none;
     final billing = ref.read(billingServiceProvider);
+    final here = billing.store;
+    final canPurchase = billing.canPurchase(status.value);
+    final subs = status.value?.subscriptions ?? const <PlanSubscription>[];
+    final elsewhere = contractElsewhere(status.value, here);
+    // Web の支払いに失敗しているときは、新しく買わずに、支払い方法を直してもらう
+    final unpaid =
+        here == PlanStore.web &&
+        (contractHere(status.value, here)?.billingIssue ?? false);
 
     final list = offers.value ?? const <PlanOffer>[];
     final selected = list.where((o) => o.plan == _selected).firstOrNull;
@@ -271,6 +327,30 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
                 ],
               ),
             ),
+          if (isDoubleBilled(status.value))
+            NeoCard(
+              key: const ValueKey('paywall-double'),
+              margin: const EdgeInsets.only(top: 12),
+              color: const Color(0xFFFDECEA),
+              child: Text(
+                '${{for (final s in subs) storeLabel(s.store, here: here)}.join(' と ')} の両方で契約していて、両方に請求されています。'
+                'どちらか1つを解約してください。\n'
+                '${{for (final s in subs) '・${storeLabel(s.store, here: here)}：${manageWhere(s.store, here: here)}'}.join('\n')}',
+                // 背景の色は着せかえで変わらないので、文字の色も決めておく
+                style: const TextStyle(
+                  color: Color(0xFF5F2120),
+                  height: 1.6,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          for (final s in subs)
+            _ContractCard(
+              subscription: s,
+              here: here,
+              now: ref.read(clockProvider)(),
+              onManage: s.store == here && !_busy ? _manage : null,
+            ),
           const SizedBox(height: 12),
           if (offers.isLoading)
             const Padding(
@@ -293,7 +373,7 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
                 onTap: () => setState(() => _selected = o.plan),
               ),
           const SizedBox(height: 12),
-          if (!billing.canPurchase) ...[
+          if (!canPurchase && subs.isEmpty) ...[
             NeoCard(
               key: const ValueKey('ai-web-purchase'),
               color: neo.primarySoft,
@@ -315,6 +395,9 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
               onPressed:
                   _busy ||
                       !known ||
+                      !canPurchase ||
+                      elsewhere != null ||
+                      unpaid ||
                       selected == null ||
                       selected.plan == current
                   ? null
@@ -327,7 +410,11 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  selected == null
+                  elsewhere != null
+                      ? '${storeLabel(elsewhere.store, here: here)} で契約中'
+                      : unpaid
+                      ? 'お支払い方法を直してください'
+                      : selected == null
                       ? 'プランを選んでください'
                       : selected.plan == current
                       ? '加入中のプランです'
@@ -336,12 +423,13 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
               ),
             ),
             const SizedBox(height: 4),
-            TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => _run(billing.restore, '復元できる購入はありませんでした'),
-              child: const Text('購入を復元'),
-            ),
+            if (here != PlanStore.web)
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => _run(billing.restore, '復元できる購入はありませんでした'),
+                child: const Text('購入を復元'),
+              ),
             const SizedBox(height: 8),
             Text(
               [
@@ -370,8 +458,69 @@ class _AiPaywallScreenState extends ConsumerState<AiPaywallScreen> {
                 onPressed: () => openUrl(context, Env.privacyPolicyUrl),
                 child: const Text('プライバシーポリシー'),
               ),
+              if (here == PlanStore.web && canPurchase)
+                TextButton(
+                  key: const ValueKey('paywall-legal'),
+                  onPressed: () => openUrl(context, Env.legalNoticeUrl),
+                  child: const Text('特定商取引法に基づく表記'),
+                ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 続いている契約の1つ：どこで契約しているか、次の更新日、管理する場所。
+class _ContractCard extends StatelessWidget {
+  const _ContractCard({
+    required this.subscription,
+    required this.here,
+    required this.now,
+    required this.onManage,
+  });
+
+  final PlanSubscription subscription;
+  final PlanStore here;
+  final DateTime now;
+  final VoidCallback? onManage;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    final s = subscription;
+    final mine = s.store == here;
+    return NeoCard(
+      key: ValueKey('contract-${s.store.name}'),
+      margin: const EdgeInsets.only(top: 12),
+      color: neo.primarySoft,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${storeLabel(s.store, here: here)} で契約中',
+            style: TextStyle(
+              color: neo.ink,
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [
+              contractSummary(s, now),
+              if (!mine) elsewhereMessage(s, here: here),
+            ].join('\n'),
+            style: TextStyle(color: neo.ink, height: 1.6, fontSize: 13),
+          ),
+          if (mine)
+            TextButton(
+              key: const ValueKey('contract-manage'),
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: onManage,
+              child: Text(s.billingIssue ? 'お支払い方法を直す' : '契約を管理（変更・解約）'),
+            ),
         ],
       ),
     );

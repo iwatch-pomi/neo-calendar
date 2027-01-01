@@ -1,8 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
-import { PAID_PLANS, highestPlan, type Plan } from "./plans";
+import { PAID_PLANS, highestPlan, type PaidPlan, type Plan } from "./plans";
 import type { PlanRecord, Store } from "./store/types";
+import { RENEWAL_LAG_MS, isLive, isUsable, type BillingStore, type SubscriptionInfo } from "./subscriptions";
 
-// AIアシスタントのプラン（App Store のサブスクリプション）。購入・解約・更新は RevenueCat が管理する。
+// 有料プラン。App Store の購入・解約・更新は RevenueCat が、Web（Stripe）の分は web-billing.ts が受け持ち、
+// ここで1つにまとめて保存する（どちらで契約しても、すべての端末で同じプランになる）。
 // アプリは RevenueCat の「アプリのユーザー ID」に Firebase の uid を使う（Purchases.logIn(uid)）。
 // プランは、アプリの言うことを信じず、必ずサーバーから RevenueCat に問い合わせて決める。
 // - 古くなったら（PLAN_TTL_MS）・期限を過ぎたら、AI を使うときに読み直す
@@ -13,8 +15,8 @@ import type { PlanRecord, Store } from "./store/types";
 export const PLAN_TTL_MS = 60 * 60 * 1000;
 /** 「未加入」を信じてよい時間。購入・更新の反映が遅れても、払っている人を長く止めないように短くする */
 export const NONE_TTL_MS = 5 * 60 * 1000;
-/** 更新日を過ぎても、更新が RevenueCat に届くまで使えるようにしておく時間（解約・返金した人は除く） */
-export const RENEWAL_LAG_MS = 60 * 60 * 1000;
+/** App Store が、失敗した更新の引き落としをやり直す期間。このあいだは、ほかの場所で買うと二重課金になりうる */
+export const STORE_RETRY_MS = 60 * 24 * 60 * 60 * 1000;
 /** RevenueCat に届かないとき、最後に確かめたプランを期限のあとも使える時間（障害で、払っている人を止めない） */
 export const OUTAGE_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -36,7 +38,50 @@ export class PlanUnknownError extends Error {
 export type FetchLike = (url: string, init: { method?: string; headers: Record<string, string> }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 type Entitlement = { expires_date?: string | null; grace_period_expires_date?: string | null; product_identifier?: string };
-type Subscription = { unsubscribe_detected_at?: string | null; refunded_at?: string | null };
+type Subscription = {
+  store?: string;
+  expires_date?: string | null;
+  grace_period_expires_date?: string | null;
+  unsubscribe_detected_at?: string | null;
+  refunded_at?: string | null;
+  billing_issues_detected_at?: string | null;
+};
+
+const latest = (...dates: (string | null | undefined)[]) =>
+  dates
+    .filter((d): d is string => typeof d === "string")
+    .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())
+    .at(-1) ?? null;
+
+const STORES: Record<string, BillingStore> = { app_store: "app_store", mac_app_store: "app_store", play_store: "play_store" };
+
+/** 商品 ID（neocalendar_ai_plus_monthly など）から、プランを決める。アプリの planForIds と同じ決まり */
+function planOfProduct(id: string): PaidPlan | null {
+  const parts = id.toLowerCase().split(/[._\-:]/);
+  return PAID_PLANS.find((p) => parts.includes(p)) ?? null;
+}
+
+/** RevenueCat の返事から、まだ続いている App Store・Google Play の契約を取り出す */
+export function subscriptionsFromSubscriber(body: unknown, now: Date): SubscriptionInfo[] {
+  const all = (body as { subscriber?: { subscriptions?: Record<string, Subscription> } })?.subscriber?.subscriptions ?? {};
+  const out: SubscriptionInfo[] = [];
+  for (const [id, s] of Object.entries(all)) {
+    const store = STORES[s?.store ?? ""];
+    const plan = planOfProduct(id);
+    const expiresAt = latest(s?.expires_date, s?.grace_period_expires_date);
+    if (!store || !plan || !expiresAt || s.refunded_at) continue;
+    const info: SubscriptionInfo = {
+      store,
+      plan,
+      expiresAt,
+      willRenew: !s.unsubscribe_detected_at,
+      billingIssue: Boolean(s.billing_issues_detected_at),
+    };
+    const retrying = new Date(expiresAt).getTime() + STORE_RETRY_MS > now.getTime();
+    if (isUsable(info, now) || (retrying && isLive(info, now))) out.push(info);
+  }
+  return out;
+}
 
 /** RevenueCat の返事から、今有効なエンタイトルメント（= プラン）を選ぶ */
 export function planFromSubscriber(body: unknown, now: Date): { plan: Plan; expiresAt: string | null } {
@@ -51,7 +96,7 @@ export function planFromSubscriber(body: unknown, now: Date): { plan: Plan; expi
   const active = new Map<string, string | null>();
   for (const [id, e] of Object.entries(entitlements)) {
     // 期限は、猶予期間（支払いの失敗をやり直している間）があればそちらまで
-    const until = [e?.expires_date, e?.grace_period_expires_date].filter((d): d is string => typeof d === "string").sort().at(-1) ?? null;
+    const until = latest(e?.expires_date, e?.grace_period_expires_date);
     // expires_date が null は買い切り（期限なし）
     // 自動更新のままなら、更新が届くまでの少しの間も有効とみなす（期限は延ばさないので、次に使うときに読み直す）
     const sub = e?.product_identifier ? subscriptions[e.product_identifier] : undefined;
@@ -62,21 +107,49 @@ export function planFromSubscriber(body: unknown, now: Date): { plan: Plan; expi
   return { plan, expiresAt: plan === "none" ? null : (active.get(plan) ?? null) };
 }
 
-/** RevenueCat に問い合わせてプランを決め、保存する */
-export async function refreshPlan(
-  store: Store,
-  userId: string,
-  opts: { apiKey: string | undefined; now?: Date; fetch?: FetchLike },
-): Promise<PlanRecord> {
+export type PlanOptions = {
+  apiKey: string | undefined;
+  now?: Date;
+  fetch?: FetchLike;
+  /** Web（Stripe）の契約を読む。Web で売っていないあいだは渡さない */
+  webSubscriptions?: (userId: string) => Promise<SubscriptionInfo[]>;
+};
+
+/** App Store（RevenueCat）と Web（Stripe）のプランを合わせる。上のプランを採り、同じプランなら長く使えるほうの期限にする */
+export function combinePlans(
+  app: { plan: Plan; expiresAt: string | null },
+  web: SubscriptionInfo[],
+  now: Date,
+): { plan: Plan; expiresAt: string | null } {
+  const active = web.filter((s) => isUsable(s, now));
+  const plan = highestPlan([app.plan, ...active.map((s) => s.plan)]);
+  if (plan === "none") return { plan, expiresAt: null };
+  const until = active.filter((s) => s.plan === plan).map((s) => s.expiresAt);
+  if (app.plan === plan) until.push(app.expiresAt);
+  return { plan, expiresAt: until.includes(null) ? null : latest(...until) };
+}
+
+/** App Store（RevenueCat）と Web（Stripe）に問い合わせてプランを決め、保存する。どちらかに届かなければエラーにする */
+export async function refreshPlan(store: Store, userId: string, opts: PlanOptions): Promise<PlanRecord> {
   if (!opts.apiKey) throw new BillingNotConfiguredError();
   const now = opts.now ?? new Date();
   const doFetch = opts.fetch ?? (fetch as unknown as FetchLike);
-  const res = await doFetch(API + encodeURIComponent(userId), {
-    headers: { Authorization: `Bearer ${opts.apiKey}`, Accept: "application/json" },
-  });
-  if (!res.ok) throw new Error(`RevenueCat から読めませんでした（${res.status}）`);
-  const { plan, expiresAt } = planFromSubscriber(await res.json(), now);
-  const record: PlanRecord = { plan, expiresAt, checkedAt: now.toISOString() };
+  const [body, web] = await Promise.all([
+    doFetch(API + encodeURIComponent(userId), {
+      headers: { Authorization: `Bearer ${opts.apiKey}`, Accept: "application/json" },
+    }).then((res) => {
+      if (!res.ok) throw new Error(`RevenueCat から読めませんでした（${res.status}）`);
+      return res.json();
+    }),
+    opts.webSubscriptions?.(userId) ?? [],
+  ]);
+  const { plan, expiresAt } = combinePlans(planFromSubscriber(body, now), web, now);
+  const record: PlanRecord = {
+    plan,
+    expiresAt,
+    checkedAt: now.toISOString(),
+    subscriptions: [...subscriptionsFromSubscriber(body, now), ...web],
+  };
   await store.setPlan(userId, record);
   return record;
 }
@@ -99,7 +172,8 @@ export async function deleteSubscriber(userId: string, opts: { apiKey: string | 
 
 /** 保存したプランが古い・期限を過ぎていれば、読み直す必要がある */
 export function isStale(record: PlanRecord | null, now: Date): boolean {
-  if (!record) return true;
+  // 契約の一覧を保存していなかったころのものは、読み直す
+  if (!record?.subscriptions) return true;
   const ttl = record.plan === "none" ? NONE_TTL_MS : PLAN_TTL_MS;
   if (now.getTime() - new Date(record.checkedAt).getTime() > ttl) return true;
   return record.plan !== "none" && record.expiresAt !== null && new Date(record.expiresAt) <= now;
@@ -113,7 +187,7 @@ export function isStale(record: PlanRecord | null, now: Date): boolean {
 export async function currentPlan(
   store: Store,
   userId: string,
-  opts: { apiKey: string | undefined; now?: Date; fetch?: FetchLike },
+  opts: PlanOptions,
 ): Promise<Plan> {
   const now = opts.now ?? new Date();
   const saved = await store.getPlan(userId);

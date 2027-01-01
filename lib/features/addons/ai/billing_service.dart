@@ -1,18 +1,20 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/app_platform.dart';
+import '../../../core/env.dart';
+import '../../../core/page_url/page_url.dart';
 import 'ai_models.dart';
+import 'ai_service.dart';
 
-/// App Store・Google Play で売っているプランの1つ。
+/// 売っているプランの1つ。
 class PlanOffer {
   const PlanOffer({required this.plan, required this.priceLabel, this.package});
 
   final AiPlan plan;
 
-  /// ストアの値段（例：「¥480」）。
+  /// 値段（例：「¥480」）。iPhone では App Store の表示を使う。
   final String priceLabel;
 
   /// RevenueCat のパッケージ（デモ・テストでは null）。
@@ -37,8 +39,8 @@ class BillingException implements Exception {
   String toString() => message;
 }
 
-/// 有料プランの購入（App Store・Google Play のアプリ内課金）。購入・解約・更新は RevenueCat が管理する。
-/// どのプランが有効かは、アプリではなくサーバーが RevenueCat に問い合わせて決める。
+/// 有料プランの購入（iPhone は App Store のアプリ内課金、Web 版は Stripe）。
+/// どのプランが有効かは、アプリではなくサーバーが両方に問い合わせて決める。
 abstract class BillingService {
   /// 購入できるプラン（安い順）。
   Future<List<PlanOffer>> offers();
@@ -49,8 +51,14 @@ abstract class BillingService {
   /// 以前の購入を復元する（機種変更など）。
   Future<void> restore();
 
-  /// この端末で購入できるか（Web 版では購入できない）。
-  bool get canPurchase => true;
+  /// ここで買うと、どこの契約になるか。
+  PlanStore get store;
+
+  /// ここで購入できるか。Web 版は、サーバーが申し込みを始めているときだけ。
+  bool canPurchase(AiStatus? status) => true;
+
+  /// 契約の管理（解約・支払い方法の変更）の画面の URL。
+  Future<String> manageUrl();
 }
 
 /// 購入が、ラボカレの別のアカウントに付いているときの説明。
@@ -174,7 +182,15 @@ class RevenueCatBillingService implements BillingService {
   };
 
   @override
-  bool get canPurchase => true;
+  PlanStore get store => AppPlatform.current == AppPlatform.android
+      ? PlanStore.playStore
+      : PlanStore.appStore;
+
+  @override
+  bool canPurchase(AiStatus? status) => true;
+
+  @override
+  Future<String> manageUrl() async => Env.manageSubscriptionsUrl;
 
   Future<void> _ensureConfigured() async {
     if (apiKey.isEmpty) {
@@ -266,13 +282,28 @@ class RevenueCatBillingService implements BillingService {
   });
 }
 
-/// Web 版：購入はできない（アプリ内課金はスマホのアプリだけ）。
-/// スマホのアプリで加入したプランは、サーバーが同じアカウントで確認するので Web でも使える。
+/// Web 版：Stripe の画面（checkout.stripe.com）で申し込む。カード番号はラボカレを通らない。
+/// 購入のあとは「?purchase=done」を付けて戻ってくる（web_purchase_return.dart）。
 class WebBillingService implements BillingService {
-  const WebBillingService();
+  const WebBillingService({
+    required this.ai,
+    this.origin = _pageOrigin,
+    this.open = openPage,
+  });
+
+  final AiService ai;
+  final String Function() origin;
+
+  /// 同じタブで、Stripe の画面へ移る。
+  final void Function(String url) open;
+
+  static String _pageOrigin() => Uri.base.origin;
 
   @override
-  bool get canPurchase => false;
+  PlanStore get store => PlanStore.web;
+
+  @override
+  bool canPurchase(AiStatus? status) => status?.webPurchase ?? false;
 
   @override
   Future<List<PlanOffer>> offers() async => [
@@ -282,29 +313,45 @@ class WebBillingService implements BillingService {
 
   @override
   Future<void> purchase(PlanOffer offer) async =>
-      throw const BillingException(webPurchaseMessage);
+      open(await ai.webCheckoutUrl(offer.plan, origin: origin()));
 
-  /// 購入の復元はできないので、サーバーでプランを読み直すだけにする。
+  /// 購入の復元はいらないので、サーバーでプランを読み直すだけにする。
   @override
   Future<void> restore() async {}
+
+  @override
+  Future<String> manageUrl() => ai.webPortalUrl(origin: origin());
 }
 
-/// Web 版で有料プランについて伝える文言。
+/// Web 版で申し込みを始めていないあいだの文言。
 ///
 /// iPhone 版には、ほかの OS の名前を入れない（App Store の審査 Guideline 2.3.10）。
 const webPurchaseMessage =
     '有料プランには、iPhone アプリ（App Store）から加入できます。'
-    '${kIsWeb ? 'Android 版は準備中です。' : ''}'
+    'Web 版での申し込みは準備中です。'
     '加入すると、同じアカウントでサインインした Web 版でも使えます。';
 
 /// デモモード・テスト：購入すると、すぐそのプランになる。
 class DemoBillingService implements BillingService {
-  DemoBillingService({required this.onPurchased});
+  DemoBillingService({required this.onPurchased, PlanStore? store})
+    : store =
+          store ??
+          switch (AppPlatform.current) {
+            AppPlatform.android => PlanStore.playStore,
+            AppPlatform.web => PlanStore.web,
+            AppPlatform.ios => PlanStore.appStore,
+          };
 
   final void Function(AiPlan plan) onPurchased;
 
   @override
-  bool get canPurchase => true;
+  final PlanStore store;
+
+  @override
+  bool canPurchase(AiStatus? status) => true;
+
+  @override
+  Future<String> manageUrl() async => Env.manageSubscriptionsUrl;
 
   @override
   Future<List<PlanOffer>> offers() async => [

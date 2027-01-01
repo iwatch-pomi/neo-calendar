@@ -8,22 +8,25 @@ import 'package:neo_calendar/data/providers.dart';
 import 'package:neo_calendar/features/addons/ai/ai_models.dart';
 import 'package:neo_calendar/features/addons/ai/ai_paywall.dart';
 import 'package:neo_calendar/features/addons/ai/ai_providers.dart';
+import 'package:neo_calendar/features/addons/ai/ai_service.dart';
 import 'package:neo_calendar/features/addons/ai/billing_service.dart';
+
+class _NoWeb implements AiService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   group('Web 版の有料プラン', () {
-    test('購入はできず、値段だけ見せる', () async {
-      const billing = WebBillingService();
-      expect(billing.canPurchase, isFalse);
+    test('申し込みを始めるまでは購入できず、値段だけ見せる', () async {
+      final billing = WebBillingService(ai: _NoWeb());
+      expect(billing.canPurchase(AiStatus.none), isFalse);
+      expect(billing.canPurchase(null), isFalse);
       final offers = await billing.offers();
       expect(offers.map((o) => (o.plan, o.priceLabel)), [
         (AiPlan.mini, '¥150'),
         (AiPlan.plus, '¥480'),
       ]);
-      await expectLater(
-        billing.purchase(offers.first),
-        throwsA(isA<BillingException>()),
-      );
     });
 
     testWidgets('有料プランの画面では、iPhone アプリで加入するよう案内する', (tester) async {
@@ -32,7 +35,9 @@ void main() {
           overrides: [
             demoModeProvider.overrideWithValue(true),
             memoryRepositoryProvider.overrideWithValue(MemoryRepository()),
-            billingServiceProvider.overrideWithValue(const WebBillingService()),
+            billingServiceProvider.overrideWithValue(
+              WebBillingService(ai: _NoWeb()),
+            ),
           ],
           child: MaterialApp(
             theme: buildTheme(NeoColors.light),

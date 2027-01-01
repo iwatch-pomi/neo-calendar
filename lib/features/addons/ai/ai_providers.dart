@@ -9,6 +9,7 @@ import 'ai_models.dart';
 import 'ai_service.dart';
 import 'ai_store.dart';
 import 'billing_service.dart';
+import 'plan_contract.dart';
 
 /// デモモードの AI の履歴（アプリを閉じるまで残す）。
 final demoAiStoreProvider = Provider<MemoryAiStore>((ref) => MemoryAiStore());
@@ -44,8 +45,7 @@ final billingServiceProvider = Provider<BillingService>((ref) {
       },
     );
   }
-  // Web では購入できない（スマホのアプリで加入したプランは Web でも使える）
-  if (kIsWeb) return const WebBillingService();
+  if (kIsWeb) return WebBillingService(ai: ref.watch(aiServiceProvider));
   final user = ref.watch(currentUserProvider).value;
   return RevenueCatBillingService(
     // App Store と Google Play で、RevenueCat の公開 API キーが別になる
@@ -65,7 +65,16 @@ class AiStatusNotifier extends AsyncNotifier<AiStatus> {
   final String? uid;
 
   @override
-  Future<AiStatus> build() => ref.watch(aiServiceProvider).status();
+  Future<AiStatus> build() async {
+    final s = await ref.watch(aiServiceProvider).status();
+    _notice(s);
+    return s;
+  }
+
+  /// 二重の契約・支払いの失敗があれば、ホームの上で知らせる。
+  void _notice(AiStatus s) {
+    if (_current) ref.read(contractNoticeProvider.notifier).update(uid, s);
+  }
 
   /// サーバーの返事は、今サインインしているアカウントのもの。
   bool get _current =>
@@ -90,6 +99,7 @@ class AiStatusNotifier extends AsyncNotifier<AiStatus> {
     final s = await ref.read(aiServiceProvider).refreshPlan();
     // 待っているあいだにアカウントが変わったら、画面には反映しない
     if (_current) state = AsyncData(s);
+    _notice(s);
     return s;
   }
 

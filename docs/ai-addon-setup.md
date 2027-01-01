@@ -11,6 +11,8 @@
 > Googleカレンダー連携も「未加入」として止まります。今 Googleカレンダー連携を使っている場合は、
 > このバージョンを TestFlight に出す前にセットアップを済ませてください。
 
+Web 版（Stripe）での販売は [web-billing-setup.md](web-billing-setup.md) にあります。この文書は iPhone の分です。
+
 有料プランは、次の4つの仕組みで動きます。
 
 | 部品 | 役割 |

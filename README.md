@@ -99,7 +99,7 @@ iPhone 版を先行して開発し、同じコード（Flutter）で Android 版
   - Authentication：Appleでサインイン / Google / メール+パスワード
   - Cloud Firestore：`users/{uid}/...` に保存。オフラインでも書き込みでき、復帰時に同期
   - Cloud Functions（`functions/`、TypeScript）：AIアシスタントと有料プランの確認のサーバー。Claude API・RevenueCat の鍵はここにだけ置く
-- 有料プラン（ミニ・ライト）：App Store のサブスクリプションを RevenueCat で管理
+- 有料プラン（ミニ・ライト）：iPhone は App Store（RevenueCat で管理）、Web は Stripe（準備中。[docs/web-billing-setup.md](docs/web-billing-setup.md)）。同じアカウントで二重に買えないようにしている
 - Firebase が未設定の場合は、端末内だけで動く **デモモード**（サンプルデータ入り）で起動します（AIアシスタントは AI を呼ばない簡単な動きになり、購入もその場で切り替わります）
 
 ```
@@ -231,7 +231,7 @@ iOS の Firebase 設定は `GoogleService-Info.plist` をリポジトリに置�
 ## Web 版
 同じコードをブラウザ向けにビルドし、Firebase Hosting（まずは `labcale.web.app`、のちに `labcale.com`）に公開します。
 データは iPhone 版と同じなので、PC のブラウザでも同じ予定を見て編集できます。
-- 有料プランの加入は iPhone アプリだけ。iPhone で加入したプランは Web でも使えます
+- 有料プランは、iPhone と Web のどちらで加入しても、両方で使えます（Web での申し込みは準備中）
 - Googleカレンダー連携も使えます（Google の確認が切れたら、画面の上の「Googleと同期する」を押す）
 - 通知とホーム画面のアイコン変更は iPhone アプリだけ
 - PC の広い画面では、中央に程よい幅で表示します
@@ -239,8 +239,10 @@ iOS の Firebase 設定は `GoogleService-Info.plist` をリポジトリに置�
 ビルドと公開は Codemagic のワークフロー **Web → Firebase Hosting**（`codemagic.yaml`、設定は `firebase.web.json`）で行います。
 準備の手順は [docs/web-setup.md](docs/web-setup.md) にあります。
 
-## Android 版
-Codemagic のワークフロー **Android → AAB** で、Google Play に出す AAB を作ります（Mac も Android Studio もいりません）。
+## Android
+Android の人には、Google Play のアプリではなく、Web 版を「ホーム画面に追加」して使ってもらいます（PWA。[docs/android-setup.md](docs/android-setup.md)）。
+
+次のアプリ版のビルドは、今は使っていません（コードと設定は残しています）。Codemagic のワークフロー **Android → AAB** で、Google Play に出す AAB を作ります（Mac も Android Studio もいりません）。
 - Firebase の設定は、iPhone 版と同じくビルド時に渡します（`FIREBASE_ANDROID_API_KEY`・`FIREBASE_ANDROID_APP_ID`）。`google-services.json` はリポジトリに入れません。
 - Googleでサインインは、ウェブ クライアントの ID（`GOOGLE_WEB_CLIENT_ID`）と、署名の SHA-1 の登録で動きます。
 - Appleでサインインは、ブラウザで Apple の画面が開きます（iPhone で作ったアカウントにも入れます）。

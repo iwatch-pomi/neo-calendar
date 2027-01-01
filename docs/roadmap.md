@@ -5,14 +5,16 @@
 関係する資料：
 - 旧ラボカレの終了と引き継ぎ（お知らせ文・メール・切り替え手順）：`docs/legacy-migration.md`
 - Google の審査：`docs/google-verification.md`
-- Android 版：`docs/android-setup.md`、`docs/googleplay/`
+- Web 版の有料プラン（Stripe）：`docs/web-billing-setup.md`
+- Android（PWA）：`docs/android-setup.md`
 - App Store の提出と審査への返信：`docs/appstore/`
 
 ## 今の状況
 
 - **iPhone 版**：審査待ち（12/30 に、Android の話を消した 1.0.1 の新しいビルドで再提出。Guideline 2.3.10 の指摘への対応）。
 - **Google の審査**：返事待ち。12月末の指摘（`web.app` のホームページは不可）に対応し、12/30 にホームページとプライバシーポリシーを `about.labcale.com` に移して送信し直し、メールにも返信した。審査が終わるまで、アプリ名・ロゴ・URL・スコープを変えない。デモ動画（YouTube の限定公開）と、Vercel の TXT・`about` のレコードも消さない。
-- **Android 版**：4月の新学期に間に合うように、準備を1月に前倒しする案を作成（2027/1/1）。個人アカウントで無料版を先に出すか、組織アカウントで有料プランも付けるかは未定。`docs/android-setup.md` の「はじめに」。
+- **Android**：Google Play には出さず、Web 版を「ホーム画面に追加」して使ってもらうことに決定（2027/1/1）。案内のしくみは作成済み。`docs/android-setup.md`。
+- **有料プラン**：iPhone は App Store、Web は Stripe で、同じ値段（150円・480円）で売る。二重課金を防ぐしくみまで作成済みで、Stripe の準備が済むまでオフ（2027/1/1）。`docs/web-billing-setup.md`。
 - **PR**：4月の研究室配属に向けた計画を作成（2027/1/1）。`docs/pr-plan.md`。
 - **Web 版**：旧ラボカレのユーザーを受け入れられるようにした（設定 → 旧ラボカレから引き継ぐ）。
 - **既存ユーザーへのメール**：12/23 に1通目を送信済み。
@@ -37,13 +39,17 @@
 | 12/30 | Firebase 用の紹介ページを公開（https://labcale-home.web.app ）。表示と、古い URL からの転送を確認 | 済み |
 | 12/30 | app.labcale.com の CNAME と、labcale.com の所有権の確認用の TXT（`hosting-site=labcale-home`）を Vercel に追加（1/12 の予定を前倒し。labcale.com の A レコードは 2/1 まで変えない） | 済み（証明書の発行と、API キーのウェブサイトの制限への追加も済み） |
 | Google の審査のあと | OAuth クライアント（Web）の JavaScript 生成元に `https://app.labcale.com` を足す | 未 |
-| 12/31〜 | タブの並び替え（1.1.0）。Web 版は Codemagic の「Web → Firebase Hosting」でいつでも公開できる。iPhone 版は、1.0.1 の審査が通ってから 1.1.0 として出す（審査中のビルドは差し替えない） | 未 |
+| 1/1 | タブの並び替え（1.1.0）を Web 版で公開 | 済み |
+| 〜1/11 | Stripe に登録する（本人確認に数日かかることがある）。特定商取引法の表記の氏名・住所・電話番号をどう書くか、帰省中に家族と決める | 未 |
+| 1月中 | Stripe のテスト環境で確かめる（`docs/web-billing-setup.md` の手順3〜5） | 未 |
+| iPhone 版 1.0.1 の審査が通ったら | 続けて iPhone 版 1.2.0 を出す（「Web で契約中」で購入を止めるしくみ入り） | 未 |
+| iPhone 版 1.2.0 の公開と、Google の審査の**あと** | Web 版で有料プランの販売を始める（手順6）。目標は 2月中（3月の PR の前） | 未 |
 | 1/24（日） | 2通目のメール（あと1週間） | 予定 |
 | 1/30（土） | 3通目のメール（明日で終了） | 予定 |
 | 1/31（日） | 旧ラボカレ終了（この日の終わりまで） | 予定 |
 | 2/1（月） | labcale.com を Firebase の紹介ページに切り替える | 予定 |
-| 〜1/11 | Android 版の出し方（A：無料版を先に／B：組織アカウントで有料も）と、PR のコピーを決める | 未 |
-| 1/12〜 | Android 版と PR の準備（日程は `docs/android-setup.md` と `docs/pr-plan.md`） | 予定 |
+| 〜1/11 | PR のコピーを決める | 未 |
+| 1/12〜 | PR の準備（日程は `docs/pr-plan.md`） | 予定 |
 | 2/28まで | 旧ラボカレのデータ（Supabase）を削除し、Vercel と Supabase を解約 | 予定 |
 
 ### コマンド（Functions とストアサイトのデプロイ）
@@ -79,7 +85,7 @@ npx firebase-tools deploy --only functions,hosting
 
 ### 既存ユーザーは、まだ有料機能を使えない
 
-- Web 版からは購入できません。有料プランはアプリ版で買います。アプリ版が出るまでは、これで問題ありません。
+- 有料プランは、iPhone 版の公開か、Web 版（Stripe）の販売開始のあとに買えるようになります。**Web の販売は、必ず iPhone 版 1.2.0 を公開してから始めます**（1.0.1 は Web の契約を知らず、二重に買えてしまうため）。
 - Google の審査が通るまでは、Googleカレンダー連携を使えるのはテストユーザー（最大100人）だけです。Googleでサインインすること自体は、だれでもできます。
 
 ### labcale.com の切り替えの準備（TXT レコード）
@@ -104,7 +110,7 @@ npx firebase-tools deploy --only functions,hosting
 
 ### iPhone 版
 
-- **iPhone 版と、iPhone 版から開くページ（ストアサイト・プライバシーポリシー・利用規約）には、Android や Google Play の名前を書かない。** 審査で止まります（Guideline 2.3.10）。Android 版を出したあとも同じです。
+- **iPhone 版と、iPhone 版から開くページ（ストアサイト・プライバシーポリシー・利用規約）には、Android や Google Play の名前を書かない。** 審査で止まります（Guideline 2.3.10）。Android を PWA で案内するようになっても同じです。
 - App Store Connect で「手動でリリース」にしておくと、公開日を自分で決められます。
 - 公開したら、次を更新します。
   - ストアサイトの `store/public/catalog.json` の `appStoreUrl`（そのあと hosting をデプロイ）
@@ -113,13 +119,11 @@ npx firebase-tools deploy --only functions,hosting
 - **App Store Small Business Program** に申し込むと、手数料が 30% から 15% になります。課金が始まる前の申し込みがおすすめです。
 - 年末年始は、審査が遅くなることがあります。
 
-### Android 版
+### Android（PWA）
 
-- **iPhone を持っていない人は、Android 版が出るまで有料プランに加入できません**（Web 版の無料の機能は使えます）。
-- 有料プランのあるアプリを個人アカウントで出すと、本名に加えて、住所と電話番号も公開される見込みです（2027/3/1 からの Google の新しい決まり。見直しの報道もあるので、始める前に確かめる）。
-- 無料の D-U-N-S は、30営業日（約1.5か月）が目安です。
-- 組織アカウントなら、個人アカウントで必要な「12人で14日間のテスト」が要りません。
-- 実機は家族の端末を借りて確かめる予定。
+- **予定の通知は届きません**（Web 版の共通の制限）。要望が多ければ、Web のプッシュ通知を検討します。
+- 有料プランは、Web 版の販売を始めるまで加入できません（無料の機能は使えます）。
+- LINE や Instagram の中のブラウザでは、追加も Googleでサインインもできないので、Chrome で開いてもらいます。
 
 ### ドメイン・後片付け
 

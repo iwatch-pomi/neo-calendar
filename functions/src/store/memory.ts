@@ -13,6 +13,9 @@ export class MemoryStore implements Store {
   messages = new Map<string, (ChatMessage & { changes?: StoredChange[] })[]>();
   plans = new Map<string, PlanRecord>();
   savedBriefs = new Map<string, SavedBrief>();
+  billingLocks = new Map<string, { token: string; until: number }>();
+  stripeCustomers = new Map<string, string>();
+  testers = new Set<string>();
   settings = new Map<string, AiSettings>();
 
   async addCost(userId: string, date: string, usd: number) {
@@ -49,10 +52,28 @@ export class MemoryStore implements Store {
     return this.briefs.get(`${userId}/${date}`) ?? 0;
   }
   async acquireAiLock(userId: string, token: string, ttlSeconds: number) {
-    const cur = this.locks.get(userId);
+    return this.acquire(this.locks, userId, token, ttlSeconds);
+  }
+  async acquireBillingLock(userId: string, token: string, ttlSeconds: number) {
+    return this.acquire(this.billingLocks, userId, token, ttlSeconds);
+  }
+  async releaseBillingLock(userId: string, token: string) {
+    if (this.billingLocks.get(userId)?.token === token) this.billingLocks.delete(userId);
+  }
+  private acquire(locks: Map<string, { token: string; until: number }>, userId: string, token: string, ttlSeconds: number) {
+    const cur = locks.get(userId);
     if (cur && cur.until > Date.now()) return false;
-    this.locks.set(userId, { token, until: Date.now() + ttlSeconds * 1000 });
+    locks.set(userId, { token, until: Date.now() + ttlSeconds * 1000 });
     return true;
+  }
+  async getStripeCustomer(userId: string, livemode: boolean) {
+    return this.stripeCustomers.get(`${userId}/${livemode}`) ?? null;
+  }
+  async setStripeCustomer(userId: string, customer: string, livemode: boolean) {
+    this.stripeCustomers.set(`${userId}/${livemode}`, customer);
+  }
+  async isWebPurchaseTester(userId: string) {
+    return this.testers.has(userId);
   }
   async releaseAiLock(userId: string, token: string) {
     if (this.locks.get(userId)?.token === token) this.locks.delete(userId);

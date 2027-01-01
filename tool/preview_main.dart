@@ -21,6 +21,7 @@ import 'package:neo_calendar/data/memory_repository.dart';
 import 'package:neo_calendar/data/providers.dart';
 import 'package:neo_calendar/features/addons/ai/ai_models.dart';
 import 'package:neo_calendar/features/addons/ai/ai_providers.dart';
+import 'package:neo_calendar/features/addons/ai/billing_service.dart';
 import 'package:neo_calendar/data/models.dart';
 import 'package:neo_calendar/features/addons/culture/culture_logic.dart';
 import 'package:neo_calendar/features/addons/google_calendar/google_all_day.dart';
@@ -162,8 +163,14 @@ Future<void> main() async {
     themes.select(Uri.base.queryParameters['theme'] ?? defaultThemeId),
   );
 
+  final query = Uri.base.queryParameters;
   final container = ProviderContainer(
     overrides: [
+      // ?here=iphone で、有料プランの画面を iPhone で買う場合の表示にする
+      if (query['here'] == 'iphone')
+        billingServiceProvider.overrideWithValue(
+          DemoBillingService(onPurchased: (_) {}, store: PlanStore.appStore),
+        ),
       demoModeProvider.overrideWithValue(true),
       clockProvider.overrideWithValue(clock),
       memoryRepositoryProvider.overrideWithValue(memory),
@@ -180,6 +187,20 @@ Future<void> main() async {
   container.read(demoAiServiceProvider).plan = AiPlan.values.byName(
     Uri.base.queryParameters['plan'] ?? AiPlan.plus.name,
   );
+
+  // ?contract=web,appStore で契約中にする（web:issue は支払いの失敗、web:end は解約済み）
+  container.read(demoAiServiceProvider).webPurchase = true;
+  container.read(demoAiServiceProvider).subscriptions = [
+    for (final c in (query['contract'] ?? '').split(','))
+      if (c.isNotEmpty)
+        PlanSubscription(
+          store: PlanStore.values.byName(c.split(':').first),
+          plan: container.read(demoAiServiceProvider).plan,
+          expiresAt: DateTime(fixedNow.year + 1, 1, 1),
+          willRenew: !c.endsWith(':end'),
+          billingIssue: c.endsWith(':issue'),
+        ),
+  ];
 
   runApp(
     UncontrolledProviderScope(

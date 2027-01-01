@@ -56,7 +56,13 @@ class _Store implements BillingService {
   }
 
   @override
-  bool get canPurchase => true;
+  PlanStore get store => PlanStore.appStore;
+
+  @override
+  bool canPurchase(AiStatus? status) => true;
+
+  @override
+  Future<String> manageUrl() async => '';
 
   @override
   Future<List<PlanOffer>> offers() async => [

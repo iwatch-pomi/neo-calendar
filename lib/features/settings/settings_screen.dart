@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_install.dart';
 import '../../core/app_platform.dart';
 import '../../core/env.dart';
 import '../../core/open_url.dart';
@@ -8,7 +9,9 @@ import '../../core/settings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
+import '../addons/ai/ai_models.dart';
 import '../addons/ai/ai_paywall.dart';
+import '../addons/ai/ai_providers.dart';
 import '../addons/ai/billing_service.dart';
 import '../auth/auth_service.dart';
 import '../home_tabs.dart';
@@ -174,6 +177,24 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            if (ref.watch(appInstallProvider).available) ...[
+              const SectionLabel(
+                'アプリとして使う',
+                padding: EdgeInsets.fromLTRB(20, 24, 20, 8),
+              ),
+              _Group(
+                children: [
+                  _Row(
+                    key: const ValueKey('settings-install'),
+                    icon: Icons.add_to_home_screen_rounded,
+                    title: 'ホーム画面に追加',
+                    subtitle: 'アイコンから開けて、画面を広く使えます',
+                    onTap: () =>
+                        installWebApp(context, ref.read(appInstallProvider)),
+                  ),
+                ],
+              ),
+            ],
             const SectionLabel(
               'データ',
               padding: EdgeInsets.fromLTRB(20, 24, 20, 8),
@@ -240,6 +261,24 @@ class SettingsScreen extends ConsumerWidget {
 
 const _danger = Color(0xFFD93025);
 
+/// アカウントを消すと、有料プランの支払いがどうなるか。
+/// Web（Stripe）の契約はサーバーが終わらせるが、ストアの定期購入は本人しか解約できない。
+@visibleForTesting
+String deletePaymentNote(AiStatus? status) {
+  final stores = {...?status?.subscriptions.map((s) => s.store)};
+  final store = AppPlatform.current == AppPlatform.android
+      ? 'Google Play'
+      : 'App Store';
+  final onStore =
+      '$store で加入した有料プランは、アカウントを削除しても支払いが止まりません。'
+      '$store のサブスクリプションから解約してください。';
+  const onWeb = 'Web で加入した有料プランは、削除するとすぐに終わり、次の請求はありません（残りの期間の返金はありません）。';
+  return [
+    if (stores.contains(PlanStore.web)) onWeb,
+    if (stores.isEmpty || stores.any((s) => s != PlanStore.web)) onStore,
+  ].join('\n\n');
+}
+
 /// アカウントとクラウドのデータを削除する（App Storeの審査要件）。
 Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
   final auth = ref.read(authServiceProvider);
@@ -248,6 +287,16 @@ Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
   final prefs = ref.read(sharedPreferencesProvider);
   final uid = ref.read(currentUserProvider).value?.uid;
 
+  // 有料プランをどこで契約しているか（分からなければ、両方の場合の説明を出す）
+  AiStatus? status;
+  try {
+    status = await ref
+        .read(aiStatusNotifierProvider)
+        .load()
+        .timeout(const Duration(seconds: 5));
+  } catch (_) {}
+  if (!context.mounted) return;
+
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -255,8 +304,7 @@ Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
       content: Text(
         'すべての予定・タスク・アドオンの設定がクラウドから削除され、元に戻せません。'
         '削除の前に、もう一度サインインの確認を行います。\n\n'
-        '有料プランに加入している場合、アカウントを削除しても支払いは止まりません。'
-        '${AppPlatform.current.storeName} のサブスクリプションから解約してください。',
+        '${deletePaymentNote(status)}',
       ),
       actions: [
         TextButton(

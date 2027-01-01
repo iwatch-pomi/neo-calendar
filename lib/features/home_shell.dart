@@ -1,10 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_install.dart';
 import '../core/responsive.dart';
+import '../core/settings.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
 import 'addons/addons_screen.dart';
+import 'addons/ai/ai_paywall.dart';
+import 'addons/ai/plan_contract.dart';
+import 'addons/ai/web_purchase_return.dart';
 import 'addons/google_calendar/google_calendar_auto_sync.dart';
 import 'addons/routine/routine_addon.dart';
 import 'addons/store/store_links.dart';
@@ -47,6 +52,7 @@ class HomeShell extends ConsumerWidget {
     final current = inTabs || fromSettings ? selected : HomeTab.home;
     // 隠した画面を開いているあいだは「設定」を選んだ見た目にする
     final highlighted = fromSettings ? HomeTab.settings : current;
+    final banner = _bannerFor(context, ref);
     void select(String id) => ref.read(homeTabProvider.notifier).set(id);
 
     final wide = Responsive.isWide(context);
@@ -54,40 +60,49 @@ class HomeShell extends ConsumerWidget {
       child: RoutineAutoExtend(
         child: NotificationScheduler(
           child: StoreLinkHandler(
-            child: Column(
-              children: [
-                if (fromSettings)
-                  _BackToSettings(onTap: () => select(HomeTab.settings)),
-                Expanded(
-                  key: const ValueKey('tab-pages'),
-                  child: Builder(
-                    builder: (context) => MediaQuery.removePadding(
+            child: WebPurchaseReturn(
+              child: Column(
+                children: [
+                  ?banner,
+                  if (fromSettings)
+                    MediaQuery.removePadding(
                       context: context,
-                      removeTop: fromSettings,
-                      // 並びは [allHomeTabs] の順（表示の順とは別）。並び替えても各画面の状態は残る
-                      child: IndexedStack(
-                        index: allHomeTabs.indexWhere((t) => t.id == current),
-                        children: [
-                          for (final t in allHomeTabs)
-                            if (t.addon case final addon?)
-                              // アドオンの画面は、はじめてタブを開いたときに作る
-                              // （AI の履歴の読み込みなどを遅らせる）
-                              tabs.shown.contains(t)
-                                  ? _LazyTab(
-                                      active: current == t.id,
-                                      child: ReadableWidth(
-                                        child: addon.buildHome(context),
-                                      ),
-                                    )
-                                  : const SizedBox.shrink()
-                            else
-                              _basePages[t.id]!,
-                        ],
+                      removeTop: banner != null,
+                      child: _BackToSettings(
+                        onTap: () => select(HomeTab.settings),
+                      ),
+                    ),
+                  Expanded(
+                    key: const ValueKey('tab-pages'),
+                    child: Builder(
+                      builder: (context) => MediaQuery.removePadding(
+                        context: context,
+                        removeTop: fromSettings || banner != null,
+                        // 並びは [allHomeTabs] の順（表示の順とは別）。並び替えても各画面の状態は残る
+                        child: IndexedStack(
+                          index: allHomeTabs.indexWhere((t) => t.id == current),
+                          children: [
+                            for (final t in allHomeTabs)
+                              if (t.addon case final addon?)
+                                // アドオンの画面は、はじめてタブを開いたときに作る
+                                // （AI の履歴の読み込みなどを遅らせる）
+                                tabs.shown.contains(t)
+                                    ? _LazyTab(
+                                        active: current == t.id,
+                                        child: ReadableWidth(
+                                          child: addon.buildHome(context),
+                                        ),
+                                      )
+                                    : const SizedBox.shrink()
+                              else
+                                _basePages[t.id]!,
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -161,6 +176,106 @@ class HomeShell extends ConsumerWidget {
         if (!didPop) select(HomeTab.settings);
       },
       child: scaffold,
+    );
+  }
+}
+
+/// 画面のいちばん上に出すお知らせ（あれば1つだけ。大事なものから）。
+Widget? _bannerFor(BuildContext context, WidgetRef ref) {
+  // 有料プランの二重の契約・支払いの失敗
+  final contract = ref.watch(contractNoticeProvider);
+  final uid = ref.watch(currentUserProvider.select((u) => u.value?.uid));
+  if (contract.notice case final notice? when contract.uid == uid) {
+    return _TopBanner(
+      key: const ValueKey('banner-contract'),
+      icon: Icons.error_outline_rounded,
+      text: notice.message,
+      action: '確認する',
+      onTap: () => openPaywall(context),
+    );
+  }
+  // Web 版を Android のブラウザで開いている人：ホーム画面に追加すると、アプリのように使える
+  final install = ref.watch(appInstallProvider);
+  if (Theme.of(context).platform == TargetPlatform.android &&
+      install.available &&
+      !ref.watch(_installDismissedProvider)) {
+    return _TopBanner(
+      key: const ValueKey('banner-install'),
+      icon: Icons.add_to_home_screen_rounded,
+      text: 'ホーム画面に追加すると、アプリのように使えます',
+      action: '追加する',
+      onTap: () => installWebApp(context, install),
+      onClose: () => ref.read(_installDismissedProvider.notifier).dismiss(),
+    );
+  }
+  return null;
+}
+
+/// 「ホーム画面に追加」のお知らせを閉じたか（設定からはいつでも追加できる）。
+class _InstallDismissed extends Notifier<bool> {
+  static const _key = 'installBannerDismissed';
+
+  @override
+  bool build() => ref.watch(sharedPreferencesProvider)?.getBool(_key) ?? false;
+
+  void dismiss() {
+    state = true;
+    ref.read(sharedPreferencesProvider)?.setBool(_key, true);
+  }
+}
+
+final _installDismissedProvider = NotifierProvider<_InstallDismissed, bool>(
+  _InstallDismissed.new,
+);
+
+class _TopBanner extends StatelessWidget {
+  const _TopBanner({
+    super.key,
+    required this.icon,
+    required this.text,
+    required this.action,
+    required this.onTap,
+    this.onClose,
+  });
+
+  final IconData icon;
+  final String text;
+  final String action;
+  final VoidCallback onTap;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return Material(
+      color: neo.primarySoft,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 4, onClose == null ? 8 : 0, 4),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: neo.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  text,
+                  style: TextStyle(color: neo.ink, fontSize: 13, height: 1.4),
+                ),
+              ),
+              TextButton(onPressed: onTap, child: Text(action)),
+              if (onClose != null)
+                IconButton(
+                  tooltip: '閉じる',
+                  iconSize: 18,
+                  color: neo.subtle,
+                  onPressed: onClose,
+                  icon: const Icon(Icons.close_rounded),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

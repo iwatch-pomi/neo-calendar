@@ -5,7 +5,7 @@ import type { ChatMessage } from "../types";
 import type { AiSettings, PlanRecord, SavedBrief, Store, StoredChange } from "./types";
 
 // Firestore の保存先。
-// - aiAccounts/{uid}            プラン（RevenueCat から読んだもの）と AI の依頼の鍵。サーバーだけが書く（firestore.rules で本人は読むだけ）
+// - aiAccounts/{uid}            プランと契約（App Store・Web から読んだもの）、Stripe の顧客 ID、AI の依頼の鍵。サーバーだけが書く（firestore.rules で本人は読むだけ）
 // - aiAccounts/{uid}/days/{日付}   その日の AI の費用・回数・「AIで更新」の回数
 // - aiAccounts/{uid}/months/{月}   その月の AI の費用
 // - aiAccounts/{uid}/rates/{種類}  短い時間に送れる回数を数える
@@ -69,20 +69,36 @@ export class FirestoreStore implements Store {
   }
 
   async acquireAiLock(userId: string, token: string, ttlSeconds: number): Promise<boolean> {
+    return this.acquire("lock", userId, token, ttlSeconds);
+  }
+
+  async releaseAiLock(userId: string, token: string): Promise<void> {
+    return this.release("lock", userId, token);
+  }
+
+  async acquireBillingLock(userId: string, token: string, ttlSeconds: number): Promise<boolean> {
+    return this.acquire("billingLock", userId, token, ttlSeconds);
+  }
+
+  async releaseBillingLock(userId: string, token: string): Promise<void> {
+    return this.release("billingLock", userId, token);
+  }
+
+  private async acquire(field: string, userId: string, token: string, ttlSeconds: number): Promise<boolean> {
     const ref = this.account(userId);
     return this.db.runTransaction(async (tx) => {
-      const lock = (await tx.get(ref)).get("lock") as { token: string; until: number } | undefined;
+      const lock = (await tx.get(ref)).get(field) as { token: string; until: number } | undefined;
       if (lock && lock.until > Date.now()) return false;
-      tx.set(ref, { lock: { token, until: Date.now() + ttlSeconds * 1000 } }, { merge: true });
+      tx.set(ref, { [field]: { token, until: Date.now() + ttlSeconds * 1000 } }, { merge: true });
       return true;
     });
   }
 
-  async releaseAiLock(userId: string, token: string): Promise<void> {
+  private async release(field: string, userId: string, token: string): Promise<void> {
     const ref = this.account(userId);
     await this.db.runTransaction(async (tx) => {
-      const lock = (await tx.get(ref)).get("lock") as { token: string } | undefined;
-      if (lock?.token === token) tx.update(ref, { lock: FieldValue.delete() });
+      const lock = (await tx.get(ref)).get(field) as { token: string } | undefined;
+      if (lock?.token === token) tx.update(ref, { [field]: FieldValue.delete() });
     });
   }
 
@@ -138,7 +154,21 @@ export class FirestoreStore implements Store {
       plan: toPlan(snap.get("plan")),
       expiresAt: (snap.get("expiresAt") as string | null | undefined) ?? null,
       checkedAt: snap.get("checkedAt") as string,
+      subscriptions: (snap.get("subscriptions") as PlanRecord["subscriptions"] | undefined) ?? null,
     };
+  }
+
+  async getStripeCustomer(userId: string, livemode: boolean): Promise<string | null> {
+    const ids = (await this.account(userId).get()).get("stripeCustomers") as Record<string, string> | undefined;
+    return ids?.[livemode ? "live" : "test"] ?? null;
+  }
+
+  async setStripeCustomer(userId: string, customer: string, livemode: boolean): Promise<void> {
+    await this.account(userId).set({ stripeCustomers: { [livemode ? "live" : "test"]: customer } }, { merge: true });
+  }
+
+  async isWebPurchaseTester(userId: string): Promise<boolean> {
+    return (await this.account(userId).get()).get("webPurchaseTester") === true;
   }
 
   async setPlan(userId: string, record: PlanRecord): Promise<void> {

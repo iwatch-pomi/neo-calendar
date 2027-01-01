@@ -1,6 +1,6 @@
 # ラボカレ プライバシーポリシー
 
-最終更新日：2026年12月22日
+最終更新日：2027年1月1日
 
 ラボカレ（以下「本アプリ」。スマホのアプリと Web 版があります）は、利用者の個人情報を次のとおり取り扱います。
 
@@ -17,12 +17,12 @@ English version: [Privacy Policy (English)](#en)
 | Googleカレンダーの予定（タイトル・日時・説明。終日の予定を含む）、カレンダーの一覧（名前・ID・書き込めるか）、接続した Google アカウントのメールアドレス | アドオン「Googleカレンダー連携」で利用者が接続し、取り込むカレンダーを選んだとき |
 | AIへの依頼の文、AIの返事（チャット履歴）、AIのおすすめ、AIへのカスタム指示 | アドオン「AIアシスタント」を利用したとき |
 | アドオンの要望（ほしいアドオンの文、使う場面、端末の種類）と、送った人のユーザーID | 「他のアドオンを探す」から要望を送ったとき |
-| AIの利用量（費用の集計）、有料プランの契約状態（プランの種類・有効期限） | アドオン「AIアシスタント」「Googleカレンダー連携」を利用したとき、有料プランを購入・更新・解約したとき |
+| AIの利用量（費用の集計）、有料プランの契約状態（プランの種類・有効期限・契約した場所・更新の状態） | アドオン「AIアシスタント」「Googleカレンダー連携」を利用したとき、有料プランを購入・更新・解約したとき |
 
 予定の通知は、端末の中だけで予約します（通知の設定と予約の内容を外部に送ることはありません）。
 
 本アプリは、位置情報、連絡先、写真、端末内の他のカレンダーには一切アクセスしません。広告やトラッキングのための情報も取得しません。
-有料プランの支払いは、アプリを入手したストア（App Store など）で行われ、本アプリはクレジットカードなどの支払い情報を受け取りません。
+有料プランの支払いは、スマホのアプリではアプリを入手したストア（App Store など）、Web 版では決済会社 Stripe の画面で行われ、本アプリはクレジットカードの番号などの支払い情報を受け取りません。
 
 ## 2. 利用目的
 
@@ -43,6 +43,7 @@ English version: [Privacy Policy (English)](#en)
 - AIアシスタントの処理は、Firebase の **Cloud Functions**（東京リージョン）で行います。
 - **AIアシスタントを使うとき**（利用者が同意したときだけ）、依頼の文、予定と ToDo のタイトル・日時（AI が読むのに必要な期間だけ）、AIへのカスタム指示、直近の会話を、AI の処理のために **Anthropic, PBC**（米国。AI「Claude」の提供元）に送ります。**送った情報が Anthropic の AI の学習に使われることはありません**（本アプリが使う事業者向けサービス（API）に適用される [Anthropic の商用利用規約（英語）](https://www.anthropic.com/legal/commercial-terms) で定められています。[Anthropic の説明（英語）](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training)）。取り扱いは [Anthropic のプライバシーポリシー](https://www.anthropic.com/legal/privacy) をご覧ください。同意はアプリの「AIアシスタントの設定」でいつでも取り消せます。
 - 有料プランの購入・契約状態の管理には **RevenueCat, Inc.**（米国）を使います。RevenueCat には、本アプリのユーザーID と、ストアの購入情報が送られます（メールアドレスや予定は送りません）。取り扱いは [RevenueCat のプライバシーポリシー](https://www.revenuecat.com/privacy) をご覧ください。
+- **Web 版で有料プランに申し込むとき**、支払いと契約の管理のために **Stripe**（Stripe, Inc.（米国）とその関連会社）を使います。Stripe には、本アプリのユーザーID、メールアドレス、申し込んだプランが送られます（予定は送りません）。カードの情報は、利用者が Stripe の画面に直接入力します。取り扱いは [Stripe のプライバシーポリシー](https://stripe.com/jp/privacy) をご覧ください。
 - アドオンストア（Webサイト）から予定パックや着せかえを追加するとき、本アプリはストアにその名前（ID）だけを送って中身を受け取ります。ユーザーID、メールアドレス、予定は送りません。ストアは Firebase Hosting で公開しています。
 - 法令に基づく場合を除き、利用者の同意なく第三者に提供することはありません。
 - 情報を販売したり、広告に利用したりすることはありません。
@@ -92,7 +93,7 @@ Google アカウントのメールアドレスは、どのアカウントに接�
 
 - 情報は、利用者がアカウントを削除するまで保存します。
 - 本アプリの **設定 → アカウントを削除** から、いつでもアカウントとすべてのデータ（予定・タスク・設定・Googleカレンダーから取り込んだ予定・AIのチャット履歴・AIの利用量とプランの記録・送ったアドオンの要望）を削除できます。削除したデータは元に戻せません。
-- 有料プランの契約は、アカウントを削除しても自動では解約されません。iPhone では「設定」＞ Apple ID ＞「サブスクリプション」から、それ以外では加入したストアの定期購入の画面から解約してください。
+- ストアで加入した有料プランの契約は、アカウントを削除しても自動では解約されません。iPhone では「設定」＞ Apple ID ＞「サブスクリプション」から、それ以外では加入したストアの定期購入の画面から解約してください。Web 版で加入した契約は、アカウントを削除すると終わり、Stripe の顧客の情報も削除します（支払いの記録は、法令と Stripe の規約に従って保管されます）。
 - Anthropic に送った情報は、Anthropic の定める保存期間が過ぎると削除されます。
 - Appleでサインインを利用していた場合、アカウント削除と同時に Apple との連携も解除します。
 
@@ -114,7 +115,7 @@ Google アカウントのメールアドレスは、どのアカウントに接�
 
 # LabCale (ラボカレ) Privacy Policy (English) {#en}
 
-Last updated: December 22, 2026
+Last updated: January 1, 2027
 
 LabCale (ラボカレ, "the App", available as a mobile app and on the web) is a schedule app for university lab members. This policy explains what information the App collects and how it is used. The Japanese version above and this English version have the same content.
 
@@ -129,11 +130,11 @@ LabCale (ラボカレ, "the App", available as a mobile app and on the web) is a
 | Google Calendar events (title, start and end time, description, including all-day events), your calendar list (name, ID, whether you can write to it), and the email address of the connected Google account | Only when you connect your Google account in the "Google Calendar" add-on and choose calendars to import |
 | Requests you send to the AI, AI replies (chat history), AI suggestions, custom instructions for the AI | When you use the "AI Assistant" add-on |
 | Add-on requests (text, use case, device type) and the sender's user ID | When you send a request from "Find more add-ons" |
-| AI usage (cost totals) and subscription status (plan and expiry date) | When you use paid add-ons, or buy, renew or cancel a subscription |
+| AI usage (cost totals) and subscription status (plan, expiry date, where you subscribed and renewal status) | When you use paid add-ons, or buy, renew or cancel a subscription |
 
 Event notifications are scheduled only on your device and are never sent anywhere.
 
-The App does not access your location, contacts, photos, or other calendars on your device, and does not collect information for advertising or tracking. Subscriptions are paid through the store where you got the App (such as the App Store); the App never receives credit card or other payment details.
+The App does not access your location, contacts, photos, or other calendars on your device, and does not collect information for advertising or tracking. Subscriptions are paid through the store where you got the App (such as the App Store) in the mobile app, or on a page provided by our payment processor Stripe on the web version; the App never receives your card number or other payment details.
 
 ## 2. How we use information
 
@@ -154,6 +155,7 @@ We do not use information for any other purpose.
 - AI Assistant requests are processed in Firebase **Cloud Functions** (Tokyo region).
 - **When you use the AI Assistant** (only after you agree), your request, the titles and times of your events and to-dos (only the period the AI needs), your custom instructions, and the recent conversation are sent to **Anthropic, PBC** (USA, provider of the AI "Claude") to generate a reply. **This data is not used to train Anthropic's models**, as set out in the [Anthropic Commercial Terms of Service](https://www.anthropic.com/legal/commercial-terms) that apply to the API the App uses (see also [Anthropic's explanation](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training)). See the [Anthropic Privacy Policy](https://www.anthropic.com/legal/privacy). You can withdraw consent at any time in the AI Assistant settings.
 - Subscriptions are managed with **RevenueCat, Inc.** (USA). RevenueCat receives your user ID and store purchase information (not your email address or events). See the [RevenueCat Privacy Policy](https://www.revenuecat.com/privacy).
+- **When you subscribe on the web version**, we use **Stripe** (Stripe, Inc. (USA) and its affiliates) for payment and subscription management. Stripe receives your user ID, email address and the plan you chose (not your events). You enter your card details directly on Stripe's page. See the [Stripe Privacy Policy](https://stripe.com/privacy).
 - When you add an event pack or theme from the add-on store website, the App sends only its name (ID) to the store to download it. Your user ID, email address and events are not sent. The store is hosted on Firebase Hosting.
 - We do not share information with third parties without your consent, except as required by law.
 - We never sell information or use it for advertising.
@@ -203,7 +205,7 @@ The email address of the Google account is used only to show which account is co
 
 - Information is kept until you delete your account.
 - You can delete your account and all data (events, tasks, settings, events imported from Google Calendar, AI chat history, AI usage and plan records, and add-on requests you sent) at any time from **Settings → Delete account** in the App. Deleted data cannot be restored.
-- Deleting your account does not cancel your subscription. On iPhone, cancel it in Settings > Apple ID > Subscriptions; otherwise, cancel it on the subscriptions page of the store where you subscribed.
+- Deleting your account does not cancel a subscription bought through a store. On iPhone, cancel it in Settings > Apple ID > Subscriptions; otherwise, cancel it on the subscriptions page of the store where you subscribed. A subscription bought on the web version ends when you delete your account, and your customer information at Stripe is deleted too (payment records are kept as required by law and Stripe's terms).
 - Data sent to Anthropic is deleted after Anthropic's retention period.
 - If you used Sign in with Apple, the link with Apple is also revoked when you delete your account.
 

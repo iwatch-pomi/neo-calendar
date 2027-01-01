@@ -28,7 +28,7 @@ English: [Delete your account and data](#en)
 
 ## 削除されないもの
 
-- **有料プランの契約**：アカウントを削除しても自動では解約されません。iPhone では「設定」＞ Apple ID ＞「サブスクリプション」から、それ以外では加入したストアの定期購入の画面から解約してください。購入の記録は、加入したストアと RevenueCat が、それぞれの規約に従って保管します。
+- **ストアで加入した有料プランの契約**：アカウントを削除しても自動では解約されません。iPhone では「設定」＞ Apple ID ＞「サブスクリプション」から、それ以外では加入したストアの定期購入の画面から解約してください。購入の記録は、加入したストアと RevenueCat が、それぞれの規約に従って保管します。Web 版で加入した契約は、削除するとすぐに終わり、以後の請求はありません（残りの期間の返金はありません。支払いの記録は、決済会社 Stripe が法令と規約に従って保管します）。
 - **Googleカレンダーの予定**：Googleカレンダーにある予定（ラボカレから追加したものを含む）は削除しません。
 - AIアシスタントの処理のために Anthropic に送った情報は、Anthropic の定める保存期間が過ぎると削除されます。
 
@@ -62,7 +62,7 @@ Deleted data cannot be restored. No deleted data is kept on LabCale's servers.
 
 ## What is not deleted
 
-- **Your subscription**: deleting your account does not cancel it. On iPhone, cancel it in Settings > Apple ID > Subscriptions; otherwise, cancel it on the subscriptions page of the store where you subscribed. Purchase records are kept by the store and RevenueCat under their own terms.
+- **A subscription bought through a store**: deleting your account does not cancel it. On iPhone, cancel it in Settings > Apple ID > Subscriptions; otherwise, cancel it on the subscriptions page of the store where you subscribed. Purchase records are kept by the store and RevenueCat under their own terms. A subscription bought on the web version ends immediately and you will not be charged again (the remaining period is not refunded; payment records are kept by our payment processor Stripe as required by law and its terms).
 - **Your Google Calendar events**: events in Google Calendar (including those added from LabCale) are not deleted.
 - Data sent to Anthropic for AI processing is deleted after Anthropic's retention period.
 

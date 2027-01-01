@@ -1,4 +1,5 @@
 import type { Plan } from "../plans";
+import type { SubscriptionInfo } from "../subscriptions";
 import type { Theme } from "../theme";
 import type { ChatMessage } from "../types";
 
@@ -11,8 +12,14 @@ export type Suggestion = { id: string; icon: "calendar" | "bulb" | "leaf"; text:
 /** 保存するAIブリーフ。日付と口調ごとに1つ（更新したら置き換える） */
 export type SavedBrief = { date: string; tone: Theme; items: Suggestion[]; costPercent: number; createdAt: string };
 
-/** RevenueCat から読んだプラン（サーバーだけが書く） */
-export type PlanRecord = { plan: Plan; expiresAt: string | null; checkedAt: string };
+/** App Store（RevenueCat）と Web（Stripe）から読んだプランと契約（サーバーだけが書く） */
+export type PlanRecord = {
+  plan: Plan;
+  expiresAt: string | null;
+  checkedAt: string;
+  /** 続いている契約。まだ読んだことがなければ null */
+  subscriptions: SubscriptionInfo[] | null;
+};
 
 /** アプリの AI の設定（users/{uid}/addonSettings/ai_assistant の config。本人が書く） */
 export type AiSettings = { instructions: string | null };
@@ -44,6 +51,15 @@ export interface Store {
 
   getPlan(userId: string): Promise<PlanRecord | null>;
   setPlan(userId: string, record: PlanRecord): Promise<void>;
+
+  /** Web の申し込みの準備の鍵（1人が同時に2つの申し込みを始めないように） */
+  acquireBillingLock(userId: string, token: string, ttlSeconds: number): Promise<boolean>;
+  releaseBillingLock(userId: string, token: string): Promise<void>;
+  /** この人の Stripe の顧客 ID（本番用とテスト用は別） */
+  getStripeCustomer(userId: string, livemode: boolean): Promise<string | null>;
+  setStripeCustomer(userId: string, customer: string, livemode: boolean): Promise<void>;
+  /** Stripe がテスト用の鍵のあいだも、Web で購入できる人か（Firebase コンソールで印を付ける） */
+  isWebPurchaseTester(userId: string): Promise<boolean>;
 
   saveBrief(userId: string, brief: SavedBrief): Promise<void>;
   getAiSettings(userId: string): Promise<AiSettings>;

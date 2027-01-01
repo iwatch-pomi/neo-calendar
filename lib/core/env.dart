@@ -114,6 +114,10 @@ class Env {
       ? '$addonStoreUrl/terms.html'
       : appleEulaUrl;
 
+  /// 特定商取引法に基づく表記（Web 版で有料プランを売るときに要る。docs/tokushoho.md から作る）。
+  static String get legalNoticeUrl =>
+      addonStoreUrl.isNotEmpty ? '$addonStoreUrl/tokushoho.html' : '';
+
   /// サブスクリプションの管理画面（解約・お支払い）。
   static String get manageSubscriptionsUrl =>
       AppPlatform.current == AppPlatform.android

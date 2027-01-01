@@ -1,6 +1,6 @@
 # ラボカレ 利用規約
 
-最終更新日：2026年12月21日
+最終更新日：2027年1月1日
 
 この利用規約（以下「本規約」）は、ラボカレの運営者（以下「運営者」）が提供するアプリ「ラボカレ」（スマホのアプリと Web 版。以下「本アプリ」）の利用条件を定めるものです。本アプリを利用した時点で、本規約に同意したものとみなします。
 
@@ -17,9 +17,12 @@ iPhone 版の利用には、本規約に加えて Apple の [標準の使用許�
 ## 2. 有料プラン
 
 - 一部のアドオン（AIアシスタント、Googleカレンダー連携）は、有料プラン（月額のサブスクリプション）に加入すると使えます。料金は購入の画面に表示します。
-- 購入・支払いは、アプリを入手したストア（App Store など）を通じて行われ、そのストアの規約が適用されます。Web 版では購入できません（スマホのアプリで加入したプランを、同じアカウントで Web 版でも使えます）。
-- 有料プランは、解約しない限り毎月自動で更新されます。解約は各ストアのサブスクリプションの管理画面から行ってください。アカウントを削除しても自動では解約されません。
-- 返金は、各ストアの定めに従います。運営者が直接返金することはできません。
+- スマホのアプリで購入する場合は、アプリを入手したストア（App Store など）を通じて支払い、そのストアの規約が適用されます。Web 版で購入する場合は、決済会社 Stripe の画面でクレジットカードなどにより支払います。
+- 有料プランはアカウントに付きます。どちらで加入しても、同じアカウントでサインインすれば、スマホのアプリでも Web 版でも使えます。二重に請求されないよう、一方で契約が続いているあいだは、もう一方では加入できません。
+- 有料プランは、解約しない限り毎月自動で更新されます。解約は、ストアで加入した場合はそのストアのサブスクリプションの管理画面から、Web 版で加入した場合は Web 版の「設定」→「有料プラン」→「契約を管理」から行ってください。解約しても、支払い済みの期間の終わりまで使えます。
+- アカウントを削除しても、ストアで加入した有料プランは自動では解約されません。Web 版で加入した有料プランは、アカウントを削除するとすぐに終わり、以後の請求はありません。
+- Web 版での更新の支払いができなかった場合は、7日間はそのまま使えます。そのあいだに支払いが確認できないときは、確認できるまで有料の機能を止めます。
+- ストアで加入した有料プランの返金は、各ストアの定めに従います。運営者が直接返金することはできません。Web 版で加入した有料プランは、解約やアカウントの削除をしても、残りの期間の料金は返金しません。ただし、二重に請求された場合や、運営者の責任で利用できなかった場合は返金します。返金した契約は、その時点で終わります。
 - AI を使える量はプランごとに上限があります。上限は、サービスを安定して提供するために変えることがあります。
 
 ## 3. AIアシスタント
@@ -70,7 +73,7 @@ iPhone 版の利用には、本規約に加えて Apple の [標準の使用許�
 
 # LabCale (ラボカレ) Terms of Use (English) {#en}
 
-Last updated: December 21, 2026
+Last updated: January 1, 2027
 
 These Terms of Use ("Terms") set out the conditions for using LabCale (ラボカレ, "the App", a mobile app and web app), provided by the operator of LabCale ("we"). By using the App, you agree to these Terms. If the Japanese version and this English version differ, the Japanese version prevails.
 
@@ -85,9 +88,12 @@ For the iPhone version, Apple's [Standard End User License Agreement (EULA)](htt
 ## 2. Paid plans
 
 - Some add-ons (AI Assistant, Google Calendar) are available with a paid plan (monthly subscription). Prices are shown on the purchase screen.
-- Purchases are made through the store where you got the App (such as the App Store), and the terms of that store apply. Plans cannot be purchased on the web version; a plan bought in the mobile app also works on the web with the same account.
-- Plans renew automatically every month unless cancelled. Cancel from the subscription settings of each store. Deleting your account does not cancel your subscription.
-- Refunds follow the policies of each store. We cannot issue refunds directly.
+- If you purchase in the mobile app, you pay through the store where you got the App (such as the App Store), and the terms of that store apply. If you purchase on the web version, you pay by credit card or similar on a page provided by our payment processor, Stripe.
+- A plan belongs to your account. Wherever you subscribe, it works in both the mobile app and the web version with the same account. To prevent double billing, you cannot subscribe in one place while a subscription in the other is still active.
+- Plans renew automatically every month unless cancelled. If you subscribed through a store, cancel from that store's subscription settings. If you subscribed on the web version, cancel from Settings → Paid plans → Manage subscription (契約を管理) on the web version. After cancelling, you can use the plan until the end of the period you have paid for.
+- Deleting your account does not cancel a subscription bought through a store. A subscription bought on the web version ends immediately when you delete your account, and you will not be charged again.
+- If a renewal payment on the web version fails, you can keep using the plan for 7 days. After that, paid features are paused until the payment is confirmed.
+- Refunds for plans bought through a store follow the policies of that store; we cannot issue them directly. For plans bought on the web version, we do not refund the remaining period when you cancel or delete your account, except when you were charged twice or could not use the plan for reasons attributable to us. A refunded subscription ends at that time.
 - Each plan has a limit on AI usage, which we may change to keep the service stable.
 
 ## 3. AI Assistant

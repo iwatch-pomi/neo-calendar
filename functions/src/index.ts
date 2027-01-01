@@ -4,15 +4,27 @@ import { getFirestore } from "firebase-admin/firestore";
 import * as functionsV1 from "firebase-functions/v1";
 import { defineSecret } from "firebase-functions/params";
 import { HttpsError, onCall, onRequest, type CallableRequest, type FunctionsErrorCode } from "firebase-functions/v2/https";
-import { currentPlan, deleteSubscriber, refreshPlan, userIdsFromEvent, verifyWebhookAuth } from "./billing";
+import Stripe from "stripe";
+import { currentPlan, deleteSubscriber, refreshPlan, userIdsFromEvent, verifyWebhookAuth, type PlanOptions } from "./billing";
 import { cleanupUser } from "./cleanup";
 import { rateLimit } from "./guards";
 import { describeError, handleBrief, handleChat, handleQuote, handleStatus, type Deps } from "./handlers";
 import { FirestoreStore } from "./store/firestore";
 import { FirestoreCalendarSource } from "./store/firestore-source";
+import { STRIPE_ENABLED } from "./stripe-config";
+import {
+  createCheckout,
+  createPortal,
+  deleteStripeCustomer,
+  handleStripeEvent,
+  isLiveKey,
+  readStripeSubscriptions,
+  webPurchaseAllowed,
+  type WebBillingDeps,
+} from "./web-billing";
 
 // ラボカレの AIアシスタント（有料アドオン）のサーバー。
-// アプリは Firebase の callable（ログインしたユーザーだけ）で呼ぶ。鍵（Anthropic・RevenueCat）はここにだけ置く。
+// アプリは Firebase の callable（ログインしたユーザーだけ）で呼ぶ。鍵（Anthropic・RevenueCat・Stripe）はここにだけ置く。
 // 鍵は Secret Manager に入れる：firebase functions:secrets:set ANTHROPIC_API_KEY など（docs/ai-addon-setup.md）
 
 initializeApp();
@@ -22,6 +34,32 @@ const store = new FirestoreStore(db);
 const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
 /** RevenueCat の「シークレット API キー」（REST API v1 でプランを読む） */
 const REVENUECAT_SECRET_KEY = defineSecret("REVENUECAT_SECRET_KEY");
+/** RevenueCat の webhook の Authorization ヘッダーに入れる値（管理画面で同じ値を設定する） */
+const REVENUECAT_WEBHOOK_AUTH = defineSecret("REVENUECAT_WEBHOOK_AUTH");
+// Web（Stripe）の鍵。使わないあいだは定義しない（定義するだけで、デプロイのときに値を聞かれるため）
+const STRIPE_SECRET_KEY = STRIPE_ENABLED ? defineSecret("STRIPE_SECRET_KEY") : null;
+const STRIPE_WEBHOOK_SECRET = STRIPE_ENABLED ? defineSecret("STRIPE_WEBHOOK_SECRET") : null;
+
+/** プランを決めるのに使う鍵 */
+const planSecrets = [REVENUECAT_SECRET_KEY, ...(STRIPE_SECRET_KEY ? [STRIPE_SECRET_KEY] : [])];
+
+let stripeClient: Stripe | null = null;
+/** Web（Stripe）の入口。使わないあいだは null */
+function webBilling(): WebBillingDeps | null {
+  const key = STRIPE_SECRET_KEY?.value().trim();
+  if (!key) return null;
+  stripeClient ??= new Stripe(key, { maxNetworkRetries: 2, timeout: 20_000 });
+  return { store, stripe: stripeClient, livemode: isLiveKey(key), refresh: (uid) => refreshPlan(store, uid, planOptions()) };
+}
+
+function planOptions(): PlanOptions {
+  const web = webBilling();
+  return {
+    apiKey: REVENUECAT_SECRET_KEY.value(),
+    ...(web ? { webSubscriptions: (uid: string) => readStripeSubscriptions(web, uid) } : {}),
+  };
+}
+
 /** そのユーザー（Firebase のアカウント）がいるか */
 async function userExists(uid: string): Promise<boolean> {
   try {
@@ -34,8 +72,6 @@ async function userExists(uid: string): Promise<boolean> {
   }
 }
 
-/** RevenueCat の webhook の Authorization ヘッダーに入れる値（管理画面で同じ値を設定する） */
-const REVENUECAT_WEBHOOK_AUTH = defineSecret("REVENUECAT_WEBHOOK_AUTH");
 
 const REGION = "asia-northeast1";
 const callOptions = {
@@ -43,7 +79,7 @@ const callOptions = {
   // budget.ts の AI_TIME_LIMIT_MS（100秒）より長くする
   timeoutSeconds: 120,
   memory: "512MiB" as const,
-  secrets: [ANTHROPIC_API_KEY, REVENUECAT_SECRET_KEY],
+  secrets: [ANTHROPIC_API_KEY, ...planSecrets],
   // 同時に動かす数の上限（費用の暴走を防ぐ）
   maxInstances: 20,
 };
@@ -51,16 +87,18 @@ const callOptions = {
 function depsFor(req: CallableRequest): Deps {
   const uid = req.auth?.uid;
   if (!uid) throw new HttpsError("unauthenticated", "ログインしてください");
+  const web = webBilling();
   return {
     store,
     userId: uid,
     source: new FirestoreCalendarSource(db, uid),
-    plan: () => currentPlan(store, uid, { apiKey: REVENUECAT_SECRET_KEY.value() }),
+    plan: () => currentPlan(store, uid, planOptions()),
+    ...(web ? { webPurchase: () => webPurchaseAllowed(web, uid) } : {}),
   };
 }
 
 /** 中のエラーを、アプリに見せるエラーにする（思わぬエラーの中身は見せない） */
-async function run<T>(fn: () => Promise<T>): Promise<T> {
+async function run<T>(fn: () => Promise<T>, failed = "AIの処理中にエラーが発生しました。時間をおいてもう一度お試しください"): Promise<T> {
   try {
     return await fn();
   } catch (err) {
@@ -68,7 +106,7 @@ async function run<T>(fn: () => Promise<T>): Promise<T> {
     const known = describeError(err);
     if (known) throw new HttpsError(known.code as FunctionsErrorCode, known.message, known.details);
     console.error(err);
-    throw new HttpsError("internal", "AIの処理中にエラーが発生しました。時間をおいてもう一度お試しください");
+    throw new HttpsError("internal", failed);
   }
 }
 
@@ -91,14 +129,66 @@ export const aiRefreshPlan = onCall({ ...callOptions, timeoutSeconds: 30, memory
   run(async () => {
     const deps = depsFor(req);
     await rateLimit(store, deps.userId, "billing");
-    await refreshPlan(store, deps.userId, { apiKey: REVENUECAT_SECRET_KEY.value() });
+    await refreshPlan(store, deps.userId, planOptions());
     return handleStatus(deps);
   }),
 );
 
+const webCallOptions = { region: REGION, secrets: planSecrets, timeoutSeconds: 60, memory: "256MiB" as const, maxInstances: 10 };
+
+async function web<T>(req: CallableRequest, fn: (deps: WebBillingDeps, user: { uid: string; email?: string }) => Promise<T>): Promise<T> {
+  return run(async () => {
+    const uid = req.auth?.uid;
+    if (!uid) throw new HttpsError("unauthenticated", "ログインしてください");
+    const deps = webBilling();
+    if (!deps) throw new HttpsError("failed-precondition", "Web での申し込みは準備中です");
+    await rateLimit(store, uid, "billing");
+    return fn(deps, { uid, email: req.auth?.token.email });
+  }, "お支払いの画面を開けませんでした。時間をおいてもう一度お試しください");
+}
+
+/** Web 版：有料プランの申し込み（または変更）の、Stripe の画面の URL を作る */
+export const webCheckout = STRIPE_ENABLED ? onCall(webCallOptions, (req) => web(req, (d, user) => createCheckout(d, user, req.data))) : undefined;
+
+/** Web 版：契約の管理（解約・カードの変更・領収書）の、Stripe の画面の URL を作る */
+export const webPortal = STRIPE_ENABLED ? onCall(webCallOptions, (req) => web(req, (d, user) => createPortal(d, user.uid, req.data))) : undefined;
+
+/** Stripe の webhook（申し込み・更新・支払いの失敗・解約・返金）。署名を確かめ、プランを読み直す */
+export const stripeWebhook = STRIPE_WEBHOOK_SECRET
+  ? onRequest(
+      { region: REGION, secrets: [...planSecrets, STRIPE_WEBHOOK_SECRET], timeoutSeconds: 60, memory: "256MiB", maxInstances: 5 },
+      async (req, res) => {
+        if (req.method !== "POST") {
+          res.status(405).send("Method Not Allowed");
+          return;
+        }
+        const deps = webBilling();
+        if (!deps) {
+          res.status(503).send("not configured");
+          return;
+        }
+        let event: Stripe.Event;
+        try {
+          event = deps.stripe.webhooks.constructEvent(req.rawBody, req.get("stripe-signature") ?? "", STRIPE_WEBHOOK_SECRET.value().trim());
+        } catch {
+          res.status(400).send("bad signature");
+          return;
+        }
+        try {
+          await handleStripeEvent({ ...deps, userExists }, event);
+          res.status(200).send("ok");
+        } catch (err) {
+          console.error("Stripe の知らせを処理できませんでした", event.type, err);
+          // Stripe がやり直す
+          res.status(500).send("retry");
+        }
+      },
+    )
+  : undefined;
+
 /** RevenueCat の webhook（購入・更新・解約・返金など）。届いたら、そのユーザーのプランを読み直す */
 export const revenuecatWebhook = onRequest(
-  { region: REGION, secrets: [REVENUECAT_SECRET_KEY, REVENUECAT_WEBHOOK_AUTH], timeoutSeconds: 30, memory: "256MiB", maxInstances: 5 },
+  { region: REGION, secrets: [...planSecrets, REVENUECAT_WEBHOOK_AUTH], timeoutSeconds: 30, memory: "256MiB", maxInstances: 5 },
   async (req, res) => {
     if (req.method !== "POST") {
       res.status(405).send("Method Not Allowed");
@@ -112,7 +202,7 @@ export const revenuecatWebhook = onRequest(
       for (const uid of userIdsFromEvent(req.body)) {
         // 消したアカウントのお知らせ（解約前の更新・期限切れなど）で、データを作り直さない
         if (!(await userExists(uid))) continue;
-        await refreshPlan(store, uid, { apiKey: REVENUECAT_SECRET_KEY.value() });
+        await refreshPlan(store, uid, planOptions());
       }
       res.status(200).send("ok");
     } catch (err) {
@@ -131,13 +221,22 @@ export const revenuecatWebhook = onRequest(
 export const aiCleanupOnDelete = functionsV1
   .region(REGION)
   // 予定がとても多い人でも、途中で打ち切られないように長めにする
-  .runWith({ timeoutSeconds: 300, secrets: [REVENUECAT_SECRET_KEY] })
+  .runWith({ timeoutSeconds: 300, secrets: planSecrets })
   .auth.user()
   .onDelete(async (user) => {
     const uid = user.uid;
     await cleanupUser([
       { name: "revenuecat", run: () => deleteSubscriber(uid, { apiKey: REVENUECAT_SECRET_KEY.value() }) },
-      { name: "aiAccounts", run: () => store.deleteAccount(uid) },
+      {
+        // Web の契約を終わらせてから、顧客 ID の入ったデータを消す（先に消すと、請求を止められなくなる）
+        name: "stripe・aiAccounts",
+        run: async () => {
+          const web = webBilling();
+          const customer = web && (await store.getStripeCustomer(uid, web.livemode));
+          if (web && customer) await deleteStripeCustomer(web.stripe, customer);
+          await store.deleteAccount(uid);
+        },
+      },
       { name: "users", run: () => db.recursiveDelete(db.collection("users").doc(uid)) },
       {
         // アドオンの要望（addonRequests）は本人が消せないので、ここで消す

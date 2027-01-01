@@ -7,7 +7,7 @@
 // 使える書き方：見出し（# ## ###。末尾の {#id} でページ内リンクの行き先にできる）、
 // リンクは https・mailto・ページ内（#id）・同じサイトのページ（privacy.html など）、段落、箇条書き（- ）、表、**太字**、[リンク](URL)、`コード`。
 // 文中のメールアドレスと https の URL は、そのままリンクになる。
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,6 +30,14 @@ const pages = [
     target: join(root, 'store', 'public', 'terms.html'),
     description: 'ラボカレ（LabCale）の利用規約 / Terms of Use',
     done: '利用規約を作りました → store/public/terms.html',
+  },
+  {
+    source: join(root, 'docs', 'tokushoho.md'),
+    target: join(root, 'store', 'public', 'tokushoho.html'),
+    description: 'ラボカレの特定商取引法に基づく表記',
+    done: '特定商取引法に基づく表記を作りました → store/public/tokushoho.html',
+    // 氏名などの【…】を書き込むまでは公開しない
+    draft: /【[^】]*】/,
   },
 ];
 
@@ -158,9 +166,14 @@ ${render(markdown)}
 }
 
 let privacy = '';
-for (const { source, target, description, done } of pages) {
+for (const { source, target, description, done, draft } of pages) {
   // Windows のメモ帳で保存したときの BOM を外す
   const markdown = readFileSync(source, 'utf8').replace(/^\uFEFF/, '');
+  if (draft?.test(markdown)) {
+    rmSync(target, { force: true });
+    console.log(`下書きのため公開しません：${source.slice(root.length + 1)}（【…】を書き込むと公開されます）`);
+    continue;
+  }
   writeFileSync(target, page(markdown, description));
   console.log(done);
   if (target.endsWith('privacy.html')) privacy = markdown;

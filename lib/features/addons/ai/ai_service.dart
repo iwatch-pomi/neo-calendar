@@ -28,6 +28,12 @@ abstract class AiService {
   /// 購入・復元の直後に、プランを読み直す。
   Future<AiStatus> refreshPlan();
 
+  /// Web 版：有料プランの申し込み・変更の画面（Stripe）の URL。
+  Future<String> webCheckoutUrl(AiPlan plan, {required String origin});
+
+  /// Web 版：契約の管理（解約・カードの変更・領収書）の画面（Stripe）の URL。
+  Future<String> webPortalUrl({required String origin});
+
   /// AIチャット。変更は返すだけで、反映はアプリが行う。
   /// [forceAi] なら、節約モードで読める依頼も必ず AI に任せる（［AIでやり直す］）。
   Future<AiChatResult> chat({
@@ -56,6 +62,14 @@ String timeSlotOf(DateTime now) {
   if (h >= 11 && h < 17) return 'day';
   if (h >= 17 && h < 21) return 'evening';
   return 'night';
+}
+
+/// Stripe の画面の URL か（サーバーの返事がおかしくても、ほかのページへは移らない）。
+bool isStripePage(String url) {
+  final uri = Uri.tryParse(url);
+  return uri != null &&
+      uri.scheme == 'https' &&
+      uri.host.endsWith('.stripe.com');
 }
 
 /// 本番：Firebase の callable（asia-northeast1）。
@@ -95,6 +109,23 @@ class CloudAiService implements AiService {
   @override
   Future<AiStatus> refreshPlan() async =>
       AiStatus.fromJson(await _call('aiRefreshPlan'));
+
+  @override
+  Future<String> webCheckoutUrl(AiPlan plan, {required String origin}) =>
+      _page('webCheckout', {'plan': plan.name, 'origin': origin});
+
+  @override
+  Future<String> webPortalUrl({required String origin}) =>
+      _page('webPortal', {'origin': origin});
+
+  Future<String> _page(String name, Map<String, Object?> data) async {
+    final r = await _call(name, data);
+    final url = (r is Map ? r['url'] as String? : null) ?? '';
+    if (!isStripePage(url)) {
+      throw const AiException('お支払いの画面を開けませんでした');
+    }
+    return url;
+  }
 
   @override
   Future<AiChatResult> chat({
@@ -162,6 +193,12 @@ class DemoAiService implements AiService {
   final String Function() newId;
   final MemoryAiStore store;
   AiPlan plan;
+
+  /// 続いている契約（契約中の画面の見本・テスト用）。
+  List<PlanSubscription> subscriptions = const [];
+
+  /// Web で申し込めるか（本物では、サーバーが決める）。
+  bool webPurchase = false;
   int _used = 0;
 
   AiStatus get _status => AiStatus(
@@ -169,6 +206,8 @@ class DemoAiService implements AiService {
     usage: AiUsage(remainingPercent: plan.hasAi ? 100 - _used : 0),
     briefsLeft: plan.hasAi ? null : 0,
     modes: plan.hasAi ? AiMode.offered : const [],
+    subscriptions: subscriptions,
+    webPurchase: webPurchase,
   );
 
   void _requirePlan() {
@@ -185,6 +224,14 @@ class DemoAiService implements AiService {
 
   @override
   Future<AiStatus> refreshPlan() async => _status;
+
+  @override
+  Future<String> webCheckoutUrl(AiPlan plan, {required String origin}) async =>
+      throw const AiException('デモでは申し込めません');
+
+  @override
+  Future<String> webPortalUrl({required String origin}) async =>
+      throw const AiException('デモでは開けません');
 
   @override
   Future<AiChatResult> chat({
