@@ -54,11 +54,14 @@ npx firebase-tools deploy --only functions
 
 Codemagic で **Web → Firebase Hosting** を実行します。
 
-### 3. 自分の Android で試す（数日）
+### 3. 試す（数日）
+
+Android を持っていなくても、**1〜5 と 8 は、パソコンの Chrome か、自分の iPhone（iOS 16.4 以降。Safari でホーム画面に追加したもの）で確かめられます**。
+6 と 7 は Android で確かめたいので、知り合いに頼みます（その人のアカウントにも、下の 1〜2 の印を付ける）。
 
 1. Firebase コンソール → Authentication で、自分の「ユーザー UID」をコピーする。
 2. Firestore → `aiAccounts` → その UID のドキュメント（なければ作る）→ フィールドを追加：`webPushTester`、型 **boolean**、`true`。
-3. Android の Chrome で https://app.labcale.com を開き、「ホーム画面に追加」して、そのアイコンから開く。
+3. https://app.labcale.com を開き、「ホーム画面に追加」して、そのアイコンから開く（Android は Chrome、iPhone は Safari。パソコンは Chrome で開くだけでよい）。
 4. 「設定」→「予定の通知」をオンにし、通知を許可する → **［テストの通知を送る］** を押す。
 
 | # | やること | こうなれば OK |
@@ -73,7 +76,7 @@ Codemagic で **Web → Firebase Hosting** を実行します。
 | 8 | サインアウトする | 届かなくなる |
 
 - 6 で遅れるときは、Android の「設定」→「アプリ」→「Chrome」→「バッテリー」を「制限なし」にして、もう一度試してください。機種によって必要なら、利用者向けの案内に足します。
-- **ほかの人のスマホ（メーカーの違うもの）でも試せると安心です。** その人にも 1〜2 の印を付けます。
+- 省電力の強さはメーカーで違うので、2台以上の Android で試せると安心です。
 
 ### 4. みんなに公開する
 

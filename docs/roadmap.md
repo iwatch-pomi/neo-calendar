@@ -14,7 +14,7 @@
 
 - **iPhone 版**：審査待ち（12/30 に、Android の話を消した 1.0.1 の新しいビルドで再提出。Guideline 2.3.10 の指摘への対応）。
 - **Google の審査**：返事待ち。12月末の指摘（`web.app` のホームページは不可）に対応し、12/30 にホームページとプライバシーポリシーを `about.labcale.com` に移して送信し直し、メールにも返信した。審査が終わるまで、アプリ名・ロゴ・URL・スコープを変えない。デモ動画（YouTube の限定公開）と、Vercel の TXT・`about` のレコードも消さない。
-- **Android**：Google Play には出さず、Web 版を「ホーム画面に追加」して使ってもらうことに決定（2027/1/1）。案内のしくみは作成済み。`docs/android-setup.md`。
+- **Android**：Google Play には出さず、Web 版を「ホーム画面に追加」して使ってもらうことに決定（2027/1/1）。案内のしくみは作成済み。1/2 に、当面 iPhone と Web だけで進めると改めて決定。見直す目安は `docs/android-setup.md`。
 - **有料プラン**：iPhone は App Store、Web は Stripe で、同じ値段（150円・480円）で売る。二重課金を防ぐしくみまで作成済みで、Stripe の準備が済むまでオフ（2027/1/1）。`docs/web-billing-setup.md`。
 - **PR**：4月の研究室配属に向けた計画を作成（2027/1/1）。`docs/pr-plan.md`。
 - **Web 版**：旧ラボカレのユーザーを受け入れられるようにした（設定 → 旧ラボカレから引き継ぐ）。
@@ -42,7 +42,8 @@
 | Google の審査のあと | OAuth クライアント（Web）の JavaScript 生成元に `https://app.labcale.com` を足す | 未 |
 | 1/1 | タブの並び替え（1.1.0）を Web 版で公開 | 済み |
 | 〜1/11 | Stripe に登録する（本人確認に数日かかることがある）。特定商取引法の表記の氏名・住所・電話番号をどう書くか、帰省中に家族と決める | 未 |
-| 1月中 | Web 版の通知を、自分の Android で数日試す（`docs/web-push-setup.md` の手順1〜3） | 未 |
+| 1月中 | Web 版の通知を試す。まずパソコンと自分の iPhone（Safari でホーム画面に追加）で、そのあと知り合いの Android で数日（`docs/web-push-setup.md` の手順1〜3） | 未 |
+| 5月ごろ | 利用者の数と声を見て、Android 版を出すか考える（目安は `docs/android-setup.md`） | 予定 |
 | Google の審査の**あと** | Web 版の通知をみんなに公開する（同 手順4。プライバシーポリシーの差し替えと一緒に） | 未 |
 | 1月中 | Stripe のテスト環境で確かめる（`docs/web-billing-setup.md` の手順3〜5） | 未 |
 | iPhone 版 1.0.1 の審査が通ったら | 続けて iPhone 版 1.2.0 を出す（「Web で契約中」で購入を止めるしくみ入り） | 未 |
@@ -68,8 +69,10 @@ npm --prefix functions ci
 ```
 
 ```bash
-npx firebase-tools deploy --only functions,hosting
+npx firebase-tools deploy --only functions
 ```
+
+**Google の審査が終わるまでは、`hosting` を付けません**（プライバシーポリシーが変わるため）。終わったあとは `--only functions,hosting` にします。
 
 - 「Deploy complete!」と出れば完了です。
 - `EBADENGINE`（Node.js の版の注意）は無視してかまいません。
